@@ -105,6 +105,28 @@ export const SCENARIOS: Scenario[] = [
     humanStep: "HR opens the candidate report and chooses Shortlist, Reject or Need more info.",
     shows: ["human sign-off"],
   },
+  {
+    id: 7,
+    title: "Manager Monday brief",
+    summary:
+      "Kavya asks for a week off starting next working day: too long and too short notice, so it waits for Priya. On Monday morning the Analyst compiles a brief for every manager from fixed rules (who's off, approvals waiting, team pulse, budget, 1:1 topics with evidence) and delivers it. Only counts go on the board; each brief is shown only to its manager.",
+    steps: [
+      {
+        label: "Kavya Iyer asks for 5 days off from the next working day",
+        event: {
+          type: "workflow.leave_request",
+          incidentId: "INC-BRIEF-LEAVE",
+          payload: (now, state) => {
+            const d = nextWorkday(now, state);
+            return { employeeId: "e04", leaveType: "annual", startDate: d, endDate: nextWorkingDay(addDays(d, 6), state.holidays), reason: "Family wedding" };
+          },
+        },
+      },
+      { label: "Monday 08:00: time for the weekly brief", event: { type: "brief.monday", incidentId: "INC-BRIEF", payload: {} } },
+    ],
+    humanStep: "Priya opens Monday brief (Manager menu), approves or rejects Kavya's leave, and adds a 1:1 topic in one click.",
+    shows: ["agents resolve"],
+  },
 ];
 
 export function scenarioById(id: number): Scenario | undefined {

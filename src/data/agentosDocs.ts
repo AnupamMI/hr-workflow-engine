@@ -164,7 +164,7 @@ export const FEATURES: Array<{ feature: string; status: Status; where?: string }
   { feature: "Finance: budget burn, reimbursements, payroll pre-flight, why did my pay change", status: "Built", where: "/pay" },
   { feature: "REST API with idempotency and a k6 load test (measured)", status: "Built", where: "/api-docs" },
   { feature: "Optional LLM phrasing (none | groq | local), masked", status: "Built" },
-  { feature: "Manager Monday brief", status: "Designed" },
+  { feature: "Manager Monday brief: who's off, approvals waiting, team pulse (hidden below 5 responses), budget, 1:1 topics with evidence, one-click actions; Scenario 7", status: "Built", where: "/brief" },
   { feature: "Compliance calendar + audit pack in one click", status: "Designed" },
   { feature: "Policy gap detector (clusters unanswered questions → draft clause)", status: "Designed" },
   { feature: "Self-healing workflows (never bypass red zones)", status: "Designed" },

@@ -8,6 +8,7 @@ import type { AppState } from "@/lib/engine/types";
 import { MIN_STAFFING_SHARE, SHIFT_ROSTER } from "@/data/agentos/ops";
 import type { Agent, Evidence, ToolCall } from "../types";
 import { opsGaps } from "./core";
+import { managersWithTeams, mondayBrief } from "@/lib/brief/monday";
 import { addDaysISO, departmentHead, findEmployeeByName, hasAny, str } from "./shared";
 
 // ------------------------------------------------------------------ Policy (#6)
@@ -396,10 +397,34 @@ export const analystAgent: Agent = {
   avatar: "📊",
   color: "#257de0",
   brief: "#11",
-  role: "Answers data questions with fixed query templates and shows the query; refuses anything else.",
-  subscribes: ["analyst.question"],
-  allowedTools: ["saveArtifact"],
+  role: "Answers data questions with fixed query templates and shows the query; refuses anything else. Compiles each manager's Monday brief (counts only on the board; the brief itself is shown only to that manager).",
+  subscribes: ["analyst.question", "brief.monday"],
+  allowedTools: ["saveArtifact", "notify"],
   handle(e, ctx) {
+    if (e.type === "brief.monday") {
+      // One summary artifact (counts per manager) + a notification to each manager with something to act on.
+      // Managers with nothing get no message (no noise); their brief page still works.
+      const state = ctx.state as AppState;
+      const rows = managersWithTeams(state).map((m) => {
+        const b = mondayBrief(state, m, ctx.now);
+        const counts = { off: b.off.length, approvals: b.approvals.length, overdue: b.approvals.filter((a) => a.overdue).length, expenses: b.expenses.length, corrections: b.corrections.length, topics: b.topics.length };
+        return { managerId: m, weekOf: b.weekOf, counts, items: counts.off + counts.approvals + counts.expenses + counts.corrections + counts.topics };
+      });
+      const weekOf = rows[0]?.weekOf ?? "";
+      const send = rows.filter((r) => r.items > 0);
+      const actions: ToolCall[] = [
+        { tool: "saveArtifact", args: { id: `BRIEFS-${weekOf}`, kind: "brief", title: `Monday briefs, week of ${weekOf}: ${send.length} of ${rows.length} managers have something to act on`, status: "ready", data: { weekOf, rows } }, reason: "Counts only; each brief is shown only to its manager" },
+        ...send.map(
+          (r): ToolCall => ({
+            tool: "notify",
+            args: { to: r.managerId, kind: "task", title: `Your Monday brief (week of ${weekOf})`, body: `${r.counts.off} off in the next 7 days · ${r.counts.approvals} approval${r.counts.approvals === 1 ? "" : "s"} waiting${r.counts.overdue ? ` (${r.counts.overdue} overdue)` : ""} · ${r.counts.topics} 1:1 topic${r.counts.topics === 1 ? "" : "s"}. Open Monday brief.` },
+            reason: `${r.items} item${r.items === 1 ? "" : "s"} to act on`,
+            idempotencyKey: `brief:${e.id}:${r.managerId}`,
+          }),
+        ),
+      ];
+      return { actions, messages: [{ to: "chief", type: "inform", subject: `Monday briefs: ${send.length} delivered, ${rows.length - send.length} with nothing to act on`, evidence: [{ label: "Week of", value: weekOf }], confidence: 1 }] };
+    }
     const q = str(e, "question");
     const r = analyse(ctx.state as AppState, q);
     return {

@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "docs:readme": "npx tsx scripts/gen-agentos-readme.ts"
   },
   "dependencies": {
     "mermaid": "^11.17.2",
