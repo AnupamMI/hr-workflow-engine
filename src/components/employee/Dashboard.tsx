@@ -120,7 +120,7 @@ export function EmployeeDashboard() {
                     <div>
                       <p className={t.status === "done" ? "text-sm text-slate-400 line-through" : "text-sm text-slate-800"}>{t.title}</p>
                       <p className="text-xs text-slate-500">
-                        {t.status === "done" ? `Done ${dateTime(t.doneAt!)}` : `Due ${shortDate(t.dueDate)}`} · from {t.requestId}
+                        {t.status === "done" ? `Done ${dateTime(t.doneAt!)}` : t.dueDate ? `Due ${shortDate(t.dueDate)}` : "Due: Not specified"} · from {t.requestId || "an agent"}
                       </p>
                     </div>
                     {t.status === "open" && (

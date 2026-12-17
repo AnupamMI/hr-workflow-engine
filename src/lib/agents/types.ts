@@ -123,8 +123,22 @@ export interface ActionRecord {
   result: string;
 }
 
+/** Something an agent produced for people to see: a fit-score table, survey themes, a review draft… */
+export interface Artifact {
+  id: string;
+  kind: string;
+  agentId: string;
+  incidentId: string;
+  ts: ISODateTime;
+  title: string;
+  /** Pipeline / sign-off state where relevant. */
+  status?: "draft" | "ready" | "approved" | "rejected" | "needs_info" | "human_review";
+  data: Record<string, unknown>;
+}
+
 export interface AgentOSState {
   events: AgentEvent[];
+  artifacts: Artifact[];
   messages: AgentMessage[];
   actions: ActionRecord[];
   flags: Flag[];

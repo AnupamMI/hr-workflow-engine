@@ -189,7 +189,7 @@ describe("runtime safety rails", () => {
     expect(new Set(byIncident(`INC-${s.requests.at(-1)!.id}`))).toEqual(new Set(["v2"]));
   });
 
-  it("does not echo an agent's own engine entries back as events", () => {
+  it("an agent's own log notes do not come back to it as events", () => {
     const tasker = agent({ allowedTools: ["createTask"], handle: (e) => ({ actions: [{ tool: "createTask", args: { assignee: "e04", title: "Follow up", dueDate: "2027-01-05", requestId: e.payload.requestId }, reason: "test" }] }) });
     const s = runAgents(longLeave(base()).state, [tasker], LATER);
     expect(s.tasks.filter((t) => t.title === "Follow up")).toHaveLength(1);

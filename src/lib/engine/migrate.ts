@@ -56,6 +56,7 @@ export const appStateSchema = z.looseObject({
     messages: z.array(z.looseObject({ id, from: z.string(), to: z.string(), incidentId: z.string() })),
     actions: z.array(z.looseObject({ key: z.string(), agentId: z.string() })),
     flags: z.array(z.looseObject({ id, kind: z.string() })),
+    artifacts: z.array(z.looseObject({ id, kind: z.string() })).default([]),
     cursor: z.looseObject({ audit: z.number(), documents: z.number() }),
     pending: z.array(z.string()),
     policyVersion: z.string(),

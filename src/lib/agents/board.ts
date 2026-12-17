@@ -3,7 +3,7 @@ import { GENESIS, canonical, sha256 } from "./hash";
 import type { AgentEvent, AgentOSState, EventType } from "./types";
 
 export function emptyAgentOS(policyVersion = "v1"): AgentOSState {
-  return { events: [], messages: [], actions: [], flags: [], cursor: { audit: 0, documents: 0 }, pending: [], policyVersion, seq: 0 };
+  return { events: [], artifacts: [], messages: [], actions: [], flags: [], cursor: { audit: 0, documents: 0 }, pending: [], policyVersion, seq: 0 };
 }
 
 export function nextAgentId(os: AgentOSState, prefix: string): string {

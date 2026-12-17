@@ -8,7 +8,7 @@ Rules: synthetic data only · every simulated integration labelled **SIMULATED**
 
 - [x] Phase 0 — plan (this file)
 - [x] Phase 1 — agent core: event board, adapter, agent + message schemas, safety rails, tests
-- [ ] Phase 2 — 14 agents (Chief, Workflow, Policy, Recruiter, Onboarding, Learning, Pulse, Org, Performance, Helpdesk, Meetings, Analyst, Ops liaison, Auditor)
+- [x] Phase 2 — 14 agents (Chief, Workflow, Policy, Recruiter, Onboarding, Learning, Pulse, Org, Performance, Helpdesk, Meetings, Analyst, Ops liaison, Auditor)
   - [ ] 2b — hiring pipeline (added 2026-12-17): Scheduler (3 slots from synthetic calendars, book, SIMULATED email reminders, reschedule, no-show), Interview (5 questions from CLAIMED skills + adaptive follow-up, 0–4 rubric with quoted evidence; communication scored only if the JD lists it), optional consent-based identity check (SIMULATED; never face/expression/emotion in any score — say so in UI + README), Verifier (claimed vs evidence → mismatch flags), Chief recommendation with confidence (not a decision), candidate report page (Shortlist / Reject / Need more info; candidate can request human review; all logged), reusable "Evidence → Rubric → Verify → Report → Human sign-off" pipeline reused for performance reviews + onboarding document verification, Scenario 6 in /office
 - [ ] Phase 3 — consensus votes + escalation (review card, SIMULATED email), metrics
 - [ ] Phase 4 — Agent Office UI `/office` with 5 scenarios
@@ -22,6 +22,12 @@ Rules: synthetic data only · every simulated integration labelled **SIMULATED**
   - [ ] 10.2 Audit in one click — compliance calendar (synthetic filings, policy acknowledgements, certificate expiries) with agent reminders/escalation; "Generate audit pack" (PDF/HTML from the hash-chained event log: approvals, actors, timestamps, policy versions, integrity check)
   - [ ] 10.3 Policy gap detector — cluster unanswered/escalated helpdesk questions (TF-IDF similarity) → draft clause (template; optional LLM phrasing) → HR approves → policy version bump → bot answers; Scenario 8 in /office
   - [ ] 10.4 README: label as **Designed** with one paragraph each — Day-1 Ready score, Exit autopilot, Payroll dispute resolver, Internal gig marketplace, Team health radar (team-level only)
+- [ ] Phase 11 (added 2026-12-17) — START ONLY after everything above is complete, committed and pushed; do not interleave. Tests for each; commit + push after each:
+  - [ ] 11.1 Self-healing workflows — detect stuck/broken steps (approver inactive/left, connector failure, step > 2× SLA, missing owner) → repair (reassign up the chain, retry with backoff, reroute to backup, pause safely; never bypass red zones) → explanation posted in /office + logged; Scenario 9 "Broken workflow heals itself"
+  - [ ] 11.2 Describe a process → tested workflow — plain-language process → deterministic parser (optional LLM via provider) → editable workflow config/diagram (trigger, steps, owners, rules, SLAs) → simulator replay + golden tests → impact → publish as a policy version (rollback)
+  - [ ] 11.3 Agent red-team — Auditor adversarial suite (nightly + on-demand): prompt injection in tickets, out-of-permission tools (e.g. Ops reading salary), conflicting votes, duplicate/replayed events, loop attempts → report card (pass/fail per attack, safeguard that blocked it, trend over runs)
+  - [ ] 11.4 "Why?" on every number — balances, payroll lines, budget burn, metric tiles → chain of events + rules + policy version, linked to each event
+  - [ ] 11.5 Update README, /how-it-works, Built/Designed table
 
 Resume point: _first unchecked phase above_. Notes for the next session go in "Log" at the bottom.
 
@@ -77,3 +83,6 @@ Resume point: _first unchecked phase above_. Notes for the next session go in "L
 - 2026-12-17: branch created from main @ 4a7d68f; plan written.
 - Phase 1 done: `src/lib/agents/{types,hash,board,adapter,tools,runtime}.ts`, schema v6 (`state.agentos`), 15 tests in `src/lib/agents/__tests__/core.test.ts`. Runtime is not yet called by the store (no roster until Phase 2): Phase 2 adds `agentTick` after `dispatch`.
   - Notes: `advanceClock(s, h, ctx)` measures from `ctx.now`, not cumulatively. Adapter skips audit entries whose actor id starts with `agent:`. Hops start at 1; cap 5. Messages cap 20 per incident.
+- 2026-12-18 Phase 2 (14 agents) done: `src/lib/agents/roster/{core,people,talent,shared,index}.ts`, synthetic data in `src/data/agentos/`, `external.ts` (`publishExternal`, `raise`, `agentTick`), tools `saveArtifact`, `email` (SIMULATED), `flag`, `engine.submitLeave|startJoiner|submitDocument`. Store runs `agentTick` after every commit (fail-safe). 28 roster tests. Tick ≈ 25 ms after 40 simulated requests, ≈ 1 ms idle.
+  - Custom event types used by agents/scenarios: `policy.question`, `helpdesk.ticket`, `survey.closed`, `meeting.transcript`, `analyst.question`, `job.opened`, `employee.hired`, `learning.source`, `learning.answer`, `org.review`, `review.cycle`, `ops.forecast`, `workflow.leave_request`, `chief.ask`.
+  - Next: Phase 2b hiring pipeline.

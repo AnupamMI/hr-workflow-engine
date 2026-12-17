@@ -26,7 +26,7 @@ function recipients(os: AgentOSState, agents: Agent[], ev: AgentEvent): { agent:
       .map((agent) => ({ agent, message: m }));
   }
   const from = typeof ev.payload.agentId === "string" ? ev.payload.agentId : undefined;
-  return agents.filter((a) => a.subscribes.includes(ev.type) && a.id !== from).map((agent) => ({ agent }));
+  return agents.filter((a) => (a.subscribes.includes(ev.type) || a.subscribes.includes("*")) && a.id !== from).map((agent) => ({ agent }));
 }
 
 function deliver(state: AppState, os: AgentOSState, agents: Agent[], ev: AgentEvent, now: ISODateTime): AppState {
@@ -61,7 +61,7 @@ function deliver(state: AppState, os: AgentOSState, agents: Agent[], ev: AgentEv
       let result: string;
       try {
         if (!tool) throw new Error(`No tool “${call.tool}”.`);
-        const r = tool(state, call.args, { agent, now, incidentId: ev.incidentId, policyVersion, actor: agentActor(agent) });
+        const r = tool(state, call.args, { agent, now, incidentId: ev.incidentId, policyVersion, actor: agentActor(agent), os });
         state = { ...r.state, agentos: os };
         ok = true;
         result = r.result;

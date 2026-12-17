@@ -2,6 +2,7 @@
 // Browser-side demo store: the engine state and the session (role + who you are) live in localStorage.
 // Components read them with useSyncExternalStore; every change goes through an engine command.
 import { useSyncExternalStore } from "react";
+import { agentTick } from "@/lib/agents/external";
 import { advanceClock, createSeedState, loadState, simulateEvents, type Actor, type AppState } from "@/lib/engine";
 
 const STATE_KEY = "hr-demo:state";
@@ -155,9 +156,22 @@ export function setSession(patch: Partial<Session>): void {
 }
 
 /** Run an engine command against the current state and save the result. Returns whatever the command returns. */
+/**
+ * Save a new state after letting the AgentOS roster react to what changed. If the agent layer fails, the
+ * engine's change is still saved (fail-safe): agents never block the workflow.
+ */
+function commit(next: AppState): void {
+  try {
+    next = agentTick(next, new Date(Date.now() + next.clockOffsetMs).toISOString());
+  } catch {
+    // keep the engine's state as it is
+  }
+  stateStore.set(next);
+}
+
 export function dispatch<R extends { state: AppState } | AppState>(command: (state: AppState) => R): R {
   const result = command(stateStore.get());
-  stateStore.set("schemaVersion" in result ? result : result.state);
+  commit("schemaVersion" in result ? result : result.state);
   return result;
 }
 
@@ -176,13 +190,13 @@ export function passTime(hours: number): { reminders: number; escalated: number;
     now: nowISO(),
     actor: currentActor(stateStore.get(), sessionStore.get()),
   });
-  stateStore.set(state);
+  commit(state);
   return { reminders, escalated, calls };
 }
 
 export function simulate(count = 20): number {
   const { state, requestIds } = simulateEvents(stateStore.get(), { count, now: nowISO() });
-  stateStore.set(state);
+  commit(state);
   return requestIds.length;
 }
 

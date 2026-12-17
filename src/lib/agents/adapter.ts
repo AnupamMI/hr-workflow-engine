@@ -4,7 +4,10 @@ import type { AppState, AuditEntry } from "@/lib/engine/types";
 import { publish } from "./board";
 import type { AgentOSState, EventActor, EventType } from "./types";
 
-/** Agents act as actor type "ai" with an id starting "agent:"; their entries are not echoed back as events. */
+/**
+ * Agents act as actor type "ai" with an id starting "agent:". Their status changes are published (actor type
+ * "agent", payload.agentId) so other agents see them; the runtime never delivers an event back to its author.
+ */
 export const AGENT_ACTOR_PREFIX = "agent:";
 
 export function incidentFor(requestId?: string): string {
@@ -12,6 +15,7 @@ export function incidentFor(requestId?: string): string {
 }
 
 function actorOf(a: AuditEntry["actor"]): EventActor {
+  if (a.id.startsWith(AGENT_ACTOR_PREFIX)) return { type: "agent", id: a.id.slice(AGENT_ACTOR_PREFIX.length), name: a.name };
   const type: EventActor["type"] = a.type === "system" || a.type === "ai" ? "engine" : "human";
   return { type, id: a.id, name: a.name };
 }
@@ -31,7 +35,6 @@ export function syncFromEngine(state: AppState, os: AgentOSState): number {
   const audit = state.audit;
   for (let i = os.cursor.audit; i < audit.length; i++) {
     const a = audit[i]!;
-    if (a.actor.id.startsWith(AGENT_ACTOR_PREFIX)) continue;
     const type = classify(a);
     if (!type) continue;
     const req = a.requestId ? state.requests.find((r) => r.id === a.requestId) : undefined;
@@ -43,6 +46,7 @@ export function syncFromEngine(state: AppState, os: AgentOSState): number {
       ts: a.at,
       payload: {
         auditId: a.id,
+        ...(a.actor.id.startsWith(AGENT_ACTOR_PREFIX) ? { agentId: a.actor.id.slice(AGENT_ACTOR_PREFIX.length) } : {}),
         action: a.action,
         ...(a.requestId ? { requestId: a.requestId } : {}),
         ...(req ? { requestType: req.type, employeeId: req.employeeId, priority: req.priority, status: req.status } : {}),
