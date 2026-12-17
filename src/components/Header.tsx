@@ -43,6 +43,7 @@ export const NAV: Record<Role, Array<{ href: string; label: string }>> = {
     { href: "/", label: "Overview" },
     { href: "/admin/log", label: "Activity log" },
     { href: "/admin/bot", label: "Help bot" },
+    { href: "/api-docs", label: "API" },
     { href: "/how-it-works", label: "How it works" },
     { href: "/about", label: "About" },
   ],

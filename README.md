@@ -129,6 +129,24 @@ Reminder logic:
 - The clock is a demo clock: "Simulate time passing" moves it forward without waiting.
 - "Simulate events" generates random, realistic requests and decisions; people are from a made-up seed of 30 employees across three companies.
 
+## Stateless API
+
+A small REST API over the same engine. The server keeps nothing: each call starts from the seeded demo data, or from the `state` you send back from an earlier call. Nothing is logged. The **API** page (`/api-docs`, Admin menu) has Try-it buttons.
+
+| Endpoint | What it does | Codes |
+|---|---|---|
+| `GET /api/health` | Is the API up? | 200 |
+| `POST /api/requests` | Submit a leave (`type: "leave"`) or document (`type: "document"`) request; the rules decide at once | 201, 400 |
+| `POST /api/requests/decision` | The step owner approves or rejects (`comment` required to reject); send the `state` from the earlier call | 200, 400, 404 |
+| `POST /api/webhooks/inbound` | Another system pushes `leave.requested` or `document.requested`; needs header `x-api-key` | 202, 400, 401 |
+
+The webhook key is a demo value (`demo-webhook-key`); set `HR_DEMO_WEBHOOK_KEY` to change it. Invalid input returns 400 with one entry per wrong field.
+
+```bash
+curl -X POST localhost:3000/api/requests -H "content-type: application/json" \
+  -d '{"type":"leave","employeeId":"e04","leaveType":"annual","startDate":"2027-01-18","endDate":"2027-01-26"}'
+```
+
 ## About: tools, cost and data
 
 **Cost: ₹0.** Every library the app uses is free and open source. There is no database, no paid API, no API key and no hosting bill.
