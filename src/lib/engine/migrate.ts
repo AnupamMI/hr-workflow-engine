@@ -9,6 +9,7 @@ import { DEFAULT_TEMPLATES } from "@/data/documentTemplates";
 import { issueDocumentInto } from "./documents";
 import { emptyAgentOS } from "@/lib/agents/board";
 import { initialPolicyBook } from "@/lib/policy/versions";
+import { emptyWorkforce, seedAttendanceInto } from "@/lib/workforce/attendance";
 import type { AppState, DocumentType } from "./types";
 
 const id = z.string().min(1);
@@ -72,6 +73,13 @@ export const appStateSchema = z.looseObject({
       active: z.string(),
       versions: z.array(z.looseObject({ id, n: z.number(), rules: z.looseObject({}) })).min(1),
       exceptions: z.array(z.looseObject({ id, employeeId: z.string(), ruleId: z.string(), until: z.string() })),
+    })
+    .optional(),
+  workforce: z
+    .looseObject({
+      attendance: z.array(z.looseObject({ id, employeeId: z.string(), date: z.string(), status: z.string() })),
+      regularisations: z.array(z.looseObject({ id, employeeId: z.string(), status: z.string() })),
+      seq: z.number(),
     })
     .optional(),
   itAccounts: z.array(z.looseObject({ employeeId: z.string() })),
@@ -166,6 +174,10 @@ export function loadState(raw: string | null, now: string): LoadResult {
   const state = check.data as unknown as AppState;
   // Added after v6 without a version bump: older saves start their policy history at the current rules.
   if (!state.policyBook) state.policyBook = initialPolicyBook(state.config, state.seededAt);
+  if (!state.workforce) {
+    state.workforce = emptyWorkforce();
+    seedAttendanceInto(state, now);
+  }
   return from === SCHEMA_VERSION ? { status: "ok", state } : { status: "migrated", state, from };
 }
 

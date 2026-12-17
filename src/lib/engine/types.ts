@@ -596,6 +596,8 @@ export interface AppState {
   agentos: import("@/lib/agents/types").AgentOSState;
   /** Policy versions (with golden-checked diffs) and the per-person exception ledger. */
   policyBook: import("@/lib/policy/types").PolicyBook;
+  /** Attendance, corrections, staffing offers, expenses (src/lib/workforce). */
+  workforce: import("@/lib/workforce/types").WorkforceState;
   itAccounts: ITAccount[];
   payroll: PayrollRecord[];
   dismissedSuggestions: string[];

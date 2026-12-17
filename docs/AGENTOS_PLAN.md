@@ -120,4 +120,11 @@ Resume point: _first unchecked phase above_. Notes for the next session go in "L
   - Exception ledger: HR/Admin grant {person, rule ∈ maxDays|teamClash|notice, days 1–90, reason ≥ 10 chars}; never for hard rules; not self-granted; one active per person+rule; auto-expire by date; revoke; the rules engine turns that rule into a pass with "Exception EXC-n applies…". Reason stays in the ledger (audit = metadata). 3+ exceptions to one rule in 90 days → suggestion to change the rule.
   - Tests: `src/lib/policy/__tests__/policy.test.ts` (14).
   - Next: Phase 7 (attendance, ops-aware staffing, finance, multi-company inheritance).
+- 2026-12-18 Phase 7a done (attendance). Phase 7 is split into 7a attendance · 7b ops-aware staffing · 7c finance · 7d multi-company inheritance; each is committed and pushed on its own. Phase 7 is checked when 7d is pushed.
+  - `src/data/workforce.ts` (SYNTHETIC): sites with geofences (city points, not real buildings), shifts (IST), `LATE_GRACE_MIN` 15, `LATE_FLAG_COUNT` 3, `SHIFT_ASSIGNMENTS` (e18 WH-1 morning, e20 WH-1 night), `ATTENDANCE_PATTERNS` (e09 late ×3, e17 one missing day, e18 one check-in 1.2 km away).
+  - `src/lib/workforce/attendance.ts`: `checkIn` (yourself only, once a day; distance to site rounded, coordinates never stored or logged; GPS accuracy slack ≤ 100 m; remote staff need no location), optional opt-in same-person check (SIMULATED; only pass/fail stored; a failure is flagged for a person), `requestRegularisation` (reason kept out of the audit log) / `decideRegularisation` (the employee's manager or HR), `attendanceAnomalies` (missing day without leave → unpaid-day risk, outside site, late ≥ 3, failed identity check), `seedAttendanceInto` (10 working days of history; also run when older saved data is loaded).
+  - `state.workforce` {attendance, regularisations, seq} (own id counter, so request ids don't shift).
+  - UI: `/attendance` (Employee: check in with SIMULATED positions or the device location, last 10 days, ask for a correction; Manager: decide corrections, team today), `/workforce` (HR/Admin: before-payroll flags with unpaid days at risk, corrections waiting). Nav: Attendance (Employee, Manager), Workforce (HR, Admin).
+  - Tests: `src/lib/workforce/__tests__/attendance.test.ts` (8).
+  - Next: 7b ops-aware staffing.
 
