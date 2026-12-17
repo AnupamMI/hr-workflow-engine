@@ -129,6 +129,32 @@ Reminder logic:
 - The clock is a demo clock: "Simulate time passing" moves it forward without waiting.
 - "Simulate events" generates random, realistic requests and decisions; people are from a made-up seed of 30 employees across three companies.
 
+## About: tools, cost and data
+
+**Cost: ₹0.** Every library the app uses is free and open source. There is no database, no paid API, no API key and no hosting bill.
+
+| Tool | Used for | Licence |
+|---|---|---|
+| Next.js 16 | App framework (App Router, static pages, API routes) | MIT |
+| React 19 | User interface | MIT |
+| TypeScript | Typed engine and UI | Apache-2.0 |
+| Tailwind CSS 4 | Styling, frosted-glass look | MIT |
+| Motion (framer-motion) | Animations | MIT |
+| Zod 4 | Form, saved-data and API validation | MIT |
+| Mermaid | Workflow diagram | MIT |
+| Geist font | Typeface | SIL OFL 1.1 |
+| Vitest, ESLint | Tests and code checks (dev only) | MIT |
+| Playwright (playwright-core) | Browser checks during development (not shipped) | Apache-2.0 |
+| Claude Code | AI coding assistant (Anthropic) used to write and test the code | Commercial tool |
+
+- **Synthetic data:** 30 made-up employees. All salaries, phone numbers and requests are fake; the three company names are only labels, and no real company data is used. The data stays in your browser.
+- **Help bot:** rule-based keyword matching over a small dummy FAQ, labelled "AI assist — demo". No language model or external AI service is called.
+- **What is simulated:** see the section above. The app also has an **About** page (`/about`).
+- **References:**
+  - Official brief #7 (statuses, step owners and due dates, manager approvals, notifications, reminders, activity log).
+  - Design inspirations: the frosted-glass ("glassmorphism") style, spring-based motion, and the horizontal status stepper common in workflow and ticketing tools.
+  - WCAG 2.2 AA contrast targets.
+
 ## Code map
 
 - `src/lib/engine/`: the pure workflow engine and its tests in `__tests__/`.
