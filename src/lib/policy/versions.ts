@@ -1,4 +1,5 @@
 // Policy versions: snapshot, diff, record. No engine imports here (engine.ts calls recordVersionInto).
+import type { ProcessSpec } from "@/lib/process/parse";
 import { audit } from "@/lib/engine/internal";
 import type { AppState, EngineContext, ISODateTime, RuleConfig } from "@/lib/engine/types";
 import type { GoldenSummary, PolicyBook, PolicyOverrides, PolicyRules, PolicyVersion } from "./types";
@@ -86,6 +87,20 @@ export function diffOverrides(a: PolicyOverrides = {}, b: PolicyOverrides = {}):
 /** Clause ids whose answers are in the bot (FAQ ids "CL-<clause>"). */
 export const clausesInForce = (state: AppState) => state.bot.faqs.filter((f) => f.id.startsWith("CL-")).map((f) => f.id.slice(3)).sort();
 
+export const processesInForce = (state: AppState) => state.policyBook?.processes ?? [];
+
+export function diffProcesses(a: ProcessSpec[] = [], b: ProcessSpec[] = []): RuleChange[] {
+  const out: RuleChange[] = [];
+  const key = (p: ProcessSpec) => JSON.stringify({ ...p, source: undefined });
+  for (const id of [...new Set([...a, ...b].map((p) => p.id))].sort()) {
+    const x = a.find((p) => p.id === id);
+    const y = b.find((p) => p.id === id);
+    if (x && y && key(x) === key(y)) continue;
+    out.push({ path: `process:${id}`, label: `Process “${(y ?? x)!.name}”`, from: x ? "in force" : "none", to: y ? (x ? "changed" : "in force") : "removed" });
+  }
+  return out;
+}
+
 export function diffClauses(a: string[] = [], b: string[] = []): RuleChange[] {
   const out: RuleChange[] = [];
   for (const id of [...new Set([...a, ...b])].sort()) if (a.includes(id) !== b.includes(id)) out.push({ path: `clause:${id}`, label: `Clause ${id}`, from: a.includes(id) ? "in force" : "none", to: b.includes(id) ? "in force" : "removed" });
@@ -107,10 +122,11 @@ export function recordVersionInto(state: AppState, ctx: EngineContext, note: str
   const active = activeVersion(state);
   const overrides = structuredClone(state.policyBook.overrides ?? {});
   const clauses = clausesInForce(state);
-  const changes = [...diffRules(active.rules, rules), ...diffOverrides(active.overrides, overrides), ...diffClauses(active.clauses, clauses)];
+  const processes = structuredClone(processesInForce(state));
+  const changes = [...diffRules(active.rules, rules), ...diffOverrides(active.overrides, overrides), ...diffClauses(active.clauses, clauses), ...diffProcesses(active.processes, processes)];
   if (!changes.length) return undefined;
   const n = Math.max(...state.policyBook.versions.map((v) => v.n)) + 1;
-  const v: PolicyVersion = { id: `v${n}`, n, rules, at: ctx.now, by: ctx.actor.name, note, ...(Object.keys(overrides).length ? { overrides } : {}), ...(clauses.length ? { clauses } : {}), ...meta };
+  const v: PolicyVersion = { id: `v${n}`, n, rules, at: ctx.now, by: ctx.actor.name, note, ...(Object.keys(overrides).length ? { overrides } : {}), ...(clauses.length ? { clauses } : {}), ...(processes.length ? { processes } : {}), ...meta };
   state.policyBook.versions.push(v);
   state.policyBook.active = v.id;
   state.agentos.policyVersion = v.id; // agents pin new incidents to it; running incidents keep theirs

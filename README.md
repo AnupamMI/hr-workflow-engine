@@ -390,7 +390,8 @@ Built = in this demo and tested. Designed = specified, not built yet. Roadmap = 
 | Compliance calendar (synthetic filings, certificate expiries, policy acknowledgements) with agent reminders and overdue tasks; audit pack in one click (HTML or PDF; decisions, policy versions, exceptions without reasons, hash-chain check) (`/compliance`) | Built |
 | Policy gap detector: unanswered bot questions (masked, no one's name) clustered by TF-IDF → draft clause from a template → HR fills in and approves → new policy version → the bot answers; Scenario 8 (`/policy#gaps`) | Built |
 | Self-healing workflows: hourly health check finds approver left/away, no owner, step > 2× SLA, connector failure → reassign up the chain, retry with backoff (15, then 30 min), pause safely with a task for IT; one-line explanation in the Office feed and audit log; red zones (termination, pay change, confidential) are never changed, a person is told; Scenario 9 (`/office`) | Built |
-| Describe a process → tested workflow | Designed |
+| Describe a process → tested workflow: deterministic parser with a visible vocabulary (lists what it could not read or assumed) → editable config (request type, steps, owners, time limits, limits, notice, auto-approve) + Mermaid diagram → golden boundary cases written from the description + replay over past requests (SIMULATED WFH history) + impact → Admin publishes as a policy version (retire / roll back). Optional LLM (POST /api/process/tidy) only rewords, masked and number-checked; off by default (`/policy#process`) | Built |
+| Described processes as live request types employees submit (today: designed, tested, versioned) | Designed |
 | Agent red-team report card | Designed |
 | “Why?” trace on every number | Designed |
 | Day-1 Ready score (see Designed features) | Designed |

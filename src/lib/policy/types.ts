@@ -26,6 +26,8 @@ export interface PolicyVersion {
   overrides?: PolicyOverrides;
   /** Policy clauses in force at this version (from the gap detector). */
   clauses?: string[];
+  /** Workflows described in plain language and published (Extra B2). */
+  processes?: import("@/lib/process/parse").ProcessSpec[];
 }
 
 /** companyId → setting path → value. Anything not listed is inherited from the group (AceVector) rules. */
@@ -53,4 +55,6 @@ export interface PolicyBook {
   overrides?: PolicyOverrides;
   /** Unanswered questions and approved clauses (policy gap detector). */
   gaps?: import("./gaps").GapsState;
+  /** Published described processes in force. */
+  processes?: import("@/lib/process/parse").ProcessSpec[];
 }

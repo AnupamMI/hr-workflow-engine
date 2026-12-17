@@ -67,7 +67,7 @@ type Fetch = typeof fetch;
  * Reword `template` in plain, friendly English (or keep it). The LLM sees only the masked text.
  * The reply is accepted only if every placeholder survives and no new digits appear (no invented facts).
  */
-export async function phrase(template: string, opts: { names?: string[]; env?: Record<string, string | undefined>; fetchImpl?: Fetch; timeoutMs?: number } = {}): Promise<PhraseResult> {
+export async function phrase(template: string, opts: { names?: string[]; env?: Record<string, string | undefined>; fetchImpl?: Fetch; timeoutMs?: number; system?: string } = {}): Promise<PhraseResult> {
   const env = opts.env ?? process.env;
   const provider = providerName(env);
   if (provider === "none") return { text: template, provider, template: true };
@@ -91,7 +91,7 @@ export async function phrase(template: string, opts: { names?: string[]; env?: R
         temperature: 0.2,
         max_tokens: 300,
         messages: [
-          { role: "system", content: "Rewrite the user's text in plain, friendly English. Keep every fact and every [PLACEHOLDER] exactly. Add no facts, numbers or promises. Reply with the rewritten text only." },
+          { role: "system", content: opts.system ?? "Rewrite the user's text in plain, friendly English. Keep every fact and every [PLACEHOLDER] exactly. Add no facts, numbers or promises. Reply with the rewritten text only." },
           { role: "user", content: masked },
         ],
       }),

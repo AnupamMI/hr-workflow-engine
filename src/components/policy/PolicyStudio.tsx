@@ -14,6 +14,7 @@ import {
   SIM_OUTCOME_LABELS,
   activeVersion,
   diffClauses,
+  diffProcesses,
   diffOverrides,
   diffRules,
   exceptionStatus,
@@ -37,6 +38,7 @@ import { useCurrent } from "@/lib/store/hooks";
 import { dispatch, setSession } from "@/lib/store/store";
 import { SERIES, TableView } from "../charts";
 import { toast } from "../Toaster";
+import { ProcessBuilder } from "./ProcessBuilder";
 import { GapsCard } from "./GapsCard";
 import { Badge, Button, Card, EmptyState, Field, PageHeader, Tip, cx, inputClass } from "../ui";
 
@@ -56,7 +58,7 @@ export function PolicyStudio() {
   const sim = useMemo(() => simulatePolicy(state, draft, simN, ov), [state, draft, simN, ov]);
   const companyName = (id: string) => state.companies.find((c) => c.id === id)?.name ?? id;
   const changeLabel = (c: { path: string; label: string }) =>
-    c.path.startsWith("clause:") ? c.label : c.path.includes(":") ? `${companyName(c.path.split(":")[0]!)} · ${c.label.split(" · ").slice(1).join(" · ")}` : c.label;
+    c.path.startsWith("clause:") || c.path.startsWith("process:") ? c.label : c.path.includes(":") ? `${companyName(c.path.split(":")[0]!)} · ${c.label.split(" · ").slice(1).join(" · ")}` : c.label;
   const reset = (rules: PolicyRules, overrides?: PolicyOverrides) => {
     setDraft(structuredClone(rules));
     setOv(structuredClone(overrides ?? {}));
@@ -197,7 +199,7 @@ export function PolicyStudio() {
         <ol className="space-y-3" data-testid="versions">
           {[...state.policyBook.versions].reverse().map((v, i, list) => {
             const prev = list[i + 1];
-            const diff = prev ? [...diffRules(prev.rules, v.rules), ...diffOverrides(prev.overrides, v.overrides), ...diffClauses(prev.clauses, v.clauses)] : [];
+            const diff = prev ? [...diffRules(prev.rules, v.rules), ...diffOverrides(prev.overrides, v.overrides), ...diffClauses(prev.clauses, v.clauses), ...diffProcesses(prev.processes, v.processes)] : [];
             return (
               <li key={v.id} className="rounded-xl bg-white/60 p-3 ring-1 ring-slate-900/5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -232,6 +234,7 @@ export function PolicyStudio() {
 
       <ExceptionLedger />
       <GapsCard />
+      <ProcessBuilder />
     </>
   );
 }
