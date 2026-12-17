@@ -83,7 +83,7 @@ Every role has a bell with an unread count. A notification is created when:
 - **a step becomes overdue**: see the reminder rules below.
 
 Reminder logic:
-- Each person-step gets a due date when it starts: **24 h** by default, **4 h** for urgent cases. Admin can change both.
+- Each person-step gets a due date when it starts: **24 h** by default, **4 h** for urgent cases. Admin can change both under **Overview → Step SLA**.
 - **Simulate time passing** moves the demo clock forward 12 hours. Every step that is past its due date then gets an **overdue reminder**. The reminder goes to the owner's bell and to Admin's, and is also added to the timeline and the activity log.
 - **Reminders repeat** on every clock move until the step is done. They stop as soon as the step is approved, rejected or recorded.
 - If a step stays overdue for a further full SLA period, it **escalates** to the next person in the chain (manager → their manager → HR partner → HR backup). The new owner gets a fresh due date and a task notification.

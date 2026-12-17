@@ -6,6 +6,7 @@ import { useCurrent } from "@/lib/store/hooks";
 import { nowISO } from "@/lib/store/store";
 import { EmployeeDashboard } from "./employee/Dashboard";
 import { RequestList } from "./RequestList";
+import { SlaSettings } from "./admin/SlaSettings";
 import { DecisionPanel } from "./workflow";
 import { Badge, Card, EmptyState, PageHeader, StatusBadge, cx } from "./ui";
 
@@ -127,6 +128,7 @@ function AdminHome() {
           </div>
         ))}
       </div>
+      <SlaSettings />
     </>
   );
 }
