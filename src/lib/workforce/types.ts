@@ -39,4 +39,8 @@ export interface WorkforceState {
   regularisations: Regularisation[];
   /** Id counter for workforce records (kept apart from request ids). */
   seq: number;
+  offers: import("./staffing").ShiftOffer[];
+  temps: import("./staffing").TempRequest[];
+  /** On while a sale is short-staffed: warehouse leave in the window needs a person. */
+  saleMode?: import("./staffing").SaleMode;
 }

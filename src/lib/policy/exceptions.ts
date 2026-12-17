@@ -6,7 +6,7 @@ import type { AppState, EngineContext, ISODate, RuleId, RuleResult } from "@/lib
 import type { PolicyException } from "./types";
 
 /** Rules a person may be excused from (all of them only send a case to a person; none is a hard reject). */
-export const EXCEPTABLE_RULES: RuleId[] = ["leave.maxDays", "leave.teamClash", "leave.notice"];
+export const EXCEPTABLE_RULES: RuleId[] = ["leave.maxDays", "leave.teamClash", "leave.notice", "leave.saleMode"];
 export const EXCEPTION_MAX_DAYS = 90;
 export const SUGGEST_AFTER = 3;
 export const SUGGEST_WINDOW_DAYS = 90;

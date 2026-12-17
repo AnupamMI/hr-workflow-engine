@@ -128,6 +128,7 @@ export type RuleId =
   | "leave.maxDays"
   | "leave.teamClash"
   | "leave.notice"
+  | "leave.saleMode"
   | "document.autoIssue"
   | "document.eligibility"
   | "document.duplicate"

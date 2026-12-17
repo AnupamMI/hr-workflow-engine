@@ -127,4 +127,12 @@ Resume point: _first unchecked phase above_. Notes for the next session go in "L
   - UI: `/attendance` (Employee: check in with SIMULATED positions or the device location, last 10 days, ask for a correction; Manager: decide corrections, team today), `/workforce` (HR/Admin: before-payroll flags with unpaid days at risk, corrections waiting). Nav: Attendance (Employee, Manager), Workforce (HR, Admin).
   - Tests: `src/lib/workforce/__tests__/attendance.test.ts` (8).
   - Next: 7b ops-aware staffing.
+- 2026-12-18 Phase 7b done (ops-aware staffing). `src/lib/workforce/staffing.ts`, `components/workforce/StaffingCard.tsx` on `/workforce`, shift offers on the employee's `/attendance`.
+  - `staffingGaps`: needed = ceil(forecast ÷ orders per picker) from the SIMULATED Uniware-style feed; gap = needed − staffed − accepted offers (Gurugram WH-1 morning: 24 needed, 18 staffed → 6 short; Bengaluru WH-2 covered).
+  - `offerChecks` (all visible, all must pass): picking skill · ≥ 11 h rest since the last shift (incl. promised shifts) · ≤ 48 h/week (Factories Act s.51) · not on leave · not already offered · not already rostered on it. Overtime = hours above the 40 h contract (shown on the offer; costed in 7c). `STAFF_POOL` in `data/workforce.ts` is a synthetic demo assumption.
+  - `makeOffer` (HR/Admin, eligible only) → `respondOffer` (only the person; re-checked on accept). Saying no is fine (said in the UI).
+  - `setSaleMode`: window = forecast dates (from the day before), warehouses that are short. New rule `leave.saleMode` (only while on): warehouse staff (home site or accepted offer) leave in the window → a person; emergencies pass. Excusable via the exception ledger.
+  - `requestTemps`: asks a SIMULATED agency for exactly what is still short and creates 3 HR tasks (agency confirmation, safety induction, badges) due 2 days before.
+  - Tests: `staffing.test.ts` (8).
+  - Next: 7c finance (budget burn, overtime/offers vs budget, reimbursements, payroll pre-flight, "why did my pay change").
 

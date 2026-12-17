@@ -67,3 +67,26 @@ export const ATTENDANCE_PATTERNS: Record<string, Array<number | null | "far">> =
   e18: [0, 0, -8, 3, "far", 0, 2, 0, -4, 0], // one check-in outside the geofence
   e10: [0, 18, 0, 0, 0, 0, 0, 0, 0, 0], // late once: not flagged
 };
+
+/** Weekly working-hours cap, overtime included (Factories Act, 1948 s.51: 48 h/week). */
+export const WEEKLY_HOURS_CAP = 48;
+/** Contracted hours a week; hours above this are overtime. */
+export const CONTRACT_WEEKLY_HOURS = 40;
+/** Minimum rest between the end of one shift and the start of the next (demo policy). */
+export const MIN_REST_HOURS = 11;
+
+/**
+ * SYNTHETIC pool of people who have said they can cover warehouse shifts during a sale (demo assumption):
+ * their skills, hours already worked in the sale week, and when their last shift ends.
+ */
+export const STAFF_POOL: Array<{ employeeId: string; skills: string[]; hoursThisWeek: number; lastShiftEnd: string }> = [
+  { employeeId: "e14", skills: ["picking"], hoursThisWeek: 32, lastShiftEnd: "2026-12-25T13:00:00.000Z" },
+  { employeeId: "e17", skills: ["picking"], hoursThisWeek: 40, lastShiftEnd: "2026-12-25T13:00:00.000Z" },
+  { employeeId: "e18", skills: ["picking", "packing"], hoursThisWeek: 32, lastShiftEnd: "2026-12-25T08:30:00.000Z" },
+  { employeeId: "e19", skills: ["packing"], hoursThisWeek: 46, lastShiftEnd: "2026-12-25T13:00:00.000Z" },
+  { employeeId: "e20", skills: ["picking", "inventory"], hoursThisWeek: 24, lastShiftEnd: "2026-12-26T00:30:00.000Z" },
+  { employeeId: "e15", skills: ["inventory"], hoursThisWeek: 30, lastShiftEnd: "2026-12-25T13:00:00.000Z" },
+  { employeeId: "e16", skills: ["picking"], hoursThisWeek: 45, lastShiftEnd: "2026-12-25T13:00:00.000Z" },
+];
+/** Skill a picker shift needs. */
+export const PICKER_SKILL = "picking";

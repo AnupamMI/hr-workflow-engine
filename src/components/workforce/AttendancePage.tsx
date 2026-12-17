@@ -6,7 +6,7 @@ import { LATE_GRACE_MIN } from "@/data/workforce";
 import { dateOf } from "@/lib/engine/dates";
 import { useCurrent } from "@/lib/store/hooks";
 import { dispatch, setSession } from "@/lib/store/store";
-import { assignmentFor, checkIn, decideRegularisation, lastWorkingDays, onLeave, pointNear, requestRegularisation, type CheckInInput, type RegularisationKind } from "@/lib/workforce";
+import { assignmentFor, checkIn, decideRegularisation, lastWorkingDays, onLeave, pointNear, requestRegularisation, respondOffer, type CheckInInput, type RegularisationKind } from "@/lib/workforce";
 import { toast } from "../Toaster";
 import { Badge, Button, Card, EmptyState, PageHeader, SimulatedTag, cx, inputClass } from "../ui";
 
@@ -80,9 +80,38 @@ function EmployeeAttendance() {
     }
   };
 
+  const offers = state.workforce.offers.filter((o) => o.employeeId === me.id && o.status === "offered");
+  const answer = (id: string, ok: boolean) => {
+    try {
+      dispatch((s) => respondOffer(s, id, ok, ctx()));
+      toast({ tone: "success", title: ok ? "Shift accepted" : "Shift declined" });
+    } catch (err) {
+      toast({ tone: "error", title: "Not saved", body: (err as Error).message });
+    }
+  };
+
   return (
     <>
       <PageHeader title="Attendance" subtitle={`${shift.name} shift ${shift.start}–${shift.end} IST`} />
+      {offers.length > 0 && (
+        <Card title="Extra shift offered" className="mb-4">
+          <ul className="space-y-2" data-testid="my-offers">
+            {offers.map((o) => (
+              <li key={o.id} className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="min-w-0 flex-1">
+                  {o.warehouse}, {o.shiftId} shift on {o.date} ({o.hours} h{o.otHours ? `, ${o.otHours} h paid as overtime` : ""}). Your choice: saying no is fine.
+                </span>
+                <Button size="sm" onClick={() => answer(o.id, true)} data-testid={`accept-${o.id}`}>
+                  Accept
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => answer(o.id, false)}>
+                  Decline
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
         <Card title="Today">
           <p className="mb-3 text-xs text-slate-600">

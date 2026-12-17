@@ -8,7 +8,7 @@ import { isActiveLeave } from "@/lib/engine/rules";
 import type { AppState, EngineContext, Employee, ISODate, ISODateTime } from "@/lib/engine/types";
 import type { AttendanceRecord, Regularisation, RegularisationKind, WorkforceState } from "./types";
 
-export const emptyWorkforce = (): WorkforceState => ({ attendance: [], regularisations: [], seq: 0 });
+export const emptyWorkforce = (): WorkforceState => ({ attendance: [], regularisations: [], seq: 0, offers: [], temps: [] });
 
 const IST_OFFSET_MIN = 330;
 

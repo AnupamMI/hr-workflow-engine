@@ -107,6 +107,7 @@ export const RULE_LABELS: Record<RuleId, string> = {
   "leave.teamClash": "Team clash limit",
   "leave.overlap": "No overlapping leave",
   "leave.notice": "Minimum notice",
+  "leave.saleMode": "Sale-mode leave",
   "document.autoIssue": "Document auto-issue",
   "document.eligibility": "Document eligibility",
   "joiner.salaryBand": "Salary within band",

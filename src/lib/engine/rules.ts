@@ -3,6 +3,7 @@ import { LEAVE_MAX_FUTURE_DAYS, LEAVE_MAX_PAST_DAYS, RESIGNATION_NOTICE_DAYS } f
 import { dateOf, diffDays, humanDate, isValidISODate, rangesOverlap, workingDaysBetween } from "./dates";
 import { RULE_LABELS, formatINR, getEmployee } from "./internal";
 import { applyExceptions } from "@/lib/policy/exceptions";
+import { saleModeRule } from "@/lib/workforce/staffing";
 import type {
   AppState,
   Decision,
@@ -223,6 +224,10 @@ export function evaluateLeave(
         : { expected: `≥ ${leave.minNoticeDays} days`, actual: `${notice} days`, value: notice, threshold: leave.minNoticeDays },
     ),
   );
+
+  // 6. Sale mode (only while it is on): warehouse leave in the sale window needs a person; emergencies pass.
+  const sale = saleModeRule(state, employee.id, payload.startDate, payload.endDate, !!payload.emergency);
+  if (sale) results.push(sale);
 
   return check(state, results, now, employee.id);
 }
