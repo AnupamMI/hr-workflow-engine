@@ -77,6 +77,7 @@ const BUTTON = {
   primary: "bg-indigo-600 text-white hover:bg-indigo-700 focus-visible:outline-indigo-600 disabled:bg-indigo-300",
   secondary: "bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 disabled:text-slate-400",
   danger: "bg-white text-rose-700 ring-1 ring-inset ring-rose-300 hover:bg-rose-50",
+  dangerSolid: "bg-rose-600 text-white hover:bg-rose-700 focus-visible:outline-rose-600",
   ghost: "text-slate-700 hover:bg-slate-100",
 };
 
@@ -102,17 +103,41 @@ export function EmptyState({ children }: { children: ReactNode }) {
   return <p className="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">{children}</p>;
 }
 
-export function Field({ label, hint, children, htmlFor }: { label: string; hint?: ReactNode; children: ReactNode; htmlFor?: string }) {
+/** Label + control + hint + inline error. Give the control `{...fieldA11y(id, error)}` so screen readers hear the error. */
+export function Field({ label, hint, children, htmlFor, error }: { label: string; hint?: ReactNode; children: ReactNode; htmlFor?: string; error?: string }) {
   return (
     <div className="space-y-1.5">
       <label htmlFor={htmlFor} className="block text-sm font-medium text-slate-800">
         {label}
       </label>
       {children}
-      {hint && <p className="text-xs text-slate-500">{hint}</p>}
+      {hint && (
+        <p id={htmlFor ? `${htmlFor}-hint` : undefined} className="text-xs text-slate-500">
+          {hint}
+        </p>
+      )}
+      {error && <FieldError id={htmlFor ? `${htmlFor}-error` : undefined}>{error}</FieldError>}
     </div>
   );
 }
+
+export function FieldError({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <p id={id} className="flex items-start gap-1 text-sm font-medium text-rose-700">
+      <span aria-hidden>⚠</span>
+      {children}
+    </p>
+  );
+}
+
+/** aria-invalid + aria-describedby for a control inside <Field>. */
+export function fieldA11y(id: string, error?: string, hasHint = false) {
+  const describedBy = [hasHint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
+  return { "aria-invalid": error ? true : undefined, "aria-describedby": describedBy || undefined };
+}
+
+/** Error-state ring for inputs. */
+export const invalidClass = "ring-2 ring-rose-500 focus:ring-rose-600";
 
 export const inputClass =
   "block w-full rounded-lg border-0 bg-white px-3 py-2 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600";

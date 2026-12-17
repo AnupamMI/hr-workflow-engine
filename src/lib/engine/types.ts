@@ -124,11 +124,13 @@ export interface WorkflowDefinition {
 export type RuleId =
   | "leave.validDates"
   | "leave.balance"
+  | "leave.overlap"
   | "leave.maxDays"
   | "leave.teamClash"
   | "leave.notice"
   | "document.autoIssue"
   | "document.eligibility"
+  | "document.duplicate"
   | "joiner.salaryBand"
   | "mover.salaryBand"
   | "mover.managerValid"

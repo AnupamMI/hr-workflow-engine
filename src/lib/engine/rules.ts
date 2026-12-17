@@ -1,6 +1,6 @@
 // Rule evaluation. Pure: reads state, never changes it.
-import { RESIGNATION_NOTICE_DAYS } from "@/data/leavePolicy";
-import { dateOf, diffDays, isValidISODate, rangesOverlap, workingDaysBetween } from "./dates";
+import { LEAVE_MAX_FUTURE_DAYS, LEAVE_MAX_PAST_DAYS, RESIGNATION_NOTICE_DAYS } from "@/data/leavePolicy";
+import { dateOf, diffDays, humanDate, isValidISODate, rangesOverlap, workingDaysBetween } from "./dates";
 import { RULE_LABELS, formatINR, getEmployee } from "./internal";
 import type {
   AppState,
@@ -117,6 +117,14 @@ export function evaluateLeave(
     results.push(result("leave.validDates", "reject", "Employee has left the company."));
     return check(state, results, now);
   }
+  if (diffDays(payload.startDate, today) > LEAVE_MAX_PAST_DAYS) {
+    results.push(result("leave.validDates", "reject", `Leave starts more than ${LEAVE_MAX_PAST_DAYS} days ago. Please talk to HR to correct older attendance.`));
+    return check(state, results, now);
+  }
+  if (diffDays(today, payload.startDate) > LEAVE_MAX_FUTURE_DAYS) {
+    results.push(result("leave.validDates", "reject", `Leave can be planned up to ${LEAVE_MAX_FUTURE_DAYS} days ahead.`));
+    return check(state, results, now);
+  }
   results.push(result("leave.validDates", "pass", `${plural(days, "working day")} requested.`));
 
   // 2. Balance — hard reject.
@@ -134,6 +142,30 @@ export function evaluateLeave(
       { expected: `≥ ${days} days`, actual: `${available} days`, value: available, threshold: days },
     ),
   );
+
+  // 2b. Overlap / duplicate — hard reject: the same day can't be taken twice.
+  const clash = state.requests.find(
+    (r) =>
+      r.id !== excludeRequestId &&
+      r.employeeId === employee.id &&
+      isActiveLeave(r) &&
+      r.payload.kind === "leave" &&
+      rangesOverlap(r.payload.startDate, r.payload.endDate, payload.startDate, payload.endDate),
+  );
+  if (clash && clash.payload.kind === "leave") {
+    const same = clash.payload.startDate === payload.startDate && clash.payload.endDate === payload.endDate;
+    const range = clash.payload.startDate === clash.payload.endDate ? humanDate(clash.payload.startDate) : `${humanDate(clash.payload.startDate)} – ${humanDate(clash.payload.endDate)}`;
+    results.push(
+      result(
+        "leave.overlap",
+        "reject",
+        same ? `Duplicate: ${clash.id} already covers exactly these dates (${range}).` : `Overlaps your leave ${clash.id} (${range}).`,
+        { expected: "no overlap", actual: clash.id },
+      ),
+    );
+  } else {
+    results.push(result("leave.overlap", "pass", "No other leave on these dates."));
+  }
 
   // 3. Auto-approve max days.
   results.push(
@@ -191,7 +223,7 @@ export function evaluateLeave(
   return check(state, results, now);
 }
 
-export function evaluateDocument(state: AppState, employee: Employee, payload: DocumentPayload, now: ISODateTime): RuleCheck {
+export function evaluateDocument(state: AppState, employee: Employee, payload: DocumentPayload, now: ISODateTime, excludeRequestId?: string): RuleCheck {
   const results: RuleResult[] = [];
   results.push(
     state.config.documents.autoIssue
@@ -219,6 +251,19 @@ export function evaluateDocument(state: AppState, employee: Employee, payload: D
     );
   } else {
     results.push(result("document.eligibility", "pass", "Employee is eligible for this document."));
+  }
+  const open = state.requests.find(
+    (r) =>
+      r.id !== excludeRequestId &&
+      r.employeeId === employee.id &&
+      r.payload.kind === "document" &&
+      r.payload.documentType === payload.documentType &&
+      (r.status === "pending_hr" || r.status === "in_progress"),
+  );
+  if (open) {
+    results.push(result("document.duplicate", "reject", `Already requested: ${open.id} is still open. You'll be told when it's done.`, { expected: "no open request", actual: open.id }));
+  } else {
+    results.push(result("document.duplicate", "pass", "No open request for the same document."));
   }
   return check(state, results, now);
 }

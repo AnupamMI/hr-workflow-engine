@@ -15,3 +15,8 @@ export const leavePolicy: LeavePolicy = {
 
 /** Notice period (calendar days) expected for resignations. */
 export const RESIGNATION_NOTICE_DAYS = 30;
+
+/** Leave can be applied for (or regularised) up to this many days back… */
+export const LEAVE_MAX_PAST_DAYS = 30;
+/** …and planned up to this many days ahead. */
+export const LEAVE_MAX_FUTURE_DAYS = 365;

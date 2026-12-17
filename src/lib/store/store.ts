@@ -2,7 +2,7 @@
 // Browser-side demo store: the engine state and the session (role + who you are) live in localStorage.
 // Components read them with useSyncExternalStore; every change goes through an engine command.
 import { useSyncExternalStore } from "react";
-import { SCHEMA_VERSION, advanceClock, createSeedState, simulateEvents, type Actor, type AppState } from "@/lib/engine";
+import { advanceClock, createSeedState, loadState, simulateEvents, type Actor, type AppState } from "@/lib/engine";
 
 const STATE_KEY = "hr-demo:state";
 const SESSION_KEY = "hr-demo:session";
@@ -21,30 +21,49 @@ const DEFAULT_SESSION: Session = { role: "employee", employeeId: "e04", hrId: "e
 
 type Listener = () => void;
 
-function createStore<T>(key: string, init: () => T, isValid: (v: unknown) => v is T) {
+/** Something the user should hear about storage (data reset, upgraded, or not saving). Shown once as a toast. */
+export interface StorageNotice {
+  tone: "info" | "warning";
+  title: string;
+  body: string;
+}
+
+let pendingNotice: StorageNotice | null = null;
+let warnedNotSaving = false;
+
+/** Take (and clear) the latest storage notice. */
+export function takeStorageNotice(): StorageNotice | null {
+  const n = pendingNotice;
+  pendingNotice = null;
+  return n;
+}
+
+/** `load` turns the raw stored text (or null) into a value and says whether it had to be fixed. */
+function createStore<T>(key: string, load: (raw: string | null) => { value: T; changed: boolean }) {
   let value: T | null = null;
   const listeners = new Set<Listener>();
 
   const read = (): T => {
+    let raw: string | null = null;
     try {
-      const raw = localStorage.getItem(key);
-      if (raw) {
-        const parsed: unknown = JSON.parse(raw);
-        if (isValid(parsed)) return parsed;
-      }
+      raw = localStorage.getItem(key);
     } catch {
-      // corrupt or unavailable storage — fall through to a fresh value
+      // storage blocked: start fresh for this tab
     }
-    const fresh = init();
-    write(fresh);
-    return fresh;
+    const { value: v, changed } = load(raw);
+    if (changed) write(v);
+    return v;
   };
 
   const write = (v: T) => {
     try {
       localStorage.setItem(key, JSON.stringify(v));
     } catch {
-      // storage full or blocked (private mode): the demo still works for this tab
+      // Storage full or blocked (private mode): the demo still works in this tab, but say so once.
+      if (!warnedNotSaving) {
+        warnedNotSaving = true;
+        pendingNotice = { tone: "warning", title: "Changes aren't being saved", body: "This browser's storage is full or blocked. The demo still works in this tab." };
+      }
     }
   };
 
@@ -81,17 +100,28 @@ function createStore<T>(key: string, init: () => T, isValid: (v: unknown) => v i
 /** Real wall-clock time (used only to seed). */
 const realNowISO = () => new Date().toISOString();
 
-const stateStore = createStore<AppState>(
-  STATE_KEY,
-  () => createSeedState(realNowISO()),
-  (v): v is AppState => typeof v === "object" && v !== null && (v as AppState).schemaVersion === SCHEMA_VERSION,
-);
+const stateStore = createStore<AppState>(STATE_KEY, (raw) => {
+  const r = loadState(raw, realNowISO());
+  if (r.status === "reset") pendingNotice = { tone: "warning", title: "Demo data was reset", body: `${r.reason} Fresh demo data has been loaded.` };
+  if (r.status === "migrated") pendingNotice = { tone: "info", title: "Demo data upgraded", body: `Your saved data was updated from version ${r.from}. Nothing was lost.` };
+  return { value: r.state, changed: r.status !== "ok" };
+});
 
-const sessionStore = createStore<Session>(
-  SESSION_KEY,
-  () => DEFAULT_SESSION,
-  (v): v is Session => typeof v === "object" && v !== null && ["employee", "hr", "admin"].includes((v as Session).role),
-);
+function isSession(v: unknown): v is Session {
+  if (typeof v !== "object" || v === null) return false;
+  const s = v as Session;
+  return ["employee", "hr", "admin"].includes(s.role) && typeof s.employeeId === "string" && typeof s.hrId === "string";
+}
+
+const sessionStore = createStore<Session>(SESSION_KEY, (raw) => {
+  try {
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (isSession(parsed)) return { value: parsed, changed: false };
+  } catch {
+    // damaged — use the default
+  }
+  return { value: DEFAULT_SESSION, changed: true };
+});
 
 const browserOnly = (): never => {
   throw new Error("The demo store is browser-only: render inside <ClientArea>.");

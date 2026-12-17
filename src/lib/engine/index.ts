@@ -15,3 +15,4 @@ export { simulateEvents, mulberry32, type SimulateOptions, type SimulateResult }
 export { RULE_LABELS, SYSTEM_LABELS, formatINR } from "./internal";
 export { accessGroupsFor } from "./connectors";
 export * from "./bot";
+export { appStateSchema, loadState, type LoadResult } from "./migrate";

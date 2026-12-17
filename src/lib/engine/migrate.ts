@@ -1,0 +1,119 @@
+// Loading saved demo data safely. localStorage can hold anything: an older version of the app's data, a half-written
+// value, or something edited by hand. Old versions are migrated step by step; anything unreadable is replaced by
+// fresh demo data, and the caller is told why so it can say so.
+import { z } from "zod";
+import { defaultFrustrationKeywords, defaultSensitiveTopics } from "@/data/bot";
+import { policyFaqs } from "@/data/policy";
+import { SCHEMA_VERSION, createSeedState } from "./seed";
+import type { AppState } from "./types";
+
+const id = z.string().min(1);
+const iso = z.string().min(10);
+
+/** Structural check of the parts the app relies on. Loose: extra fields are kept, not stripped. */
+const requestSchema = z.looseObject({
+  id,
+  type: z.enum(["leave", "document", "joiner", "mover", "leaver", "query"]),
+  status: z.enum(["in_progress", "pending_hr", "completed", "rejected"]),
+  employeeId: z.string(),
+  submittedAt: iso,
+  payload: z.looseObject({ kind: z.string() }),
+  timeline: z.array(z.looseObject({ stage: z.string(), at: iso })),
+  escalations: z.array(z.unknown()),
+  exceptionRuleIds: z.array(z.string()),
+});
+
+export const appStateSchema = z.looseObject({
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  seededAt: iso,
+  seq: z.number().int().nonnegative(),
+  companies: z.array(z.looseObject({ id })).min(1),
+  departments: z.array(z.looseObject({ id })).min(1),
+  employees: z.array(z.looseObject({ id, name: z.string(), companyId: z.string() })).min(1),
+  balances: z.record(z.string(), z.looseObject({ annual: z.number(), sick: z.number(), casual: z.number() })),
+  holidays: z.array(z.looseObject({ date: z.string(), name: z.string() })),
+  policy: z.looseObject({ annualEntitlement: z.looseObject({ annual: z.number() }), noticeExempt: z.array(z.string()) }),
+  salaryBands: z.array(z.looseObject({ id })),
+  workflows: z.array(z.looseObject({ id, steps: z.array(z.unknown()) })).min(1),
+  config: z.looseObject({
+    leave: z.looseObject({ autoApproveMaxDays: z.number(), teamClashLimit: z.number(), minNoticeDays: z.number() }),
+    documents: z.looseObject({ autoIssue: z.boolean() }),
+    sla: z.looseObject({ normalHours: z.number(), urgentHours: z.number() }),
+    precedent: z.looseObject({ enabled: z.boolean() }),
+  }),
+  requests: z.array(requestSchema),
+  audit: z.array(z.unknown()),
+  integrations: z.array(z.unknown()),
+  tasks: z.array(z.looseObject({ id, employeeId: z.string() })),
+  courses: z.array(z.unknown()),
+  documents: z.array(z.looseObject({ employeeId: z.string() })),
+  itAccounts: z.array(z.looseObject({ employeeId: z.string() })),
+  payroll: z.array(z.looseObject({ employeeId: z.string() })),
+  dismissedSuggestions: z.array(z.string()),
+  hrAvailability: z.record(z.string(), z.unknown()),
+  clockOffsetMs: z.number(),
+  bot: z.looseObject({ confidenceThreshold: z.number(), faqs: z.array(z.unknown()), sensitiveTopics: z.array(z.unknown()) }),
+  conversations: z.array(z.looseObject({ id, employeeId: z.string(), messages: z.array(z.unknown()) })),
+});
+
+type Raw = Record<string, unknown>;
+
+/** One step per version: MIGRATIONS[n] turns version n into version n + 1. */
+const MIGRATIONS: Record<number, (s: Raw) => Raw> = {
+  // v2 → v3: help bot settings and conversations.
+  2: (s) => ({
+    ...s,
+    schemaVersion: 3,
+    bot: {
+      confidenceThreshold: 0.55,
+      faqs: structuredClone(policyFaqs),
+      sensitiveTopics: structuredClone(defaultSensitiveTopics),
+      frustrationKeywords: [...defaultFrustrationKeywords],
+    },
+    conversations: [],
+  }),
+};
+
+export const OLDEST_MIGRATABLE = Math.min(...Object.keys(MIGRATIONS).map(Number));
+
+export type LoadResult =
+  | { status: "ok"; state: AppState }
+  | { status: "migrated"; state: AppState; from: number }
+  | { status: "fresh"; state: AppState }
+  | { status: "reset"; state: AppState; reason: string };
+
+/** Turn whatever was in storage (raw text, or null) into a usable state. Never throws. */
+export function loadState(raw: string | null, now: string): LoadResult {
+  if (raw === null || raw === "") return { status: "fresh", state: createSeedState(now) };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return reset(now, "Saved demo data could not be read (it was damaged).");
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return reset(now, "Saved demo data was not in the expected format.");
+
+  let data = parsed as Raw;
+  const from = typeof data.schemaVersion === "number" ? data.schemaVersion : NaN;
+  if (!Number.isInteger(from)) return reset(now, "Saved demo data had no version.");
+  if (from > SCHEMA_VERSION) return reset(now, `Saved demo data is from a newer version of the app (v${from}).`);
+  if (from < OLDEST_MIGRATABLE) return reset(now, `Saved demo data is from an old version (v${from}) that can't be upgraded.`);
+
+  try {
+    for (let v = from; v < SCHEMA_VERSION; v++) data = MIGRATIONS[v](data);
+  } catch {
+    return reset(now, `Saved demo data (v${from}) could not be upgraded.`);
+  }
+
+  const check = appStateSchema.safeParse(data);
+  if (!check.success) {
+    const where = check.error.issues[0]?.path.join(".") || "data";
+    return reset(now, `Saved demo data was damaged (problem at “${where}”).`);
+  }
+  const state = check.data as unknown as AppState;
+  return from === SCHEMA_VERSION ? { status: "ok", state } : { status: "migrated", state, from };
+}
+
+function reset(now: string, reason: string): LoadResult {
+  return { status: "reset", state: createSeedState(now), reason };
+}

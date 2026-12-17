@@ -38,7 +38,7 @@ describe("leave.requested — rules", () => {
     const entries = state.audit.filter((a) => a.requestId === requestId);
     expect(entries[0]).toMatchObject({ action: "Event: leave.requested", actor: { type: "employee", id: "e04" } });
     expect(entries.filter((a) => a.ruleId?.startsWith("leave.")).map((a) => a.ruleId)).toEqual([
-      "leave.validDates", "leave.balance", "leave.maxDays", "leave.teamClash", "leave.notice",
+      "leave.validDates", "leave.balance", "leave.overlap", "leave.maxDays", "leave.teamClash", "leave.notice",
     ]);
     expect(entries.filter((a) => a.system).map((a) => a.system)).toEqual(["hris", "email", "email", "payroll"]);
   });

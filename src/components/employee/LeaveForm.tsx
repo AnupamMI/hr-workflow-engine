@@ -18,10 +18,12 @@ import {
 import { LEAVE_TYPE_LABELS, dateRange } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
 import { dispatch, getState, nowISO } from "@/lib/store/store";
+import { useSubmit } from "@/lib/useSubmit";
+import { leaveFormSchema, validate, type FieldErrors } from "@/lib/validation";
 import { announceOutcome } from "../outcome";
 import { RuleResults, Verdict } from "../RuleResults";
 import { toast } from "../Toaster";
-import { Button, Card, Field, PageHeader, inputClass } from "../ui";
+import { Button, Card, Field, PageHeader, cx, fieldA11y, inputClass, invalidClass } from "../ui";
 
 export function LeaveForm() {
   const { state, me, ctx } = useCurrent();
@@ -38,6 +40,16 @@ export function LeaveForm() {
   const [endDate, setEndDate] = useState(initial.end);
   const [reason, setReason] = useState("");
   const [emergency, setEmergency] = useState(false);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const { busy, run } = useSubmit();
+  const clear = (k: string) => {
+    if (!errors[k]) return;
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next[k];
+      return next;
+    });
+  };
 
   const available = availableBalances(state, me.id);
   const datesValid = isValidISODate(startDate) && isValidISODate(endDate);
@@ -48,13 +60,26 @@ export function LeaveForm() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    try {
-      const { requestId } = dispatch((s) => submitLeave(s, { employeeId: me.id, leaveType, startDate, endDate, reason, emergency }, ctx()));
-      announceOutcome(getState(), requestId);
-      router.push(`/requests?id=${requestId}`);
-    } catch (err) {
-      toast({ tone: "error", title: "Could not submit", body: (err as Error).message });
+    const v = validate(leaveFormSchema, { leaveType, startDate, endDate, reason, emergency });
+    if (!v.ok) {
+      setErrors(v.errors);
+      document.getElementById(Object.keys(v.errors)[0] === "endDate" ? "end" : Object.keys(v.errors)[0] === "reason" ? "reason" : "start")?.focus();
+      return;
     }
+    setErrors({});
+    void run(
+      () => {
+        try {
+          const { requestId } = dispatch((s) => submitLeave(s, { employeeId: me.id, ...v.data }, ctx()));
+          announceOutcome(getState(), requestId);
+          router.push(`/requests?id=${requestId}`);
+        } catch (err) {
+          toast({ tone: "error", title: "Could not submit", body: (err as Error).message });
+          throw err;
+        }
+      },
+      { keepBusy: true },
+    ).catch(() => undefined);
   };
 
   return (
@@ -62,7 +87,7 @@ export function LeaveForm() {
       <PageHeader title="Apply for leave" subtitle={`Applying as ${me.name}. The rules check your request the moment you submit.`} />
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-3">
-          <form onSubmit={onSubmit} className="space-y-4">
+          <form onSubmit={onSubmit} noValidate className="space-y-4" aria-busy={busy}>
             <Field label="Leave type" htmlFor="leave-type">
               <select id="leave-type" className={inputClass} value={leaveType} onChange={(e) => setLeaveType(e.target.value as LeaveType)}>
                 {(Object.keys(LEAVE_TYPE_LABELS) as LeaveType[]).map((t) => (
@@ -73,21 +98,35 @@ export function LeaveForm() {
               </select>
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="From" htmlFor="start">
+              <Field label="From" htmlFor="start" error={errors.startDate}>
                 <input
                   id="start"
                   type="date"
                   required
-                  className={inputClass}
+                  className={cx(inputClass, errors.startDate && invalidClass)}
+                  {...fieldA11y("start", errors.startDate)}
                   value={startDate}
                   onChange={(e) => {
+                    clear("startDate");
                     setStartDate(e.target.value);
                     if (e.target.value > endDate) setEndDate(e.target.value);
                   }}
                 />
               </Field>
-              <Field label="To" htmlFor="end">
-                <input id="end" type="date" required min={startDate} className={inputClass} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+              <Field label="To" htmlFor="end" error={errors.endDate}>
+                <input
+                  id="end"
+                  type="date"
+                  required
+                  min={startDate}
+                  className={cx(inputClass, errors.endDate && invalidClass)}
+                  {...fieldA11y("end", errors.endDate)}
+                  value={endDate}
+                  onChange={(e) => {
+                    clear("endDate");
+                    setEndDate(e.target.value);
+                  }}
+                />
               </Field>
             </div>
             <p className="text-sm text-slate-600">
@@ -99,8 +138,19 @@ export function LeaveForm() {
                 "Pick a start and end date."
               )}
             </p>
-            <Field label="Reason (optional)" htmlFor="reason">
-              <textarea id="reason" rows={2} className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Family function" />
+            <Field label="Reason (optional)" htmlFor="reason" error={errors.reason}>
+              <textarea
+                id="reason"
+                rows={2}
+                className={cx(inputClass, errors.reason && invalidClass)}
+                {...fieldA11y("reason", errors.reason)}
+                value={reason}
+                onChange={(e) => {
+                  clear("reason");
+                  setReason(e.target.value);
+                }}
+                placeholder="e.g. Family function"
+              />
             </Field>
             <label className="flex items-start gap-2 text-sm text-slate-700">
               <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={emergency} onChange={(e) => setEmergency(e.target.checked)} />
@@ -110,7 +160,7 @@ export function LeaveForm() {
               </span>
             </label>
             <div className="flex flex-wrap gap-2 pt-1">
-              <Button type="submit" disabled={!datesValid}>Submit request</Button>
+              <Button type="submit" disabled={busy}>{busy ? "Submitting…" : "Submit request"}</Button>
               <QuickFill
                 onPick={(start, len) => {
                   const s = nextWorkingDay(start, holidays);

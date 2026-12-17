@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { computeMetrics } from "@/lib/engine";
 import { getState, passTime, resetDemo, setSession, simulate, useAppState, useSession, type Role } from "@/lib/store/store";
 import { ClientArea } from "./ClientArea";
+import { RESET_CONFIRM, confirmAction } from "./ConfirmDialog";
 import { toast } from "./Toaster";
 import { Button, cx, inputClass } from "./ui";
 
@@ -93,8 +94,8 @@ function useDemoActions(onDone?: () => void) {
     });
   };
 
-  const reset = () => {
-    if (!window.confirm("Reset all demo data? Requests, logs and rule changes will be cleared.")) return;
+  const reset = async () => {
+    if (!(await confirmAction(RESET_CONFIRM))) return;
     resetDemo();
     onDone?.();
     toast({ tone: "info", title: "Demo data reset", body: "Back to the starting data." });

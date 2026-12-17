@@ -104,6 +104,7 @@ export const RULE_LABELS: Record<RuleId, string> = {
   "leave.balance": "Leave balance",
   "leave.maxDays": "Auto-approve max days",
   "leave.teamClash": "Team clash limit",
+  "leave.overlap": "No overlapping leave",
   "leave.notice": "Minimum notice",
   "document.autoIssue": "Document auto-issue",
   "document.eligibility": "Document eligibility",
@@ -114,6 +115,7 @@ export const RULE_LABELS: Record<RuleId, string> = {
   "ai.confidence": "AI confidence",
   "risk.humanRequired": "High risk: person must approve",
   "bot.handoff": "Help bot handed over",
+  "document.duplicate": "No duplicate open request",
   "connector.failed": "Connector failure (simulated)",
 };
 

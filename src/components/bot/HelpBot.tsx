@@ -17,6 +17,7 @@ import {
 import { DOCUMENT_LABELS, LEAVE_TYPE_LABELS, dateRange, dateTime, requestSummary, shortDate } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
 import { dispatch } from "@/lib/store/store";
+import { chatMessageSchema, validate } from "@/lib/validation";
 import { toast } from "../Toaster";
 import { Badge, Button, SimulatedTag, StatusBadge, cx } from "../ui";
 
@@ -87,6 +88,7 @@ function ChatPanel({ id, conv, onClose, onNewChat }: { id: string; conv: Convers
   const [text, setText] = useState("");
   const [typingFrom, setTypingFrom] = useState<number | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [inputError, setInputError] = useState<string | undefined>();
   const inputRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
 
@@ -127,10 +129,15 @@ function ChatPanel({ id, conv, onClose, onNewChat }: { id: string; conv: Convers
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const t = text.trim();
-    if (!t || typingFrom !== null) return;
+    if (typingFrom !== null) return;
+    const v = validate(chatMessageSchema, { text });
+    if (!v.ok) {
+      setInputError(v.errors.text);
+      return;
+    }
+    setInputError(undefined);
     setText("");
-    send({ text: t });
+    send({ text: v.data.text });
   };
 
   const decide = (actionId: string, confirm: boolean) => {
@@ -204,7 +211,13 @@ function ChatPanel({ id, conv, onClose, onNewChat }: { id: string; conv: Convers
           </Button>
         </div>
       ) : (
-        <form onSubmit={onSubmit} className="flex gap-2 border-t border-slate-200 p-3">
+        <form onSubmit={onSubmit} noValidate className="border-t border-slate-200 p-3">
+          {inputError && (
+            <p id={`${id}-input-error`} className="mb-2 text-sm font-medium text-rose-700">
+              ⚠ {inputError}
+            </p>
+          )}
+          <div className="flex gap-2">
           <label htmlFor={`${id}-input`} className="sr-only">
             Message
           </label>
@@ -212,15 +225,21 @@ function ChatPanel({ id, conv, onClose, onNewChat }: { id: string; conv: Convers
             id={`${id}-input`}
             ref={inputRef}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setInputError(undefined);
+              setText(e.target.value);
+            }}
+            aria-invalid={inputError ? true : undefined}
+            aria-describedby={inputError ? `${id}-input-error` : undefined}
             maxLength={500}
             autoComplete="off"
             placeholder={withHuman ? `Message ${handler?.name.split(" ")[0] ?? "HR"}…` : "Type your question…"}
             className="min-w-0 flex-1 rounded-full border-0 bg-slate-100 px-4 py-2.5 text-base text-slate-900 ring-1 ring-inset ring-slate-200 placeholder:text-slate-500 focus:ring-2 focus:ring-indigo-600 sm:text-sm"
           />
-          <Button type="submit" className="rounded-full px-5" disabled={!text.trim() || typingFrom !== null}>
+          <Button type="submit" className="rounded-full px-5" disabled={typingFrom !== null}>
             Send
           </Button>
+          </div>
         </form>
       )}
     </section>

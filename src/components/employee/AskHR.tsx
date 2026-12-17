@@ -5,9 +5,11 @@ import { classifyQuery, dateOf, submitQuery } from "@/lib/engine";
 import { DOCUMENT_LABELS, LEAVE_TYPE_LABELS, TYPE_LABELS, dateRange } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
 import { dispatch, getState, nowISO } from "@/lib/store/store";
+import { useSubmit } from "@/lib/useSubmit";
+import { askFormSchema, validate } from "@/lib/validation";
 import { announceOutcome } from "../outcome";
 import { toast } from "../Toaster";
-import { Badge, Button, Card, PageHeader, SimulatedTag, cx, inputClass } from "../ui";
+import { Badge, Button, Card, FieldError, PageHeader, SimulatedTag, cx, fieldA11y, inputClass, invalidClass } from "../ui";
 
 const EXAMPLES = [
   "I need leave from 22 to 24 Dec for a family function",
@@ -21,6 +23,8 @@ export function AskHR() {
   const { state, me, ctx } = useCurrent();
   const router = useRouter();
   const [text, setText] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const { busy, run } = useSubmit();
   const threshold = state.config.ai.confidenceThreshold;
   const c = text.trim() ? classifyQuery(text, dateOf(nowISO()), state.holidays) : null;
 
@@ -31,14 +35,27 @@ export function AskHR() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    try {
-      const res = dispatch((s) => submitQuery(s, { employeeId: me.id, text }, ctx()));
-      const target = res.routedRequestId ?? res.requestId;
-      announceOutcome(getState(), target);
-      router.push(`/requests?id=${target}`);
-    } catch (err) {
-      toast({ tone: "error", title: "Could not send", body: (err as Error).message });
+    const v = validate(askFormSchema, { text });
+    if (!v.ok) {
+      setError(v.errors.text);
+      document.getElementById("q")?.focus();
+      return;
     }
+    setError(undefined);
+    void run(
+      () => {
+        try {
+          const res = dispatch((s) => submitQuery(s, { employeeId: me.id, text: v.data.text }, ctx()));
+          const target = res.routedRequestId ?? res.requestId;
+          announceOutcome(getState(), target);
+          router.push(`/requests?id=${target}`);
+        } catch (err) {
+          toast({ tone: "error", title: "Could not send", body: (err as Error).message });
+          throw err;
+        }
+      },
+      { keepBusy: true },
+    ).catch(() => undefined);
   };
 
   return (
@@ -46,17 +63,29 @@ export function AskHR() {
       <PageHeader title="Ask HR" subtitle="Write in your own words. AI assist works out what you need and starts the right workflow." />
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-3">
-          <form onSubmit={onSubmit} className="space-y-3">
+          <form onSubmit={onSubmit} noValidate className="space-y-3" aria-busy={busy}>
             <label htmlFor="q" className="block text-sm font-medium text-slate-800">Your message</label>
-            <textarea id="q" rows={4} className={inputClass} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. I need leave from 22 to 24 Dec" />
+            <textarea
+              id="q"
+              rows={4}
+              className={cx(inputClass, error && invalidClass)}
+              {...fieldA11y("q", error)}
+              value={text}
+              onChange={(e) => {
+                setError(undefined);
+                setText(e.target.value);
+              }}
+              placeholder="e.g. I need leave from 22 to 24 Dec"
+            />
+            {error && <FieldError id="q-error">{error}</FieldError>}
             <div className="flex flex-wrap gap-1.5">
               {EXAMPLES.map((ex) => (
-                <button key={ex} type="button" onClick={() => setText(ex)} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-200">
+                <button key={ex} type="button" onClick={() => { setError(undefined); setText(ex); }} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-200">
                   {ex}
                 </button>
               ))}
             </div>
-            <Button type="submit" disabled={!text.trim()}>Send</Button>
+            <Button type="submit" disabled={busy}>{busy ? "Sending…" : "Send"}</Button>
           </form>
         </Card>
 

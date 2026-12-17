@@ -4,8 +4,9 @@ import { canViewConversation, replyInConversation, resolveConversation, suggestR
 import { dateTime } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
 import { dispatch, nowISO } from "@/lib/store/store";
+import { handlerReplySchema, validate } from "@/lib/validation";
 import { toast } from "../Toaster";
-import { Badge, Button, Card, SimulatedTag, cx, inputClass } from "../ui";
+import { Badge, Button, Card, FieldError, SimulatedTag, cx, fieldA11y, inputClass, invalidClass } from "../ui";
 
 /** The help-bot conversation behind a ticket. Message text is shown only to the employee and the assigned handler. */
 export function HandlerChat({ ticket }: { ticket: HRRequest }) {
@@ -15,6 +16,7 @@ export function HandlerChat({ ticket }: { ticket: HRRequest }) {
   const [draft, setDraft] = useState("");
   const [source, setSource] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
   if (!p || !conv) return null;
 
   const employee = state.employees.find((e) => e.id === conv.employeeId);
@@ -37,8 +39,14 @@ export function HandlerChat({ ticket }: { ticket: HRRequest }) {
 
   const send = (e: FormEvent) => {
     e.preventDefault();
-    const text = draft.trim();
-    if (!text) return;
+    const v = validate(handlerReplySchema, { text: draft });
+    if (!v.ok) {
+      setError(v.errors.text);
+      document.getElementById("handler-reply")?.focus();
+      return;
+    }
+    setError(undefined);
+    const text = v.data.text;
     run(() => {
       dispatch((s) => replyInConversation(s, { conversationId: conv.id, text }, ctx()));
       setDraft("");
@@ -104,7 +112,7 @@ export function HandlerChat({ ticket }: { ticket: HRRequest }) {
       )}
 
       {isHandler && (
-        <form onSubmit={send} className="mt-4 space-y-2">
+        <form onSubmit={send} noValidate className="mt-4 space-y-2" aria-busy={busy}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label htmlFor="handler-reply" className="text-sm font-medium text-slate-800">
               Your reply to {employee?.name.split(" ")[0]}
@@ -113,14 +121,26 @@ export function HandlerChat({ ticket }: { ticket: HRRequest }) {
               ✨ AI suggested reply (demo)
             </Button>
           </div>
-          <textarea id="handler-reply" rows={4} value={draft} onChange={(e) => setDraft(e.target.value)} className={inputClass} placeholder="Write a reply…" />
+          <textarea
+            id="handler-reply"
+            rows={4}
+            value={draft}
+            onChange={(e) => {
+              setError(undefined);
+              setDraft(e.target.value);
+            }}
+            className={cx(inputClass, error && invalidClass)}
+            {...fieldA11y("handler-reply", error)}
+            placeholder="Write a reply…"
+          />
+          {error && <FieldError id="handler-reply-error">{error}</FieldError>}
           {source !== undefined || draft ? (
             <p className="flex items-center gap-2 text-xs text-slate-500">
               <SimulatedTag>AI assist — demo</SimulatedTag> Suggestions are drafts{source ? ` from ${source}` : ""}. Edit before sending — nothing is sent automatically.
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={busy || !draft.trim()}>
+            <Button type="submit" disabled={busy}>
               Send reply
             </Button>
             <Button

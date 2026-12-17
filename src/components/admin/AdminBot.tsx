@@ -3,8 +3,10 @@ import { useState } from "react";
 import { computeBotMetrics, formatDuration, removeSensitiveTopic, saveSensitiveTopic, updateFaq, type FaqEntry, type SensitiveTopic } from "@/lib/engine";
 import { useCurrent } from "@/lib/store/hooks";
 import { dispatch, setSession } from "@/lib/store/store";
+import { confirmAction } from "../ConfirmDialog";
+import { faqFormSchema, topicFormSchema, validate, type FieldErrors } from "@/lib/validation";
 import { toast } from "../Toaster";
-import { Badge, Button, Card, EmptyState, Field, PageHeader, SimulatedTag, inputClass } from "../ui";
+import { Badge, Button, Card, EmptyState, Field, PageHeader, SimulatedTag, cx, fieldA11y, inputClass, invalidClass } from "../ui";
 
 export function AdminBot() {
   const { state, session } = useCurrent();
@@ -99,22 +101,22 @@ function CountList({ rows, empty }: { rows: Array<{ key: string; label: string; 
   );
 }
 
-const splitKeywords = (s: string) => s.split(",").map((k) => k.trim()).filter(Boolean);
-
 function FaqEditor({ faq }: { faq: FaqEntry }) {
   const { ctx } = useCurrent();
   const [open, setOpen] = useState(false);
   const [answer, setAnswer] = useState(faq.answer);
   const [keywords, setKeywords] = useState(faq.keywords.join(", "));
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FieldErrors>({});
   const save = () => {
+    const v = validate(faqFormSchema, { answer, keywords });
+    if (!v.ok) return setErrors(v.errors);
     try {
-      dispatch((s) => updateFaq(s, faq.id, { answer, keywords: splitKeywords(keywords) }, ctx()));
-      setError(null);
+      dispatch((s) => updateFaq(s, faq.id, v.data, ctx()));
+      setErrors({});
       setOpen(false);
       toast({ tone: "success", title: "Answer saved", body: faq.section });
     } catch (err) {
-      setError((err as Error).message);
+      setErrors({ form: (err as Error).message });
     }
   };
   return (
@@ -128,13 +130,26 @@ function FaqEditor({ faq }: { faq: FaqEntry }) {
       </button>
       {open && (
         <div className="space-y-3 border-t border-slate-100 p-3">
-          <Field label="Answer" htmlFor={`faq-${faq.id}-a`}>
-            <textarea id={`faq-${faq.id}-a`} rows={4} className={inputClass} value={answer} onChange={(e) => setAnswer(e.target.value)} aria-invalid={!!error} />
+          <Field label="Answer" htmlFor={`faq-${faq.id}-a`} error={errors.answer}>
+            <textarea
+              id={`faq-${faq.id}-a`}
+              rows={4}
+              className={cx(inputClass, errors.answer && invalidClass)}
+              {...fieldA11y(`faq-${faq.id}-a`, errors.answer)}
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+            />
           </Field>
-          <Field label="Keywords (comma separated)" htmlFor={`faq-${faq.id}-k`}>
-            <input id={`faq-${faq.id}-k`} className={inputClass} value={keywords} onChange={(e) => setKeywords(e.target.value)} />
+          <Field label="Keywords (comma separated)" htmlFor={`faq-${faq.id}-k`} error={errors.keywords}>
+            <input
+              id={`faq-${faq.id}-k`}
+              className={cx(inputClass, errors.keywords && invalidClass)}
+              {...fieldA11y(`faq-${faq.id}-k`, errors.keywords)}
+              value={keywords}
+              onChange={(e) => setKeywords(e.target.value)}
+            />
           </Field>
-          {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+          {errors.form && <p role="alert" className="text-sm text-rose-700">{errors.form}</p>}
           <Button onClick={save}>Save answer</Button>
         </div>
       )}
@@ -149,11 +164,13 @@ function TopicEditor({ topic }: { topic: SensitiveTopic }) {
   const [label, setLabel] = useState(topic.label);
   const [keywords, setKeywords] = useState(topic.keywords.join(", "));
   const [confidential, setConfidential] = useState(topic.confidential);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FieldErrors>({});
   const save = () => {
+    const v = validate(topicFormSchema, { label, keywords, confidential });
+    if (!v.ok) return setErrors(v.errors);
     try {
-      dispatch((s) => saveSensitiveTopic(s, { id: topic.id, label, keywords: splitKeywords(keywords), confidential }, ctx()));
-      setError(null);
+      dispatch((s) => saveSensitiveTopic(s, { id: topic.id, ...v.data }, ctx()));
+      setErrors({});
       setOpen(false);
       if (isNew) {
         setLabel("");
@@ -162,11 +179,17 @@ function TopicEditor({ topic }: { topic: SensitiveTopic }) {
       }
       toast({ tone: "success", title: isNew ? "Topic added" : "Topic saved", body: label });
     } catch (err) {
-      setError((err as Error).message);
+      setErrors({ form: (err as Error).message });
     }
   };
-  const remove = () => {
-    if (!window.confirm(`Remove "${topic.label}"? The bot will stop handing these chats to a person.`)) return;
+  const remove = async () => {
+    const ok = await confirmAction({
+      title: `Remove “${topic.label}”?`,
+      body: "The bot will stop handing these chats straight to a person.",
+      confirmLabel: "Remove topic",
+      danger: true,
+    });
+    if (!ok) return;
     dispatch((s) => removeSensitiveTopic(s, topic.id, ctx()));
     toast({ tone: "info", title: "Topic removed", body: topic.label });
   };
@@ -183,17 +206,30 @@ function TopicEditor({ topic }: { topic: SensitiveTopic }) {
       </button>
       {open && (
         <div className="space-y-3 border-t border-slate-100 p-3">
-          <Field label="Topic name" htmlFor={`topic-${id}-l`}>
-            <input id={`topic-${id}-l`} className={inputClass} value={label} onChange={(e) => setLabel(e.target.value)} />
+          <Field label="Topic name" htmlFor={`topic-${id}-l`} error={errors.label}>
+            <input
+              id={`topic-${id}-l`}
+              className={cx(inputClass, errors.label && invalidClass)}
+              {...fieldA11y(`topic-${id}-l`, errors.label)}
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+            />
           </Field>
-          <Field label="Keywords (comma separated)" htmlFor={`topic-${id}-k`} hint="A word start is enough: “resign” also matches “resigning”.">
-            <textarea id={`topic-${id}-k`} rows={3} className={inputClass} value={keywords} onChange={(e) => setKeywords(e.target.value)} />
+          <Field label="Keywords (comma separated)" htmlFor={`topic-${id}-k`} hint="A word start is enough: “resign” also matches “resigning”." error={errors.keywords}>
+            <textarea
+              id={`topic-${id}-k`}
+              rows={3}
+              className={cx(inputClass, errors.keywords && invalidClass)}
+              {...fieldA11y(`topic-${id}-k`, errors.keywords, true)}
+              value={keywords}
+              onChange={(e) => setKeywords(e.target.value)}
+            />
           </Field>
           <label className="flex items-center gap-2 text-sm text-slate-800">
             <input type="checkbox" className="size-4" checked={confidential} onChange={(e) => setConfidential(e.target.checked)} />
             Confidential (HR only, bot only acknowledges)
           </label>
-          {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+          {errors.form && <p role="alert" className="text-sm text-rose-700">{errors.form}</p>}
           <div className="flex gap-2">
             <Button onClick={save}>{isNew ? "Add topic" : "Save topic"}</Button>
             {!isNew && (

@@ -416,7 +416,7 @@ export function submitDocumentInto(state: AppState, input: DocumentInput, ctx: E
   const employee = requireEmployee(state, input.employeeId);
   const payload = { kind: "document" as const, documentType: input.documentType, purpose: input.purpose?.trim() ?? "" };
   const req = createRequest(state, "document", employee.id, payload, ctx, sourceRequestId);
-  applyRuleCheck(state, req, evaluateDocument(state, employee, payload, ctx.now), ctx);
+  applyRuleCheck(state, req, evaluateDocument(state, employee, payload, ctx.now, req.id), ctx);
   return req.id;
 }
 
@@ -597,6 +597,7 @@ export function decideException(prev: AppState, input: HRDecisionInput, ctx: Eng
   const state = clone(prev);
   const req = requireRequest(state, input.requestId);
   if (req.status !== "pending_hr") throw new Error(`${req.id} is not waiting for HR (status: ${req.status}).`);
+  if (ctx.actor.id === req.employeeId) throw new Error("You can't decide your own request.");
   const comment = input.comment.trim();
 
   if (input.decision === "approve" && req.payload.kind === "leave") {
