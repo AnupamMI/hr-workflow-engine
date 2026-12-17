@@ -8,3 +8,14 @@
 :root {
   color-scheme: light;
 }
+
+/* Frosted surfaces (refined in the glass pass). */
+.glass-bar {
+  @apply border-b border-white/50 bg-white/70 backdrop-blur-xl;
+}
+.glass-panel {
+  @apply rounded-2xl border border-white/70 bg-white/95 shadow-xl shadow-slate-900/10 backdrop-blur-xl;
+}
+.btn-press {
+  @apply transition-[transform,background-color,filter] duration-150 active:scale-[0.97];
+}

@@ -23,7 +23,6 @@ import { leaveFormSchema, validate, type FieldErrors } from "@/lib/validation";
 import { announceOutcome } from "../outcome";
 import { RuleResults, Verdict } from "../RuleResults";
 import { toast } from "../Toaster";
-import { TryDemo } from "../TryDemo";
 import { Button, Card, Field, PageHeader, cx, fieldA11y, inputClass, invalidClass } from "../ui";
 
 export function LeaveForm() {
@@ -86,7 +85,6 @@ export function LeaveForm() {
   return (
     <>
       <PageHeader title="Apply for leave" subtitle={`As ${me.name}`} />
-      <TryDemo className="mb-4 rounded-xl border border-dashed border-indigo-200 bg-indigo-50/40 p-3" />
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <form onSubmit={onSubmit} noValidate className="space-y-4" aria-busy={busy}>

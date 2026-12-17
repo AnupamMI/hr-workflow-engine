@@ -1,20 +1,23 @@
 "use client";
+// Header: logo + role pills on the left; bell + one "Demo" menu on the right. Page links and "Acting as" below.
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useId, useState } from "react";
-import { computeMetrics } from "@/lib/engine";
-import { getState, passTime, resetDemo, setSession, simulate, useAppState, useSession, type Role } from "@/lib/store/store";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { computeMetrics, runDemoScenario } from "@/lib/engine";
+import { dispatch, getSession, getState, nowISO, passTime, resetDemo, setSession, simulate, useAppState, useSession, type Role } from "@/lib/store/store";
 import { ClientArea } from "./ClientArea";
 import { NotificationBell } from "./NotificationBell";
 import { RESET_CONFIRM, confirmAction } from "./ConfirmDialog";
+import { IconBriefcase, IconCheck, IconChevron, IconClock, IconMenu, IconPlay, IconReset, IconShield, IconSpark, IconTeam, IconUser, IconX } from "./icons";
 import { toast } from "./Toaster";
-import { Button, cx, inputClass } from "./ui";
+import { cx, inputClass } from "./ui";
 
-const ROLES: Array<{ id: Role; label: string }> = [
-  { id: "employee", label: "Employee" },
-  { id: "manager", label: "Manager" },
-  { id: "hr", label: "HR" },
-  { id: "admin", label: "Admin" },
+const ROLES: Array<{ id: Role; label: string; icon: ReactNode }> = [
+  { id: "employee", label: "Employee", icon: <IconUser /> },
+  { id: "manager", label: "Manager", icon: <IconTeam /> },
+  { id: "hr", label: "HR", icon: <IconBriefcase /> },
+  { id: "admin", label: "Admin", icon: <IconShield /> },
 ];
 
 export const NAV: Record<Role, Array<{ href: string; label: string }>> = {
@@ -43,28 +46,29 @@ export const NAV: Record<Role, Array<{ href: string; label: string }>> = {
 
 export function Header() {
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-        <Link href="/" className="flex min-w-0 items-center gap-2.5">
-          <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-indigo-600 text-sm font-bold text-white">
+    <header className="glass-bar sticky top-0 z-40">
+      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
+        <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="No-touch HR Workflow Engine — home">
+          <span aria-hidden className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-md shadow-indigo-500/30">
             HR
           </span>
-          <span className="min-w-0 leading-tight">
-            <span className="block truncate text-sm font-semibold text-slate-900">No-touch HR Workflow Engine</span>
-            <span className="hidden text-xs text-slate-500 sm:block">Rules automate, AI assists, humans decide.</span>
-          </span>
+          <span className="hidden text-sm font-semibold text-slate-900 lg:block">No-touch HR</span>
         </Link>
-        <ClientArea fallback={<div className="h-9 w-20 animate-pulse rounded-lg bg-slate-100 md:w-96" />}>
-          <div className="flex items-center gap-2">
-            <div className="hidden md:block">
-              <DesktopControls />
-            </div>
+        <ClientArea fallback={<div className="h-9 flex-1" />}>
+          <div className="hidden min-w-0 flex-1 md:block">
+            <RoleSwitch />
+          </div>
+          <div className="ml-auto flex items-center gap-2">
             <NotificationBell />
+            <DemoMenu />
             <MobileMenu />
           </div>
         </ClientArea>
       </div>
-      <ClientArea fallback={<div className="hidden h-11 md:block" />}>
+      <ClientArea fallback={<div className="h-11" />}>
+        <div className="px-4 pb-2 md:hidden">
+          <RoleSwitch wide />
+        </div>
         <div className="hidden md:block">
           <DesktopNav />
         </div>
@@ -73,77 +77,163 @@ export function Header() {
   );
 }
 
-/** Demo-wide actions, shared by the desktop bar and the mobile menu. */
-function useDemoActions(onDone?: () => void) {
+function RoleSwitch({ wide = false }: { wide?: boolean }) {
+  const session = useSession();
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
-
   const switchRole = (role: Role) => {
+    if (role === session.role) return;
     setSession({ role });
-    onDone?.();
     router.push("/");
+    toast({ tone: "info", title: `Now viewing as ${ROLES.find((r) => r.id === role)!.label}` }, 2500);
   };
+  return (
+    <div role="radiogroup" aria-label="Role" className={cx("relative inline-flex rounded-full bg-slate-900/5 p-1 ring-1 ring-inset ring-white/60", wide && "flex w-full")}>
+      {ROLES.map((r) => {
+        const active = session.role === r.id;
+        return (
+          <button
+            key={r.id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => switchRole(r.id)}
+            className={cx(
+              "relative inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
+              wide && "flex-1 gap-1 px-1 text-xs",
+              active ? "text-indigo-700" : "text-slate-600 hover:text-slate-900",
+            )}
+          >
+            {active && <motion.span layoutId={wide ? "role-pill-m" : "role-pill"} className="absolute inset-0 rounded-full bg-white shadow-sm" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+            <span className="relative">{r.icon}</span>
+            <span className="relative">{r.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
+/** Close a popover on outside click or Escape. */
+export function useDismiss(open: boolean, close: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => ref.current && !ref.current.contains(e.target as Node) && close();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, close]);
+  return ref;
+}
+
+export const popIn = {
+  initial: { opacity: 0, scale: 0.96, y: -4 },
+  animate: { opacity: 1, scale: 1, y: 0 },
+  exit: { opacity: 0, scale: 0.96, y: -4 },
+  transition: { type: "spring" as const, stiffness: 500, damping: 32, mass: 0.6 },
+};
+
+function DemoMenu() {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  const ref = useDismiss(open, close);
+  const router = useRouter();
+  const menuId = useId();
+
+  const tryPath = (decision: "approve" | "reject") => {
+    const session = getSession();
+    const state = getState();
+    const me = state.employees.find((e) => e.id === session.employeeId)!;
+    const manager = state.employees.find((e) => e.id === me.managerId);
+    try {
+      const { requestId } = dispatch((s) => runDemoScenario(s, me.id, decision, { now: nowISO(), actor: { type: "employee", id: me.id, name: me.name } }));
+      toast({
+        tone: decision === "approve" ? "success" : "warning",
+        title: `${manager?.name ?? "Manager"} ${decision === "approve" ? "approved" : "rejected"} ${requestId}`,
+        body: decision === "approve" ? "Next: HR finishes it." : "With a comment saying why.",
+      });
+      router.push(`/requests?id=${requestId}`);
+    } catch (e) {
+      toast({ tone: "error", title: "Couldn't run the demo", body: (e as Error).message });
+    }
+  };
   const runSimulation = () => {
-    setBusy(true);
     const before = computeMetrics(getState());
     const n = simulate(20);
     const after = computeMetrics(getState());
-    setBusy(false);
-    onDone?.();
-    toast({
-      tone: "success",
-      title: `Simulated ${n} events`,
-      body: `No-touch rate is now ${Math.round(after.noTouchRate * 100)}% (${after.noTouch.count} of ${after.noTouch.of}; was ${Math.round(before.noTouchRate * 100)}%). ${after.pendingHR} waiting for approval.`,
-    });
+    toast({ tone: "success", title: `Simulated ${n} events`, body: `No-touch rate ${Math.round(before.noTouchRate * 100)}% → ${Math.round(after.noTouchRate * 100)}%` });
   };
-
   const passTwelveHours = () => {
     const { reminders, escalated } = passTime(12);
     const offsetH = Math.round(getState().clockOffsetMs / 3_600_000);
-    onDone?.();
-    const parts = [
-      reminders ? `${reminders} overdue step(s): reminder sent to the owner (see the bell).` : "",
-      escalated ? `${escalated} step(s) overdue a full extra SLA escalated to the next person.` : "",
-    ].filter(Boolean);
-    toast({
-      tone: reminders || escalated ? "warning" : "info",
-      title: `12 hours passed (demo clock +${offsetH} h)`,
-      body: parts.length ? parts.join(" ") : "Nothing is overdue, so no reminders.",
-    });
+    const body = [reminders && `${reminders} overdue reminder${reminders === 1 ? "" : "s"} sent`, escalated && `${escalated} escalated`].filter(Boolean).join(" · ");
+    toast({ tone: reminders || escalated ? "warning" : "info", title: `+12 h (demo clock +${offsetH} h)`, body: body || "Nothing overdue." });
   };
-
   const reset = async () => {
     if (!(await confirmAction(RESET_CONFIRM))) return;
     resetDemo();
-    onDone?.();
-    toast({ tone: "info", title: "Demo data reset", body: "Back to the starting data." });
+    toast({ tone: "info", title: "Demo data reset" });
     router.push("/");
   };
+  const items: Array<{ label: string; icon: ReactNode; run: () => void; tone?: string; id: string }> = [
+    { id: "try-approval", label: "Try approval", icon: <IconCheck className="h-4 w-4 text-emerald-600" />, run: () => tryPath("approve") },
+    { id: "try-rejection", label: "Try rejection", icon: <IconX className="h-4 w-4 text-rose-600" />, run: () => tryPath("reject") },
+    { id: "simulate-events", label: "Simulate events", icon: <IconSpark className="h-4 w-4 text-violet-600" />, run: runSimulation },
+    { id: "simulate-time", label: "Simulate time passing", icon: <IconClock className="h-4 w-4 text-amber-600" />, run: passTwelveHours },
+    { id: "reset", label: "Reset demo data", icon: <IconReset className="h-4 w-4" />, run: () => void reset(), tone: "text-rose-700" },
+  ];
 
-  return { busy, switchRole, runSimulation, passTwelveHours, reset };
-}
-
-function RoleSwitch({ onSwitch, wide = false }: { onSwitch: (r: Role) => void; wide?: boolean }) {
-  const session = useSession();
   return (
-    <div role="radiogroup" aria-label="Role" className={cx("inline-flex rounded-lg bg-slate-100 p-0.5", wide && "flex w-full")}>
-      {ROLES.map((r) => (
-        <button
-          key={r.id}
-          type="button"
-          role="radio"
-          aria-checked={session.role === r.id}
-          onClick={() => onSwitch(r.id)}
-          className={cx(
-            "rounded-md px-3 text-sm font-medium transition-colors",
-            wide ? "flex-1 py-2.5" : "py-1.5",
-            session.role === r.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900",
-          )}
-        >
-          {r.label}
-        </button>
-      ))}
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={() => setOpen((o) => !o)}
+        className="btn-press inline-flex h-9 items-center gap-1.5 rounded-full bg-indigo-600 px-3.5 text-sm font-medium text-white shadow-md shadow-indigo-600/25 hover:bg-indigo-500"
+      >
+        <IconPlay className="h-3.5 w-3.5" />
+        Demo
+        <IconChevron className={cx("h-3.5 w-3.5 transition-transform", open && "rotate-180")} />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            {...popIn}
+            id={menuId}
+            role="menu"
+            aria-label="Demo"
+            style={{ transformOrigin: "top right" }}
+            className="glass-panel absolute right-0 top-11 z-50 w-60 p-1.5"
+          >
+            {items.map((it, i) => (
+              <button
+                key={it.id}
+                type="button"
+                role="menuitem"
+                data-testid={`demo-${it.id}`}
+                onClick={() => {
+                  close();
+                  it.run();
+                }}
+                className={cx(
+                  "flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-800 hover:bg-white/80",
+                  it.tone,
+                  i === 2 && "mt-1 border-t border-slate-900/10",
+                )}
+              >
+                {it.icon}
+                {it.label}
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -211,24 +301,6 @@ function useNavLinks() {
   return NAV[session.role].map((l) => ({ ...l, active: l.href === "/" ? pathname === "/" : pathname.startsWith(l.href) }));
 }
 
-function DesktopControls() {
-  const a = useDemoActions();
-  return (
-    <div className="flex items-center gap-2">
-      <RoleSwitch onSwitch={a.switchRole} />
-      <Button variant="secondary" size="sm" onClick={a.runSimulation} disabled={a.busy} title="Generate 20 random, realistic requests">
-        Simulate events
-      </Button>
-      <Button variant="secondary" size="sm" onClick={a.passTwelveHours} title="Move the demo clock forward 12 hours; overdue steps get reminders">
-        Simulate time passing
-      </Button>
-      <Button variant="ghost" size="sm" onClick={a.reset} title="Clear everything and start again">
-        Reset demo data
-      </Button>
-    </div>
-  );
-}
-
 function DesktopNav() {
   const links = useNavLinks();
   return (
@@ -240,11 +312,12 @@ function DesktopNav() {
             href={l.href}
             aria-current={l.active ? "page" : undefined}
             className={cx(
-              "whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium",
-              l.active ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+              "relative whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
+              l.active ? "text-indigo-700" : "text-slate-600 hover:bg-white/60 hover:text-slate-900",
             )}
           >
-            {l.label}
+            {l.active && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-full bg-indigo-500/10 ring-1 ring-inset ring-indigo-500/20" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+            <span className="relative">{l.label}</span>
           </Link>
         ))}
       </nav>
@@ -253,61 +326,50 @@ function DesktopNav() {
   );
 }
 
-/** Phones: one "Menu" button opens a panel with every link and control, each a full-width tap target. */
+/** Phones: page links and "Acting as" in one panel. */
 function MobileMenu() {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
-  const a = useDemoActions(close);
+  const ref = useDismiss(open, close);
   const links = useNavLinks();
   const panelId = useId();
-  const current = links.find((l) => l.active);
-
   return (
-    <div className="md:hidden">
+    <div ref={ref} className="md:hidden">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
+        aria-label={open ? "Close menu" : "Menu"}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50"
+        className="btn-press grid h-9 w-9 place-items-center rounded-full bg-white/70 text-slate-800 ring-1 ring-inset ring-slate-900/10"
       >
-        <span aria-hidden className="text-base leading-none">{open ? "✕" : "☰"}</span>
-        <span className="max-w-[7rem] truncate whitespace-nowrap">{open ? "Close" : (current?.label ?? "Menu")}</span>
+        {open ? <IconX /> : <IconMenu />}
       </button>
-      {open && (
-        <div id={panelId} className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-slate-200 bg-white px-4 pb-5 pt-3 shadow-lg">
-          <nav aria-label="Main">
-            <ul className="space-y-1">
-              {links.map((l) => (
-                <li key={l.href}>
-                  <Link
-                    href={l.href}
-                    onClick={close}
-                    aria-current={l.active ? "page" : undefined}
-                    className={cx(
-                      "block rounded-lg px-3 py-3 text-base font-medium",
-                      l.active ? "bg-indigo-50 text-indigo-700" : "text-slate-800 hover:bg-slate-100",
-                    )}
-                  >
-                    {l.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <div className="mt-4 space-y-3 border-t border-slate-200 pt-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">View as</p>
-            <RoleSwitch onSwitch={a.switchRole} wide />
-            <ActingAs id="acting-as-mobile" />
-          </div>
-          <div className="mt-4 grid gap-2 border-t border-slate-200 pt-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Demo</p>
-            <Button variant="secondary" onClick={a.runSimulation} disabled={a.busy}>Simulate events</Button>
-            <Button variant="secondary" onClick={a.passTwelveHours}>Simulate time passing (+12 h)</Button>
-            <Button variant="danger" onClick={a.reset}>Reset demo data</Button>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {open && (
+          <motion.div {...popIn} id={panelId} style={{ transformOrigin: "top right" }} className="glass-panel absolute inset-x-2 top-14 z-50 max-h-[calc(100dvh-5rem)] overflow-y-auto p-3">
+            <nav aria-label="Main">
+              <ul className="space-y-1">
+                {links.map((l) => (
+                  <li key={l.href}>
+                    <Link
+                      href={l.href}
+                      onClick={close}
+                      aria-current={l.active ? "page" : undefined}
+                      className={cx("block rounded-xl px-3 py-3 text-base font-medium", l.active ? "bg-indigo-500/10 text-indigo-700" : "text-slate-800 hover:bg-white/70")}
+                    >
+                      {l.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            <div className="mt-3 border-t border-slate-900/5 pt-3">
+              <ActingAs id="acting-as-mobile" />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -6,7 +6,6 @@ import { dispatch, nowISO } from "@/lib/store/store";
 import { AssignedList } from "../AssignedList";
 import { RequestList } from "../RequestList";
 import { toast } from "../Toaster";
-import { TryDemo } from "../TryDemo";
 import { Badge, Button, ButtonLink, Card, EmptyState, PageHeader } from "../ui";
 
 export function EmployeeDashboard() {
@@ -50,8 +49,6 @@ export function EmployeeDashboard() {
           </>
         }
       />
-
-      <TryDemo className="mb-6 rounded-xl border border-dashed border-indigo-200 bg-indigo-50/40 p-3" />
 
       {waitingForMe.length > 0 && (
         <Card title={`Waiting for you · ${waitingForMe.length}`} className="mb-6 ring-2 ring-amber-200">
