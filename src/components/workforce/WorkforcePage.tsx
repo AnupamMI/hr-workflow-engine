@@ -10,6 +10,7 @@ import { toast } from "../Toaster";
 import { Badge, Button, Card, EmptyState, PageHeader, Tip } from "../ui";
 import { PRIVACY_NOTE } from "./AttendancePage";
 import { StaffingCard } from "./StaffingCard";
+import { FinanceCard } from "./FinanceCard";
 
 const KIND_LABEL: Record<AnomalyKind, string> = { missing: "No check-in, no leave", outside: "Outside the site", late: "Late repeatedly", identity: "Same-person check failed" };
 const KIND_TONE: Record<AnomalyKind, "red" | "amber"> = { missing: "red", outside: "amber", late: "amber", identity: "red" };
@@ -31,6 +32,7 @@ export function WorkforcePage() {
       <PageHeader title="Workforce" subtitle="Attendance before payroll · staffing · budgets and pay" />
       <AttendanceBeforePayroll />
       <StaffingCard />
+      <FinanceCard />
     </>
   );
 }
