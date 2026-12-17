@@ -48,7 +48,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /** Approved or still-pending leave (pending counts so two requests can't both spend the same balance). */
 export function isActiveLeave(r: HRRequest): boolean {
   if (r.type !== "leave") return false;
-  if (r.status === "pending_hr" || r.status === "in_progress") return true;
+  if (r.status === "pending_approval" || r.status === "submitted" || r.status === "approved") return true;
   return (
     r.status === "completed" &&
     (r.outcome === "auto_approved" || r.outcome === "hr_approved" || r.outcome === "precedent_approved" || r.outcome === "provisional_approved")
@@ -64,7 +64,8 @@ export function pendingLeaveDays(state: AppState, employeeId: string, type: Leav
         r.employeeId === employeeId &&
         r.payload.kind === "leave" &&
         r.payload.leaveType === type &&
-        (r.status === "pending_hr" || r.status === "in_progress"),
+        // Approved but not yet recorded: the balance isn't deducted yet, so keep the days set aside.
+        (r.status === "pending_approval" || r.status === "submitted" || r.status === "approved"),
     )
     .reduce((sum, r) => sum + (r.payload as LeavePayload).days, 0);
 }
@@ -258,7 +259,7 @@ export function evaluateDocument(state: AppState, employee: Employee, payload: D
       r.employeeId === employee.id &&
       r.payload.kind === "document" &&
       r.payload.documentType === payload.documentType &&
-      (r.status === "pending_hr" || r.status === "in_progress"),
+      (r.status === "pending_approval" || r.status === "submitted"),
   );
   if (open) {
     results.push(result("document.duplicate", "reject", `Already requested: ${open.id} is still open. You'll be told when it's done.`, { expected: "no open request", actual: open.id }));

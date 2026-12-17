@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideException, submitLeave, updateRuleConfig } from "../engine";
+import { decideException, recordLeave, submitLeave, updateRuleConfig } from "../engine";
 import type { AppState } from "../types";
 import { asAdmin, asEmployee, asHR, base, req, stages } from "./helpers";
 
@@ -8,15 +8,22 @@ function leave(state: AppState, employeeId: string, startDate: string, endDate: 
 }
 
 describe("leave.requested — rules", () => {
-  it("auto-approves short leave with balance, notice and no clash, then runs the actions", () => {
+  it("auto-approves short leave, then HR records it (balance + notify) and it completes", () => {
     const s0 = base();
-    const { state, requestId } = leave(s0, "e04", "2027-01-04", "2027-01-05");
-    const r = req(state, requestId);
-
-    expect(r.status).toBe("completed");
+    const sub = leave(s0, "e04", "2027-01-04", "2027-01-05");
+    let r = req(sub.state, sub.requestId);
+    expect(r.status).toBe("approved");
     expect(r.outcome).toBe("auto_approved");
     expect(r.humanTouched).toBe(false);
-    expect(stages(state, requestId)).toEqual(["submitted", "rules_checked", "auto_completed", "actions_executed", "completed"]);
+    expect(r).toMatchObject({ stage: "record", assignee: { id: "e27", role: "hr_partner" } });
+    expect(sub.state.balances.e04.annual).toBe(14); // not deducted until HR records it
+
+    const state = recordLeave(sub.state, { requestId: sub.requestId }, asHR("2026-12-17T11:00:00.000Z"));
+    const requestId = sub.requestId;
+    r = req(state, requestId);
+    expect(r.status).toBe("completed");
+    expect(r.record).toMatchObject({ by: "Deepak Sinha" });
+    expect(stages(state, requestId)).toEqual(["submitted", "rules_checked", "auto_completed", "approved", "recorded", "actions_executed", "completed"]);
     expect(state.balances.e04.annual).toBe(12);
     expect(r.ruleCheck!.results.every((x) => x.outcome === "pass")).toBe(true);
 
@@ -34,9 +41,11 @@ describe("leave.requested — rules", () => {
   });
 
   it("writes an audit entry for the event, every rule and every action", () => {
-    const { state, requestId } = leave(base(), "e04", "2027-01-04", "2027-01-05");
+    const sub = leave(base(), "e04", "2027-01-04", "2027-01-05");
+    const requestId = sub.requestId;
+    const state = recordLeave(sub.state, { requestId }, asHR());
     const entries = state.audit.filter((a) => a.requestId === requestId);
-    expect(entries[0]).toMatchObject({ action: "Event: leave.requested", actor: { type: "employee", id: "e04" } });
+    expect(entries[0]).toMatchObject({ action: "Submitted (leave.requested)", actor: { type: "employee", id: "e04" }, fromStatus: null, toStatus: "submitted" });
     expect(entries.filter((a) => a.ruleId?.startsWith("leave.")).map((a) => a.ruleId)).toEqual([
       "leave.validDates", "leave.balance", "leave.overlap", "leave.maxDays", "leave.teamClash", "leave.notice",
     ]);
@@ -69,10 +78,11 @@ describe("leave.requested — rules", () => {
     expect(req(b.state, b.requestId).ruleCheck!.results[0].message).toMatch(/weekends or public holidays/);
   });
 
-  it("sends long leave to HR with the exact rule and a suggested action", () => {
+  it("sends long leave to the employee's manager with the exact rule and a suggested action", () => {
     const { state, requestId } = leave(base(), "e04", "2027-01-04", "2027-01-08");
     const r = req(state, requestId);
-    expect(r.status).toBe("pending_hr");
+    expect(r.status).toBe("pending_approval");
+    expect(r.assignee).toMatchObject({ id: "e02", role: "manager" });
     expect(r.exceptionRuleIds).toEqual(["leave.maxDays"]);
     expect(r.exceptionReasons[0]).toBe("5 days is more than the auto-approve limit of 3 days.");
     expect(r.suggestedAction).toMatchObject({ action: "approve" });
@@ -114,20 +124,25 @@ describe("leave.requested — rules", () => {
 describe("HR decisions on leave exceptions", () => {
   const pending = () => leave(base(), "e04", "2027-01-04", "2027-01-08");
 
-  it("approve → actions run, balance deducted, marked as human-touched", () => {
+  it("approve (HR override) → Approved, HR records → balance deducted, Completed, human-touched", () => {
     const { state, requestId } = pending();
-    const s = decideException(state, { requestId, decision: "approve", comment: "Cover arranged" }, asHR("2026-12-17T14:00:00.000Z"));
-    const r = req(s, requestId);
-    expect(r.status).toBe("completed");
+    let s = decideException(state, { requestId, decision: "approve", comment: "Cover arranged" }, asHR("2026-12-17T14:00:00.000Z"));
+    let r = req(s, requestId);
+    expect(r.status).toBe("approved");
     expect(r.outcome).toBe("hr_approved");
     expect(r.humanTouched).toBe(true);
     expect(r.hrDecision).toMatchObject({ decision: "approve", comment: "Cover arranged", by: "Deepak Sinha" });
-    expect(s.balances.e04.annual).toBe(9);
-    expect(stages(s, requestId)).toEqual(["submitted", "rules_checked", "sent_to_hr", "hr_decided", "actions_executed", "completed"]);
-    expect(s.audit.find((a) => a.requestId === requestId && a.action === "HR approved (override)")).toMatchObject({
+    expect(s.audit.find((a) => a.requestId === requestId && a.action === "HR approved")).toMatchObject({
       actor: { type: "hr" },
-      ruleId: "leave.maxDays",
+      fromStatus: "pending_approval",
+      toStatus: "approved",
+      comment: "Cover arranged",
     });
+    s = recordLeave(s, { requestId }, asHR("2026-12-17T15:00:00.000Z"));
+    r = req(s, requestId);
+    expect(r.status).toBe("completed");
+    expect(s.balances.e04.annual).toBe(9);
+    expect(stages(s, requestId)).toEqual(["submitted", "rules_checked", "sent_to_hr", "hr_decided", "approved", "recorded", "actions_executed", "completed"]);
   });
 
   it("reject → closed, employee notified, balance untouched", () => {
@@ -135,12 +150,12 @@ describe("HR decisions on leave exceptions", () => {
     const s = decideException(state, { requestId, decision: "reject", comment: "Busy release week" }, asHR());
     expect(req(s, requestId)).toMatchObject({ status: "rejected", outcome: "hr_rejected", humanTouched: true });
     expect(s.balances.e04.annual).toBe(14);
-    expect(s.integrations.at(-1)!.detail).toMatch(/declined by HR/);
+    expect(s.integrations.at(-1)!.detail).toMatch(/Request rejected/);
   });
 
   it("refuses to decide a request that is not waiting for HR", () => {
     const { state, requestId } = leave(base(), "e04", "2027-01-04", "2027-01-05");
-    expect(() => decideException(state, { requestId, decision: "approve", comment: "" }, asHR())).toThrow(/not waiting for HR/);
+    expect(() => decideException(state, { requestId, decision: "approve", comment: "" }, asHR())).toThrow(/not waiting for approval/);
   });
 
   it("refuses to approve if the balance no longer covers the leave", () => {

@@ -4,6 +4,7 @@ import { addDays, addMs, addWorkingDays, dateOf, diffMs, humanDate, nextWorkingD
 import { escalateOverdue } from "./routing";
 import {
   decideException,
+  recordLeave,
   reviewProvisional,
   startJoiner,
   startLeaver,
@@ -198,37 +199,59 @@ export function simulateEvents(initial: AppState, opts: SimulateOptions): Simula
     requestIds.push(res.requestId);
   }
 
-  // Simulated people work through their queues: decisions happen 1–30 hours after submission, if that is in
-  // the past. Before each decision, anything overdue by then escalates, so whoever holds the case decides it.
-  const work = state.requests
-    .filter((r) => requestIds.includes(r.id) && (r.status === "pending_hr" || r.provisional?.status === "pending"))
-    .map((r) => ({ id: r.id, at: addMs(r.submittedAt, int(1, 30) * HOUR), rule: r.exceptionRuleIds[0], review: r.status !== "pending_hr" && r.provisional?.status === "pending" }))
-    .filter((p) => diffMs(p.at, now) > 0 && chance(hrResolveRate))
-    .sort((a, b) => a.at.localeCompare(b.at));
+  // Simulated people work through their queues: managers decide approvals and HR records approved leave,
+  // 1–30 hours after the step started, if that is in the past. Before each action, anything very overdue by then
+  // escalates, so whoever holds the step acts on it.
+  type Job = { id: string; at: ISODateTime; rule?: RuleId; kind: "decide" | "record" | "review" };
+  const jobFor = (r: AppState["requests"][number], from: ISODateTime): Job | undefined => {
+    const kind: Job["kind"] | undefined =
+      r.status === "pending_approval" ? "decide" : r.status === "approved" && r.stage === "record" ? "record" : r.status === "completed" && r.provisional?.status === "pending" ? "review" : undefined;
+    if (!kind) return undefined;
+    const at = addMs(from, int(1, 30) * HOUR);
+    if (diffMs(at, now) <= 0 || !chance(hrResolveRate)) return undefined;
+    return { id: r.id, at, rule: r.exceptionRuleIds[0], kind };
+  };
+  const queue: Job[] = state.requests
+    .filter((r) => requestIds.includes(r.id))
+    .map((r) => jobFor(r, r.submittedAt))
+    .filter((j): j is Job => !!j);
 
-  for (const p of work) {
-    state = escalateOverdue(state, { now: p.at, actor: SYSTEM }).state;
+  while (queue.length) {
+    queue.sort((a, b) => a.at.localeCompare(b.at));
+    const p = queue.shift()!;
+    state = escalateOverdue(state, { now: p.at, actor: SYSTEM }, { remind: false }).state;
     const req = state.requests.find((r) => r.id === p.id)!;
     const assignee = req.assignee ? state.employees.find((e) => e.id === req.assignee!.id) : undefined;
-    const actor: Actor = assignee
+    const actor: Actor = assignee && assignee.id !== req.employeeId
       ? { type: assignee.isHR ? "hr" : "manager", id: assignee.id, name: assignee.name }
-      : hrActor("e27");
+      : hrActor(req.employeeId === "e27" ? "e26" : "e27");
     const ctx: EngineContext = { now: p.at, actor, failureRate: 0, random: rng };
-    if (p.review) {
-      const confirm = chance(0.85);
-      state = reviewProvisional(state, { requestId: p.id, decision: confirm ? "confirm" : "reverse", comment: confirm ? "" : "Not an emergency — please apply normally." }, ctx);
-      continue;
-    }
-    const decision = chance(APPROVE_ODDS[p.rule] ?? 0.6) ? "approve" : "reject";
     try {
-      state = decideException(state, { requestId: p.id, decision, comment: pick(HR_COMMENTS[decision]) }, ctx);
+      if (p.kind === "review") {
+        const confirm = chance(0.85);
+        state = reviewProvisional(state, { requestId: p.id, decision: confirm ? "confirm" : "reverse", comment: confirm ? "" : "Not an emergency — please apply normally." }, ctx);
+        continue;
+      }
+      if (p.kind === "record") {
+        state = recordLeave(state, { requestId: p.id }, actor.type === "hr" ? ctx : { ...ctx, actor: hrActor(req.employeeId === "e27" ? "e26" : "e27") });
+        continue;
+      }
+      const decision = chance((p.rule && APPROVE_ODDS[p.rule]) || 0.6) ? "approve" : "reject";
+      try {
+        state = decideException(state, { requestId: p.id, decision, comment: pick(HR_COMMENTS[decision]) || "Not this time." }, ctx);
+      } catch {
+        // e.g. balance no longer covers it — decline instead.
+        state = decideException(state, { requestId: p.id, decision: "reject", comment: "Balance no longer covers this." }, ctx);
+      }
+      const after = state.requests.find((r) => r.id === p.id)!;
+      const next = jobFor(after, p.at);
+      if (next) queue.push(next);
     } catch {
-      // e.g. balance no longer covers it — decline instead.
-      state = decideException(state, { requestId: p.id, decision: "reject", comment: "Balance no longer covers this." }, ctx);
+      // the step moved on in the meantime (e.g. escalated to someone who can't act) — leave it open
     }
   }
 
-  // Whatever is still waiting and past its SLA by now moves up the chain.
-  state = escalateOverdue(state, { now, actor: SYSTEM }).state;
+  // Whatever is very late by now moves up the chain (no reminder spam for simulated history).
+  state = escalateOverdue(state, { now, actor: SYSTEM }, { remind: false }).state;
   return { state, requestIds };
 }

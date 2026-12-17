@@ -23,6 +23,7 @@ import { leaveFormSchema, validate, type FieldErrors } from "@/lib/validation";
 import { announceOutcome } from "../outcome";
 import { RuleResults, Verdict } from "../RuleResults";
 import { toast } from "../Toaster";
+import { TryDemo } from "../TryDemo";
 import { Button, Card, Field, PageHeader, cx, fieldA11y, inputClass, invalidClass } from "../ui";
 
 export function LeaveForm() {
@@ -39,7 +40,6 @@ export function LeaveForm() {
   const [startDate, setStartDate] = useState(initial.start);
   const [endDate, setEndDate] = useState(initial.end);
   const [reason, setReason] = useState("");
-  const [emergency, setEmergency] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const { busy, run } = useSubmit();
   const clear = (k: string) => {
@@ -54,13 +54,14 @@ export function LeaveForm() {
   const available = availableBalances(state, me.id);
   const datesValid = isValidISODate(startDate) && isValidISODate(endDate);
   const days = datesValid ? workingDaysBetween(startDate, endDate, holidays) : 0;
-  const payload: LeavePayload = { kind: "leave", leaveType, startDate, endDate, days, reason, emergency };
+  const payload: LeavePayload = { kind: "leave", leaveType, startDate, endDate, days, reason };
+  const manager = me.managerId ? state.employees.find((e) => e.id === me.managerId) : undefined;
   const preview = datesValid ? evaluateLeave(state, me, payload, nowISO()) : null;
   const teamOff = datesValid && endDate >= startDate ? teamCalendar(state, me.id, startDate, endDate) : [];
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const v = validate(leaveFormSchema, { leaveType, startDate, endDate, reason, emergency });
+    const v = validate(leaveFormSchema, { leaveType, startDate, endDate, reason });
     if (!v.ok) {
       setErrors(v.errors);
       document.getElementById(Object.keys(v.errors)[0] === "endDate" ? "end" : Object.keys(v.errors)[0] === "reason" ? "reason" : "start")?.focus();
@@ -85,6 +86,7 @@ export function LeaveForm() {
   return (
     <>
       <PageHeader title="Apply for leave" subtitle={`Applying as ${me.name}. The rules check your request the moment you submit.`} />
+      <TryDemo className="mb-4 rounded-xl border border-dashed border-indigo-200 bg-indigo-50/40 p-3" />
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <form onSubmit={onSubmit} noValidate className="space-y-4" aria-busy={busy}>
@@ -152,13 +154,9 @@ export function LeaveForm() {
                 placeholder="e.g. Family function"
               />
             </Field>
-            <label className="flex items-start gap-2 text-sm text-slate-700">
-              <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={emergency} onChange={(e) => setEmergency(e.target.checked)} />
-              <span>
-                <span className="font-medium text-slate-900">This is an emergency.</span> If a rule would hold it up, it is approved
-                provisionally right away and HR reviews it afterwards.
-              </span>
-            </label>
+            <Field label="Approving manager" htmlFor="manager" hint="Filled in from your profile. If the rules can't approve it on their own, it goes to them.">
+              <input id="manager" readOnly className={cx(inputClass, "bg-slate-50 text-slate-700")} value={manager ? `${manager.name} — ${manager.title}` : "No manager on file (goes to HR)"} {...fieldA11y("manager", undefined, true)} />
+            </Field>
             <div className="flex flex-wrap gap-2 pt-1">
               <Button type="submit" disabled={busy}>{busy ? "Submitting…" : "Submit request"}</Button>
               <QuickFill

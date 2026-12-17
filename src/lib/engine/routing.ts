@@ -1,8 +1,13 @@
-// Who acts on a case when the rules can't: approver chain, delegation while HR is away, and SLA escalation.
-//   HR partner for the company → their backup (if they are on leave) → employee's manager → manager's manager.
-// People who are on leave (marked away, or on approved leave today) are skipped.
-import { addMs, dateOf, rangesOverlap } from "./dates";
+// Who owns each person-step, and what happens when it is late.
+//   Leave approval:   employee's manager → manager's manager → HR partner → HR backup
+//   Leave recording:  HR partner → HR backup (while the partner is away) → any available HR person
+//   Other approvals:  HR partner → HR backup → employee's manager → manager's manager
+// People who are away (marked away, or on approved leave today) are skipped.
+// Overdue: every time the clock moves past the due date the owner gets a reminder (repeating until the step is
+// done); once it is overdue by a further full SLA period it escalates to the next person in the chain.
+import { addMs, dateOf, humanDate, rangesOverlap } from "./dates";
 import { SYSTEM_ACTOR, addTimeline, audit, clone, getEmployee, requireEmployee } from "./internal";
+import { STAGE_TASK, dueTime, notifyTask, pushNotification } from "./lifecycle";
 import { slaHours } from "./risk";
 import type { AppState, Approver, ApproverRole, EngineContext, Escalation, HRRequest, ISODate, ISODateTime, LeavePayload } from "./types";
 
@@ -27,15 +32,15 @@ export function isUnavailable(state: AppState, personId: string, today: ISODate)
     (r) =>
       r.employeeId === personId &&
       r.type === "leave" &&
-      r.status === "completed" &&
+      (r.status === "completed" || r.status === "approved") &&
       APPROVED.has(r.outcome ?? "") &&
       rangesOverlap(today, today, (r.payload as LeavePayload).startDate, (r.payload as LeavePayload).endDate),
   );
 }
 
-/** A case waiting on a person: an open exception, or a provisional approval not yet reviewed. */
+/** Waiting on a person: an approval, HR recording approved leave, or a provisional approval not yet reviewed. */
 export function awaitingPerson(r: HRRequest): boolean {
-  return r.status === "pending_hr" || r.provisional?.status === "pending";
+  return r.status === "pending_approval" || (r.status === "approved" && r.stage === "record") || (r.status === "completed" && r.provisional?.status === "pending");
 }
 
 export function approverChain(state: AppState, req: HRRequest): Approver[] {
@@ -49,13 +54,27 @@ export function approverChain(state: AppState, req: HRRequest): Approver[] {
   // HR partner → backup → the partner's own HR lead. Never the employee's manager, who may be involved.
   const confidential = req.payload.kind === "query" && req.payload.confidential;
   const hrLead = partnerId ? hrLeadFor(state, partnerId) : undefined;
+  const seniorId = managerId ? getEmployee(state, managerId)?.managerId : null;
+  const backupId = partnerAway?.onLeave ? partnerAway.backupId : null;
   const candidates: Array<[string | null | undefined, ApproverRole]> = confidential
     ? [
         [partnerId, "hr_partner"],
-        [partnerAway?.onLeave ? partnerAway.backupId : null, "backup"],
+        [backupId, "backup"],
         [hrLead, "hr_lead"],
       ]
-    : [
+    : req.stage === "record" || (req.status === "completed" && req.provisional?.status === "pending")
+      ? [
+          [partnerId, "hr_partner"],
+          [backupId, "backup"],
+        ]
+      : req.type === "leave"
+        ? [
+            [managerId, "manager"],
+            [seniorId, "senior_manager"],
+            [partnerId, "hr_partner"],
+            [backupId, "backup"],
+          ]
+        : [
         [partnerId, "hr_partner"],
         [partnerAway?.onLeave ? partnerAway.backupId : null, "backup"],
         [managerId, "manager"],
@@ -104,7 +123,7 @@ function recordEscalation(state: AppState, req: HRRequest, esc: Escalation): voi
 
 const who = (a: Approver) => `${a.name} (${APPROVER_ROLE_LABELS[a.role]})`;
 
-/** Give a case its first approver and start the SLA clock. Skips anyone who is away. */
+/** Give a step its owner and start the SLA clock. Skips anyone who is away. The owner gets a task notification. */
 export function routeToApprover(state: AppState, req: HRRequest, at: ISODateTime, hours = slaHours(state, req.priority)): void {
   const today = dateOf(at);
   const chain = approverChain(state, req);
@@ -113,6 +132,8 @@ export function routeToApprover(state: AppState, req: HRRequest, at: ISODateTime
   req.assignee = target;
   req.slaDueAt = addMs(at, hours * HOUR);
   req.slaBreachedAt = undefined;
+  req.reminders = 0;
+  notifyTask(state, req, at);
   const skipped = chain.slice(0, Math.max(0, chain.findIndex((a) => a.id === target.id))).filter((a) => isUnavailable(state, a.id, today));
   if (skipped.length) {
     recordEscalation(state, req, {
@@ -148,6 +169,10 @@ function escalateOne(state: AppState, req: HRRequest, at: ISODateTime, reason: E
   const from = req.assignee ?? null;
   req.assignee = next;
   req.slaDueAt = addMs(at, slaHours(state, req.priority) * HOUR);
+  req.reminders = 0;
+  const why = reason === "sla_breach" ? `Escalated: ${from?.name ?? "the owner"} did not act in time. ` : `${from?.name ?? "The owner"} is away. `;
+  notifyTask(state, req, at, why);
+  pushNotification(state, { at, to: "admin", kind: "escalated", title: `${req.id} escalated to ${next.name}`, body: why.trim(), requestId: req.id });
   recordEscalation(state, req, {
     at,
     from,
@@ -161,31 +186,59 @@ function escalateOne(state: AppState, req: HRRequest, at: ISODateTime, reason: E
   return true;
 }
 
-/** Escalate every case whose SLA ran out by `now` (several steps if it is very overdue). Mutates `state`. */
-export function escalateOverdueInPlace(state: AppState, now: ISODateTime): number {
-  let count = 0;
+export interface OverdueResult {
+  /** Reminders sent to owners of overdue steps. */
+  reminders: number;
+  /** Steps moved to the next person because they were overdue by a further full SLA period. */
+  escalated: number;
+}
+
+/**
+ * Check every open step against `now`. Overdue → a reminder to the owner (each call, until the step is done).
+ * Overdue by a further full SLA → escalate to the next person. Mutates `state`.
+ */
+export function escalateOverdueInPlace(state: AppState, now: ISODateTime, opts: { remind?: boolean } = {}): OverdueResult {
+  const remind = opts.remind ?? true;
+  const out: OverdueResult = { reminders: 0, escalated: 0 };
   for (const req of state.requests) {
-    while (awaitingPerson(req) && req.slaDueAt && req.slaDueAt <= now) {
-      if (!escalateOne(state, req, req.slaDueAt, "sla_breach")) break;
-      count++;
+    if (!awaitingPerson(req)) continue;
+    // Escalate (possibly several times) while overdue by a whole extra SLA period.
+    while (awaitingPerson(req) && req.slaDueAt) {
+      const graceEnds = addMs(req.slaDueAt, slaHours(state, req.priority) * HOUR);
+      if (graceEnds > now) break;
+      if (!escalateOne(state, req, graceEnds, "sla_breach")) break;
+      out.escalated++;
+    }
+    // Overdue: past the due date, or flagged overdue with nobody further up the chain. Remind until it's done.
+    const overdueSince = req.slaDueAt && req.slaDueAt <= now ? req.slaDueAt : req.slaBreachedAt;
+    if (remind && awaitingPerson(req) && overdueSince && req.assignee) {
+      req.reminders = (req.reminders ?? 0) + 1;
+      const task = req.stage ? STAGE_TASK[req.stage].toLowerCase() : "act on it";
+      const n = req.reminders;
+      const body = `Overdue since ${humanDate(dateOf(overdueSince))}, ${dueTime(overdueSince)} — please ${task}. Reminder ${n}.`;
+      pushNotification(state, { at: now, to: req.assignee.id, kind: "overdue", title: `Overdue: ${req.id}`, body, requestId: req.id });
+      pushNotification(state, { at: now, to: "admin", kind: "overdue", title: `Overdue: ${req.id} with ${req.assignee.name}`, body: `Reminder ${n} sent.`, requestId: req.id });
+      addTimeline(req, "reminder", now, `Reminder ${n} sent to ${req.assignee.name}: this step is overdue.`);
+      audit(state, { at: now, actor: SYSTEM_ACTOR, action: "Overdue reminder sent", detail: `To ${req.assignee.name} (reminder ${n}).`, requestId: req.id });
+      out.reminders++;
     }
   }
-  return count;
+  return out;
 }
 
-export function escalateOverdue(prev: AppState, ctx: EngineContext): { state: AppState; escalated: number } {
+export function escalateOverdue(prev: AppState, ctx: EngineContext, opts: { remind?: boolean } = {}): { state: AppState } & OverdueResult {
   const state = clone(prev);
-  return { state, escalated: escalateOverdueInPlace(state, ctx.now) };
+  return { state, ...escalateOverdueInPlace(state, ctx.now, opts) };
 }
 
-/** "Simulate time passing": move the demo clock forward and escalate whatever is now overdue. */
-export function advanceClock(prev: AppState, hours: number, ctx: EngineContext): { state: AppState; escalated: number; now: ISODateTime } {
+/** "Simulate time passing": move the demo clock forward; overdue steps get reminders, very late ones escalate. */
+export function advanceClock(prev: AppState, hours: number, ctx: EngineContext): { state: AppState; now: ISODateTime } & OverdueResult {
   if (!(hours > 0)) throw new Error("Hours must be positive.");
   const state = clone(prev);
   state.clockOffsetMs += hours * HOUR;
   const now = addMs(ctx.now, hours * HOUR);
   audit(state, { at: now, actor: ctx.actor, action: "Demo clock moved forward", detail: `+${hours} h (simulated time passing).` });
-  return { state, escalated: escalateOverdueInPlace(state, now), now };
+  return { state, now, ...escalateOverdueInPlace(state, now) };
 }
 
 /** The demo's current time: real time plus however far the clock has been moved forward. */

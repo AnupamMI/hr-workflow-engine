@@ -65,7 +65,7 @@ describe("query.submitted", () => {
     const s0 = base();
     const res = submitQuery(s0, { employeeId: "e04", text: "Who do I talk to about my payslip?" }, asEmployee(s0, "e04"));
     const q = req(res.state, res.requestId);
-    expect(q.status).toBe("pending_hr");
+    expect(q.status).toBe("pending_approval");
     expect(q.exceptionRuleIds).toEqual(["ai.confidence"]);
     expect(q.exceptionReasons[0]).toMatch(/below the 60% threshold/);
     const s = decideException(res.state, { requestId: q.id, decision: "approve", comment: "Replied by email" }, asHR());

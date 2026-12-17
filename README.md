@@ -1,36 +1,130 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# No-touch HR Workflow Engine
 
-## Getting Started
+A demo of an HR workflow engine where **rules automate, AI assists and people decide**. Leave requests run through an
+explicit lifecycle with an owner and a due date for every step, manager approvals, HR completion, in-app
+notifications, overdue reminders and a full activity log.
 
-First, run the development server:
+Everything runs in the browser: no database, no API keys, no external services.
+
+## Setup
+
+Requirements: Node.js 20+ and npm.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000
+npm test           # unit tests (Vitest)
+npm run build && npm start   # production build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Data is kept in your browser's localStorage. Use **Reset demo data** in the header to start again.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Roles
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Switch roles in the header (on a phone, open the menu). Each role has its own notification bell.
 
-## Learn More
+| Role | What they do | Default person |
+|---|---|---|
+| Employee | Apply for leave, request documents, track their requests | Kavya Iyer (manager: Priya Sharma) |
+| Manager | **My approvals**: approve, or reject with a mandatory comment | Priya Sharma |
+| HR | **My tasks**: record approved leave (update balance + notify); can act on anyone's behalf | Deepak Sinha (HR partner, Snapdeal) |
+| Admin | Metrics, the global **Activity log**, rule settings | — |
 
-To learn more about Next.js, take a look at the following resources:
+## Workflow
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```mermaid
+flowchart TD
+    A([Employee submits leave]) --> S[Submitted]
+    S --> R{Rules check<br/>automatic}
+    R -- needs a person --> P[Pending Approval<br/>owner: manager]
+    R -- all rules pass --> AP[Approved]
+    R -- a hard rule fails --> RJ[Rejected]
+    P -- approves --> AP
+    P -- rejects with comment --> RJ
+    P -. overdue: reminders,<br/>then escalate .-> P
+    AP --> H[HR records it<br/>update balance + notify<br/>owner: HR partner]
+    H --> C[Completed]
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Leave workflow steps. Each step shows its **owner** and **due date**. The current step is highlighted as
+**"Next task: &lt;owner&gt;, due &lt;date&gt;"**.
 
-## Deploy on Vercel
+1. **Submitted.** Owner: the employee.
+2. **Rules check.** Owner: the system; it runs immediately. It checks balance, notice period, length, team clash, overlap and holidays.
+3. **Manager approval** (Pending Approval). Owner: the employee's manager; due within the SLA. This step is skipped when the rules approve the request on their own.
+4. **HR records it.** Owner: the HR partner of the employee's company; due within the SLA. HR updates the leave balance and notifies the employee and the manager. The request is then Completed.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Statuses
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The status is shown on every request (lists, detail page, timeline and activity log):
+**Submitted → Pending Approval → Approved / Rejected → Completed**
+
+| Status | Meaning | Who acts | Can move to |
+|---|---|---|---|
+| **Submitted** | The employee sent the request; the rules check runs straight away. | System (automatic) | Approved, Rejected or Pending Approval |
+| **Pending Approval** | A rule needs a person (e.g. longer than the auto-approve limit, short notice, team clash). | Employee's manager (HR if the manager is away; escalates up the chain when overdue) | Approved, or Rejected (comment required) |
+| **Approved** | Approved by the rules or the manager. Not final yet: HR must record it. | HR partner of the employee's company | Completed |
+| **Rejected** | Final. Rejected by a hard rule (e.g. not enough balance) or by the approver, with a comment. | — | — |
+| **Completed** | Final. HR recorded it: balance deducted, payroll/attendance updated, employee and manager notified. | — | — |
+
+Allowed transitions are enforced in `src/lib/engine/lifecycle.ts`; any other move throws an error. Rejected and
+Completed are final. The one exception: HR can reverse an urgent *provisional* approval.
+
+Approval rules:
+- Only the owner of the step, or HR acting on their behalf, can decide.
+- Nobody can decide their own request.
+- A rejection must include a comment (checked in the form and again in the engine).
+
+## Notifications and reminders
+
+Every role has a bell with an unread count. A notification is created when:
+- **a step changes**: the employee hears about every status change they did not make themselves;
+- **a task is assigned**: the new owner of a step is told what to do and by when;
+- **a step becomes overdue**: see the reminder rules below.
+
+Reminder logic:
+- Each person-step gets a due date when it starts: **24 h** by default, **4 h** for urgent cases. Admin can change both.
+- **Simulate time passing** moves the demo clock forward 12 hours. Every step that is past its due date then gets an **overdue reminder**. The reminder goes to the owner's bell and to Admin's, and is also added to the timeline and the activity log.
+- **Reminders repeat** on every clock move until the step is done. They stop as soon as the step is approved, rejected or recorded.
+- If a step stays overdue for a further full SLA period, it **escalates** to the next person in the chain (manager → their manager → HR partner → HR backup). The new owner gets a fresh due date and a task notification.
+
+## Activity log
+
+- Each request has an **Activity log**: who, action, from-status → to-status, time and comment.
+- Admin has a **global Activity log** (`/admin/log`) with search and a "status changes only" filter.
+
+## How to demo
+
+**Approval** (about 30 seconds):
+1. As **Employee** (Kavya), press **✓ Try: approval** on the dashboard or the leave form. This submits a leave longer than the auto-approve limit, and Priya (her manager) approves it.
+2. On the request page, the status is **Approved** and the highlight reads *Next task: Deepak Sinha, due …*.
+3. Switch to **HR** → My tasks → **Record & complete**. The status becomes **Completed**, the balance drops, and Kavya's bell shows each change.
+
+**Rejection:**
+1. As **Employee**, press **✕ Try: rejection**. Priya rejects it with a comment.
+2. The status path is Submitted → Pending Approval → **Rejected**. The comment appears on the request and in the activity log.
+
+**By hand:**
+1. Apply for leave for 5 working days, more than the 3-day limit. The status becomes **Pending Approval** with Priya as the owner.
+2. Switch to **Manager** → My approvals. Approve it, or press Reject… and add the required comment.
+3. Before deciding, press **Simulate time passing** two or three times. Overdue reminders appear in Priya's bell (switch to Manager to see them) and in Admin's.
+
+## What is simulated
+
+- Every connected system (HRMS, payroll, attendance, email, IT) is simulated in the browser; the calls and their results are logged but nothing leaves your machine.
+- Notifications are in-app only (the bell); no emails or messages are sent.
+- Data lives in your browser's localStorage. "Reset demo data" starts over.
+- The clock is a demo clock: "Simulate time passing" moves it forward without waiting.
+- "Simulate events" generates random, realistic requests and decisions; people are from a made-up seed of 30 employees across three companies.
+
+## Code map
+
+- `src/lib/engine/`: the pure workflow engine and its tests in `__tests__/`.
+  - `engine.ts`: commands (submit, decide, record).
+  - `lifecycle.ts`: statuses, transitions and notifications.
+  - `steps.ts`: steps with owners and due dates.
+  - `routing.ts`: approvers, SLA, reminders and escalation.
+  - `rules.ts`: the rules.
+  - `demo.ts`: the one-click demos.
+- `src/components/workflow.tsx`: status stepper, steps card, next-task banner, approve/reject/record panel and activity log.
+- `src/app/`: pages, including `/how-it-works` (the same diagram and state table as this README) and `/admin/log`.

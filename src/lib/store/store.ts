@@ -7,7 +7,7 @@ import { advanceClock, createSeedState, loadState, simulateEvents, type Actor, t
 const STATE_KEY = "hr-demo:state";
 const SESSION_KEY = "hr-demo:session";
 
-export type Role = "employee" | "hr" | "admin";
+export type Role = "employee" | "manager" | "hr" | "admin";
 
 export interface Session {
   role: Role;
@@ -15,9 +15,11 @@ export interface Session {
   employeeId: string;
   /** Which HR person you are acting as in the HR role. */
   hrId: string;
+  /** Which manager you are acting as in the Manager role. */
+  managerId: string;
 }
 
-const DEFAULT_SESSION: Session = { role: "employee", employeeId: "e04", hrId: "e27" };
+const DEFAULT_SESSION: Session = { role: "employee", employeeId: "e04", hrId: "e27", managerId: "e02" };
 
 type Listener = () => void;
 
@@ -110,13 +112,17 @@ const stateStore = createStore<AppState>(STATE_KEY, (raw) => {
 function isSession(v: unknown): v is Session {
   if (typeof v !== "object" || v === null) return false;
   const s = v as Session;
-  return ["employee", "hr", "admin"].includes(s.role) && typeof s.employeeId === "string" && typeof s.hrId === "string";
+  return ["employee", "manager", "hr", "admin"].includes(s.role) && typeof s.employeeId === "string" && typeof s.hrId === "string";
 }
 
 const sessionStore = createStore<Session>(SESSION_KEY, (raw) => {
   try {
     const parsed: unknown = raw ? JSON.parse(raw) : null;
-    if (isSession(parsed)) return { value: parsed, changed: false };
+    if (isSession(parsed)) {
+      // Sessions saved before the Manager role existed have no managerId.
+      if (typeof parsed.managerId === "string") return { value: parsed, changed: false };
+      return { value: { ...parsed, managerId: DEFAULT_SESSION.managerId }, changed: true };
+    }
   } catch {
     // damaged — use the default
   }
@@ -164,14 +170,14 @@ export function nowISO(): string {
   return new Date(Date.now() + stateStore.get().clockOffsetMs).toISOString();
 }
 
-/** Move the demo clock forward; overdue cases escalate. Returns how many moved. */
-export function passTime(hours: number): number {
-  const { state, escalated } = advanceClock(stateStore.get(), hours, {
+/** Move the demo clock forward: overdue steps get a reminder; very overdue ones escalate. */
+export function passTime(hours: number): { reminders: number; escalated: number } {
+  const { state, escalated, reminders } = advanceClock(stateStore.get(), hours, {
     now: nowISO(),
     actor: currentActor(stateStore.get(), sessionStore.get()),
   });
   stateStore.set(state);
-  return escalated;
+  return { reminders, escalated };
 }
 
 export function simulate(count = 20): number {
@@ -183,8 +189,14 @@ export function simulate(count = 20): number {
 /** The engine actor for whoever is using the app right now. */
 export function currentActor(state: AppState, session: Session): Actor {
   if (session.role === "admin") return { type: "admin", id: "admin", name: "Admin" };
-  const id = session.role === "hr" ? session.hrId : session.employeeId;
+  const id = session.role === "hr" ? session.hrId : session.role === "manager" ? session.managerId : session.employeeId;
   const e = state.employees.find((x) => x.id === id);
   return { type: session.role, id, name: e?.name ?? id };
 }
 
+
+/** Whose notifications the current user sees: their employee id, or "admin". */
+export function notificationRecipient(session: Session): string {
+  if (session.role === "admin") return "admin";
+  return session.role === "hr" ? session.hrId : session.role === "manager" ? session.managerId : session.employeeId;
+}

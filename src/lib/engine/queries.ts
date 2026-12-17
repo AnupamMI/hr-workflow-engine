@@ -40,7 +40,7 @@ export function teamCalendar(state: AppState, employeeId: string, from: string, 
       startDate: p.startDate,
       endDate: p.endDate,
       leaveType: p.leaveType,
-      status: r.status === "completed" ? ("approved" as const) : ("pending" as const),
+      status: r.status === "completed" || r.status === "approved" ? ("approved" as const) : ("pending" as const),
     }))
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
 }
@@ -57,7 +57,7 @@ export function tasksFor(state: AppState, assignee: string): Task[] {
 
 export function exceptionQueue(state: AppState): HRRequest[] {
   return state.requests
-    .filter((r) => r.status === "pending_hr")
+    .filter((r) => r.status === "pending_approval")
     .sort((a, b) => a.submittedAt.localeCompare(b.submittedAt));
 }
 

@@ -11,26 +11,30 @@ export const TYPE_LABELS: Record<RequestType, string> = {
 };
 
 export const STATUS_LABELS: Record<RequestStatus, string> = {
-  in_progress: "In progress",
-  pending_hr: "With HR",
+  submitted: "Submitted",
+  pending_approval: "Pending Approval",
+  approved: "Approved",
   completed: "Completed",
-  rejected: "Declined",
+  rejected: "Rejected",
 };
 
 export const STAGE_LABELS: Record<TimelineStage, string> = {
   submitted: "Submitted",
   rules_checked: "Rules checked",
-  auto_completed: "Auto-approved",
-  sent_to_hr: "Sent to HR",
+  auto_completed: "Approved by the rules",
+  sent_to_hr: "Sent for approval",
   escalated: "Escalated",
   precedent_approved: "Approved by precedent",
   provisional_approved: "Approved provisionally",
   hr_reviewed: "HR reviewed",
   reversed: "Reversed",
-  hr_decided: "HR decided",
+  hr_decided: "Decision made",
   actions_executed: "Actions executed",
   completed: "Completed",
-  rejected: "Declined",
+  approved: "HR task created",
+  recorded: "HR recording",
+  reminder: "Overdue reminder",
+  rejected: "Rejected",
 };
 
 export const LEAVE_TYPE_LABELS = { annual: "Annual", sick: "Sick", casual: "Casual" } as const;

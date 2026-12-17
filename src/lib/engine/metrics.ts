@@ -13,10 +13,14 @@ export interface Metrics {
   total: number;
   open: number;
   closed: number;
+  /** Waiting for an approval decision (Pending Approval). */
   pendingHR: number;
+  /** Approved leave waiting for HR to record it. */
+  awaitingRecord: number;
   /**
-   * Requests completed with zero human action ÷ requests that are finished OR waiting on a person.
-   * A case waiting for HR already counts as touched. Requests still running on their own are left out. (0..1)
+   * Requests decided with zero human action (approved or rejected by the rules) ÷ requests that are decided OR
+   * waiting for an approval decision. A case waiting for approval counts as touched. Requests still being checked
+   * are left out. HR recording an approved leave is clerical and does not make it "touched". (0..1)
    */
   noTouchRate: number;
   noTouch: Ratio;
@@ -50,7 +54,7 @@ export function countedRequests(state: AppState): HRRequest[] {
 }
 
 export function wentToHR(r: HRRequest): boolean {
-  return r.status === "pending_hr" || r.humanTouched;
+  return r.status === "pending_approval" || r.humanTouched;
 }
 
 const average = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -58,11 +62,12 @@ const average = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / x
 export function computeMetrics(state: AppState): Metrics {
   const reqs = countedRequests(state);
   const closed = reqs.filter((r) => r.status === "completed" || r.status === "rejected");
-  const waitingOnPerson = reqs.filter((r) => r.status === "pending_hr");
-  const decidable = [...closed, ...waitingOnPerson];
-  const noTouch = closed.filter((r) => !r.humanTouched);
+  const waitingOnPerson = reqs.filter((r) => r.status === "pending_approval");
+  const decided = reqs.filter((r) => r.status === "approved" || r.status === "completed" || r.status === "rejected");
+  const decidable = [...decided, ...waitingOnPerson];
+  const noTouch = decided.filter((r) => !r.humanTouched);
   const toHR = reqs.filter(wentToHR);
-  const autoDone = noTouch.filter((r) => r.completedAt);
+  const autoDone = closed.filter((r) => !r.humanTouched && r.completedAt);
   const manualDone = closed.filter((r) => r.humanTouched && r.completedAt);
 
   const reasonCounts = new Map<RuleId, number>();
@@ -80,7 +85,8 @@ export function computeMetrics(state: AppState): Metrics {
     total: reqs.length,
     open: reqs.length - closed.length,
     closed: closed.length,
-    pendingHR: reqs.filter((r) => r.status === "pending_hr").length,
+    pendingHR: reqs.filter((r) => r.status === "pending_approval").length,
+    awaitingRecord: reqs.filter((r) => r.status === "approved").length,
     noTouchRate: decidable.length ? noTouch.length / decidable.length : 0,
     noTouch: { count: noTouch.length, of: decidable.length },
     exceptionRate: reqs.length ? toHR.length / reqs.length : 0,
@@ -89,7 +95,7 @@ export function computeMetrics(state: AppState): Metrics {
       .map(([ruleId, count]) => ({ ruleId, label: RULE_LABELS[ruleId], count }))
       .sort((a, b) => b.count - a.count),
     avgCompletionMs: {
-      auto: average(durations(noTouch)),
+      auto: average(durations(closed.filter((r) => !r.humanTouched))),
       manual: average(durations(closed.filter((r) => r.humanTouched))),
     },
     completedCount: { auto: autoDone.length, manual: manualDone.length },
@@ -99,7 +105,7 @@ export function computeMetrics(state: AppState): Metrics {
         return {
           type,
           total: ofType.length,
-          noTouch: ofType.filter((r) => r.status !== "pending_hr" && r.status !== "in_progress" && !r.humanTouched).length,
+          noTouch: ofType.filter((r) => r.status !== "pending_approval" && r.status !== "submitted" && !r.humanTouched).length,
           toHR: ofType.filter(wentToHR).length,
         };
       })
@@ -109,7 +115,7 @@ export function computeMetrics(state: AppState): Metrics {
       slaBreaches: reqs.reduce((n, r) => n + r.escalations.filter((e) => e.reason === "sla_breach").length, 0),
       reroutes: reqs.reduce((n, r) => n + r.escalations.filter((e) => e.reason === "approver_unavailable").length, 0),
       requestsEscalated: reqs.filter((r) => r.escalations.length > 0).length,
-      overdueNow: reqs.filter((r) => r.slaBreachedAt && (r.status === "pending_hr" || r.provisional?.status === "pending")).length,
+      overdueNow: reqs.filter((r) => r.slaBreachedAt && (r.status === "pending_approval" || r.provisional?.status === "pending")).length,
     },
     precedent: { approved: reqs.filter((r) => r.precedent).length },
     provisional: {

@@ -9,11 +9,11 @@ import { defaultFrustrationKeywords, defaultSensitiveTopics } from "@/data/bot";
 import { policyFaqs } from "@/data/policy";
 import { accessGroupsFor } from "./connectors";
 import { addDays, addWorkingDays, dateOf, nextWorkingDay } from "./dates";
-import { submitDocument, submitLeave } from "./engine";
+import { recordLeave, submitDocument, submitLeave } from "./engine";
 import { clone } from "./internal";
 import type { Actor, AppState, EngineContext, Employee, ISODateTime } from "./types";
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export function employeeActor(e: Pick<Employee, "id" | "name">): Actor {
   return { type: "employee", id: e.id, name: e.name };
@@ -58,6 +58,7 @@ export function createBaseState(now: ISODateTime): AppState {
       frustrationKeywords: [...defaultFrustrationKeywords],
     },
     conversations: [],
+    notifications: [],
     clockOffsetMs: 0,
   };
 }
@@ -86,6 +87,14 @@ export function createSeedState(now: ISODateTime): AppState {
   state = submitLeave(state, { employeeId: "e14", leaveType: "sick", startDate: sickStart, endDate: sickStart, reason: "Fever" }, ctxFor("e14", 4, "08:05:00")).state;
 
   state = submitDocument(state, { employeeId: "e08", documentType: "salary_certificate", purpose: "Home loan application" }, ctxFor("e08", 3, "14:20:00")).state;
+
+  // HR (Shalini for Stellaro, Deepak for Snapdeal and Unicommerce) has recorded the older approved leave.
+  // Vikram's casual day (e05) is still waiting to be recorded, so HR has a task on day one.
+  const hrCtx = (id: string, daysAgo: number, time: string): EngineContext => ({ now: at(daysAgo, time), actor: { type: "hr", id, name: state.employees.find((x) => x.id === id)!.name } });
+  for (const [employeeId, daysAgo] of [["e03", 5], ["e14", 3]] as const) {
+    const r = state.requests.find((x) => x.employeeId === employeeId && x.status === "approved");
+    if (r) state = recordLeave(state, { requestId: r.id }, hrCtx(r.assignee?.id ?? "e27", daysAgo, "11:30:00"));
+  }
 
   const longStart = addWorkingDays(today, 20, h);
   state = submitLeave(state, { employeeId: "e19", leaveType: "annual", startDate: longStart, endDate: addWorkingDays(longStart, 5, h), reason: "Trip home" }, ctxFor("e19", 2, "10:30:00")).state;

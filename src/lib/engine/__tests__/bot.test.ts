@@ -275,7 +275,7 @@ describe("escalation triggers", () => {
     const c = chat();
     c.chip("talk_to_person");
     const t = ticketOf(c.state, c.conv());
-    expect(t).toMatchObject({ type: "query", status: "pending_hr", assignee: { id: "e27", role: "hr_partner" } });
+    expect(t).toMatchObject({ type: "query", status: "pending_approval", assignee: { id: "e27", role: "hr_partner" } });
     expect(t.slaDueAt).toBeTruthy();
   });
 
@@ -324,7 +324,8 @@ describe("confidential routing", () => {
     const { escalateOverdue } = await import("../routing");
     const c = chat();
     c.say("I am being bullied at work");
-    const later = escalateOverdue(c.state, { now: "2026-12-17T15:00:00.000Z", actor: HR }).state;
+    // urgent: due after 4 h, escalates once overdue by a further 4 h
+    const later = escalateOverdue(c.state, { now: "2026-12-17T19:00:00.000Z", actor: HR }).state;
     const t = ticketOf(later, c.conv());
     expect(t.assignee?.id).toBe("e26");
     expect(t.assignee?.id).not.toBe("e02");

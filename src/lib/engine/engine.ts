@@ -17,7 +17,8 @@ import {
 } from "./internal";
 import { findPrecedent } from "./precedent";
 import { assessRisk, priorityFor, slaHours } from "./risk";
-import { routeToApprover } from "./routing";
+import { STATUS_NAMES, setStatus } from "./lifecycle";
+import { APPROVER_ROLE_LABELS, routeToApprover } from "./routing";
 import {
   decide,
   evaluateDocument,
@@ -28,6 +29,7 @@ import {
   pendingLeaveDays,
 } from "./rules";
 import type {
+  Actor,
   AppState,
   DocumentType,
   EngineContext,
@@ -50,6 +52,7 @@ import type {
   RuleConfig,
   RuleResult,
   SuggestedAction,
+  TimelineEntry,
   WorkflowId,
 } from "./types";
 
@@ -87,7 +90,7 @@ function createRequest(
     employeeId,
     submittedBy: ctx.actor.id,
     submittedAt: ctx.now,
-    status: "in_progress",
+    status: "submitted",
     payload,
     exceptionReasons: [],
     exceptionRuleIds: [],
@@ -101,13 +104,15 @@ function createRequest(
     escalations: [],
   };
   state.requests.push(req);
-  addTimeline(req, "submitted", ctx.now, `Submitted by ${ctx.actor.name}.`);
+  req.timeline.push({ stage: "submitted", at: ctx.now, note: `Submitted by ${ctx.actor.name}.`, status: "submitted" });
   audit(state, {
     at: ctx.now,
     actor: ctx.actor,
-    action: `Event: ${req.event}`,
+    action: `Submitted (${req.event})`,
     detail: `${getWorkflow(state, type as WorkflowId).name} ${req.id} submitted.`,
     requestId: req.id,
+    fromStatus: null,
+    toStatus: "submitted",
   });
   return req;
 }
@@ -163,12 +168,14 @@ function applyRuleCheck(state: AppState, req: HRRequest, check: RuleCheck, ctx: 
 
   if (check.decision === "reject") {
     const failed = check.results.filter((r) => r.outcome === "reject");
-    req.status = "rejected";
     req.outcome = "auto_rejected";
     req.completedAt = at;
-    addTimeline(req, "rejected", at, `Automatically declined: ${failed.map((r) => r.message).join(" ")}`);
-    audit(state, {
-      at, actor, action: "Auto-rejected", detail: failed.map((r) => r.message).join(" "), requestId: req.id, ruleId: failed[0].ruleId,
+    setStatus(state, req, "rejected", {
+      at,
+      actor,
+      stage: "rejected",
+      note: `Automatically rejected: ${failed.map((r) => r.message).join(" ")}`,
+      action: "Rejected by the rules",
     });
     const who = employeeLabel(state, req);
     notify(state, req, at, who.email, "Request declined");
@@ -190,9 +197,50 @@ function applyRuleCheck(state: AppState, req: HRRequest, check: RuleCheck, ctx: 
     return;
   }
 
-  addTimeline(req, "auto_completed", at, "Auto-approved: every rule passed, no human needed.");
-  audit(state, { at, actor, action: "Auto-approved", detail: "All rules passed.", requestId: req.id });
-  executeAndComplete(state, req, ctx, at);
+  approveAndContinue(state, req, ctx, at, {
+    actor,
+    stage: "auto_completed",
+    note: "Approved automatically: every rule passed, no person needed.",
+    action: "Approved by the rules",
+  });
+}
+
+/**
+ * Approved (by rules, precedent, provisional or a person). Leave then waits for HR to record it
+ * (update balance + notify); every other workflow runs its system actions straight away and completes.
+ */
+function approveAndContinue(
+  state: AppState,
+  req: HRRequest,
+  ctx: EngineContext,
+  at: ISODateTime,
+  c: { actor: Actor; stage: TimelineEntry["stage"]; note: string; action: string; comment?: string; failureRate?: number },
+): void {
+  req.outcome = req.humanTouched
+    ? "hr_approved"
+    : req.precedent
+      ? "precedent_approved"
+      : req.provisional
+        ? "provisional_approved"
+        : req.type === "leave" || req.type === "document"
+          ? "auto_approved"
+          : "auto_completed";
+  req.slaDueAt = undefined;
+  req.stage = undefined;
+  req.reminders = 0;
+  setStatus(state, req, "approved", { at, actor: c.actor, stage: c.stage, note: c.note, action: c.action, ...(c.comment ? { comment: c.comment } : {}) });
+  if (req.type === "leave") {
+    req.stage = "record";
+    routeToApprover(state, req, at, slaHours(state, "normal"));
+    addTimeline(
+      req,
+      "approved",
+      at,
+      `Next: ${req.assignee ? `${req.assignee.name} (${APPROVER_ROLE_LABELS[req.assignee.role]})` : "HR"} records it — updates the balance and notifies everyone.`,
+    );
+    return;
+  }
+  executeAndComplete(state, req, ctx, at, c.failureRate);
 }
 
 function recordExceptions(state: AppState, req: HRRequest, failing: RuleResult[]): void {
@@ -215,49 +263,37 @@ function approveByPrecedent(
   const note =
     `Approved by precedent: HR approved ${precedent.approved} of ${precedent.total} similar cases ` +
     `(${failing.map((r) => r.label).join(", ")}, same department). Examples: ${precedent.requestIds.slice(0, 3).join(", ")}.`;
-  addTimeline(req, "precedent_approved", at, note);
-  audit(state, { at, actor: SYSTEM_ACTOR, action: "Approved by precedent", detail: note, requestId: req.id, ruleId: failing[0]?.ruleId });
-  executeAndComplete(state, req, ctx, at);
+  approveAndContinue(state, req, ctx, at, { actor: SYSTEM_ACTOR, stage: "precedent_approved", note, action: "Approved by precedent" });
 }
 
 /** Urgent leave that hit an exception: approve now so the employee isn't stuck, and ask HR to review it later. */
 function approveProvisionally(state: AppState, req: HRRequest, failing: RuleResult[], ctx: EngineContext, at: ISODateTime): void {
   recordExceptions(state, req, failing);
   req.provisional = { status: "pending" };
-  const note = `Approved provisionally because it is urgent. HR will review: ${failing.map((r) => r.message).join(" ")}`;
-  addTimeline(req, "provisional_approved", at, note);
-  audit(state, { at, actor: SYSTEM_ACTOR, action: "Approved provisionally (urgent)", detail: note, requestId: req.id, ruleId: failing[0]?.ruleId });
-  executeAndComplete(state, req, ctx, at);
-  if (req.provisional.status === "pending" && req.status === "completed") {
-    routeToApprover(state, req, req.completedAt ?? at, slaHours(state, "normal"));
-    audit(state, {
-      at: req.completedAt ?? at,
-      actor: SYSTEM_ACTOR,
-      action: "Queued for HR review",
-      detail: `${req.assignee?.name ?? "HR"} to confirm or reverse.`,
-      requestId: req.id,
-    });
-  }
+  const note = `Approved provisionally because it is urgent. HR reviews it when recording: ${failing.map((r) => r.message).join(" ")}`;
+  approveAndContinue(state, req, ctx, at, { actor: SYSTEM_ACTOR, stage: "provisional_approved", note, action: "Approved provisionally (urgent)" });
 }
 
+/** A person must decide: the employee's manager for leave, HR for everything else. */
 function sendToHR(state: AppState, req: HRRequest, failing: RuleResult[], at: ISODateTime, actor = SYSTEM_ACTOR): void {
-  req.status = "pending_hr";
   recordExceptions(state, req, failing);
+  req.stage = "approval";
+  req.reminders = 0;
   routeToApprover(state, req, at);
-  const assigned = req.assignee ? ` Assigned to ${req.assignee.name}, due within ${slaHours(state, req.priority)} h${req.priority === "urgent" ? " (urgent)" : ""}.` : "";
-  addTimeline(req, "sent_to_hr", at, `Sent to HR: ${failing.map((r) => r.label).join(", ")}.${assigned}`);
-  audit(state, {
+  const assigned = req.assignee
+    ? ` Owner: ${req.assignee.name} (${APPROVER_ROLE_LABELS[req.assignee.role]}), due within ${slaHours(state, req.priority)} h${req.priority === "urgent" ? " (urgent)" : ""}.`
+    : "";
+  setStatus(state, req, "pending_approval", {
     at,
     actor,
-    action: "Sent to HR exception queue",
-    detail: req.exceptionReasons.join(" "),
-    requestId: req.id,
-    ruleId: failing[0]?.ruleId,
+    stage: "sent_to_hr",
+    note: `Needs approval: ${failing.map((r) => r.label).join(", ")}.${assigned}`,
+    action: "Sent for approval",
   });
 }
 
 /** Run the workflow's actions; on a connector failure the request goes to HR for a retry. */
-function executeAndComplete(state: AppState, req: HRRequest, ctx: EngineContext, at: ISODateTime, failureRate?: number): void {
+function executeAndComplete(state: AppState, req: HRRequest, ctx: EngineContext, at: ISODateTime, failureRate?: number, actor: Actor = SYSTEM_ACTOR): void {
   const res = runSteps(state, req, ctx, at, { failureRate });
   if (!res.ok) {
     const step = res.failedStep!;
@@ -278,19 +314,16 @@ function executeAndComplete(state: AppState, req: HRRequest, ctx: EngineContext,
   }
   const systems = [...new Set(getWorkflow(state, req.type as WorkflowId).steps.filter((s) => req.completedSteps.includes(s.id)).map((s) => s.system))];
   addTimeline(req, "actions_executed", res.at, `${req.completedSteps.length} action(s) run across ${systems.length} system(s).`);
-  req.status = "completed";
-  req.outcome = req.humanTouched
-    ? "hr_approved"
-    : req.precedent
-      ? "precedent_approved"
-      : req.provisional
-        ? "provisional_approved"
-        : req.type === "leave" || req.type === "document"
-          ? "auto_approved"
-          : "auto_completed";
   req.completedAt = res.at;
-  addTimeline(req, "completed", res.at, req.humanTouched ? "Completed after HR decision." : "Completed with no human action.");
-  audit(state, { at: res.at, actor: SYSTEM_ACTOR, action: "Request completed", detail: `Outcome: ${req.outcome.replace("_", " ")}.`, requestId: req.id });
+  req.stage = undefined;
+  req.slaDueAt = undefined;
+  setStatus(state, req, "completed", {
+    at: res.at,
+    actor,
+    stage: "completed",
+    note: req.record ? `Recorded by ${req.record.by}: balance updated, employee and manager notified.` : req.humanTouched ? "Completed after a person approved it." : "Completed with no human action.",
+    action: "Completed",
+  });
 }
 
 // ---------------------------------------------------------- suggestions for HR
@@ -578,11 +611,10 @@ export function submitQuery(prev: AppState, input: QueryInput, ctx: EngineContex
           req.id,
         );
 
-  addTimeline(req, "auto_completed", at, `Routed to ${routedRequestId} automatically.`);
-  req.status = "completed";
   req.outcome = "auto_completed";
   req.completedAt = at;
-  addTimeline(req, "completed", at, `Handled by ${routedRequestId}.`);
+  setStatus(state, req, "approved", { at, actor: AI_ACTOR, stage: "auto_completed", note: `Understood by AI assist and routed to ${routedRequestId}.`, action: "Routed by AI assist" });
+  setStatus(state, req, "completed", { at, actor: AI_ACTOR, stage: "completed", note: `Handled by ${routedRequestId}.`, action: "Completed" });
   return { state, requestId: req.id, routedRequestId };
 }
 
@@ -592,13 +624,21 @@ export interface HRDecisionInput {
   comment: string;
 }
 
-/** HR resolves an exception. Approving overrides the failed rule(s); the engine then runs the actions. */
+/**
+ * The owner of the approval step decides: the employee's manager for leave, HR for other workflows.
+ * HR may also decide any approval (an override, recorded as such). Rejecting needs a comment.
+ */
 export function decideException(prev: AppState, input: HRDecisionInput, ctx: EngineContext): AppState {
   const state = clone(prev);
   const req = requireRequest(state, input.requestId);
-  if (req.status !== "pending_hr") throw new Error(`${req.id} is not waiting for HR (status: ${req.status}).`);
+  if (req.status !== "pending_approval") throw new Error(`${req.id} is not waiting for approval (status: ${STATUS_NAMES[req.status]}).`);
   if (ctx.actor.id === req.employeeId) throw new Error("You can't decide your own request.");
+  const isOwner = req.assignee?.id === ctx.actor.id;
+  if (!isOwner && ctx.actor.type !== "hr" && ctx.actor.type !== "system" && ctx.actor.type !== "ai") {
+    throw new Error(`Only ${req.assignee?.name ?? "the owner"} (or HR) can decide ${req.id}.`);
+  }
   const comment = input.comment.trim();
+  if (input.decision === "reject" && !comment) throw new Error("Add a comment saying why it is rejected.");
 
   if (input.decision === "approve" && req.payload.kind === "leave") {
     const balance = state.balances[req.employeeId]?.[req.payload.leaveType] ?? 0;
@@ -609,47 +649,86 @@ export function decideException(prev: AppState, input: HRDecisionInput, ctx: Eng
   }
 
   const isRetry = req.exceptionRuleIds.includes("connector.failed");
+  const role = ctx.actor.type === "hr" ? "HR" : "Manager";
   req.humanTouched = true;
   req.slaDueAt = undefined;
-  const onBehalf = req.assignee && req.assignee.id !== ctx.actor.id ? ` (assigned to ${req.assignee.name})` : "";
+  const onBehalf = req.assignee && !isOwner ? ` (on behalf of ${req.assignee.name})` : "";
   req.hrDecision = { decision: input.decision, comment, by: ctx.actor.name, at: ctx.now };
   const overridden = req.exceptionRuleIds.map((id) => RULE_LABELS[id]).join(", ");
-  addTimeline(
-    req,
-    "hr_decided",
-    ctx.now,
-    `${input.decision === "approve" ? (isRetry ? "Retry approved" : "Approved") : "Rejected"} by ${ctx.actor.name}${comment ? `: "${comment}"` : "."}`,
-  );
-  audit(state, {
-    at: ctx.now,
-    actor: ctx.actor,
-    action: input.decision === "approve" ? (isRetry ? "HR retried failed step" : "HR approved (override)") : "HR rejected",
-    detail: `${input.decision === "approve" && !isRetry ? `Overrode: ${overridden}. ` : ""}${comment ? `Comment: "${comment}"` : "No comment."}${onBehalf}`,
-    requestId: req.id,
-    ruleId: req.exceptionRuleIds[0],
-  });
+  const verb = input.decision === "approve" ? (isRetry ? "Retry approved" : "Approved") : "Rejected";
+  const note = `${verb} by ${ctx.actor.name}${onBehalf}.${input.decision === "approve" && !isRetry && overridden ? ` Overrode: ${overridden}.` : ""}`;
 
   if (input.decision === "reject") {
-    req.status = "rejected";
     req.outcome = "hr_rejected";
     req.completedAt = ctx.now;
-    addTimeline(req, "rejected", ctx.now, comment ? `Declined by HR: "${comment}"` : "Declined by HR.");
-    notify(state, req, ctx.now, employeeLabel(state, req).email, "Request declined by HR");
+    req.stage = undefined;
+    setStatus(state, req, "rejected", { at: ctx.now, actor: ctx.actor, stage: "hr_decided", note, action: `${role} rejected`, comment });
+    notify(state, req, ctx.now, employeeLabel(state, req).email, "Request rejected");
     settleProvisional(req, ctx);
     return state;
   }
 
   if (req.type === "query") {
-    req.status = "completed";
     req.outcome = "hr_approved";
     req.completedAt = ctx.now;
-    addTimeline(req, "completed", ctx.now, "Resolved by HR.");
+    req.stage = undefined;
+    setStatus(state, req, "approved", { at: ctx.now, actor: ctx.actor, stage: "hr_decided", note, action: `${role} approved`, ...(comment ? { comment } : {}) });
+    setStatus(state, req, "completed", { at: ctx.now, actor: ctx.actor, stage: "completed", note: "Resolved by HR.", action: "Completed" });
     notify(state, req, ctx.now, employeeLabel(state, req).email, "Reply from HR");
     return state;
   }
 
-  executeAndComplete(state, req, ctx, ctx.now, isRetry ? 0 : undefined);
-  settleProvisional(req, ctx);
+  if (isRetry && req.type !== "leave") {
+    // Approved already; a system call failed. Retry the remaining actions.
+    req.stage = undefined;
+    setStatus(state, req, "approved", { at: ctx.now, actor: ctx.actor, stage: "hr_decided", note, action: "Retry approved", ...(comment ? { comment } : {}) });
+    executeAndComplete(state, req, ctx, ctx.now, 0);
+    return state;
+  }
+
+  approveAndContinue(state, req, ctx, ctx.now, { actor: ctx.actor, stage: "hr_decided", note, action: `${role} approved`, ...(comment ? { comment } : {}), failureRate: isRetry ? 0 : undefined });
+  return state;
+}
+
+export interface RecordInput {
+  requestId: string;
+}
+
+/**
+ * Step 4 of the leave workflow: HR records the approved leave (update balance, notify employee and manager,
+ * sync payroll) and the request becomes Completed. If a system call fails it stays Approved; record again to retry.
+ */
+export function recordLeave(prev: AppState, input: RecordInput, ctx: EngineContext): AppState {
+  const state = clone(prev);
+  const req = requireRequest(state, input.requestId);
+  if (req.type !== "leave" || req.status !== "approved" || req.stage !== "record") throw new Error(`${req.id} is not waiting to be recorded.`);
+  if (ctx.actor.type !== "hr" && req.assignee?.id !== ctx.actor.id) throw new Error("Only HR can record leave.");
+  if (ctx.actor.id === req.employeeId) throw new Error("You can't record your own leave.");
+  const onBehalf = req.assignee && req.assignee.id !== ctx.actor.id ? ` (task was ${req.assignee.name}'s)` : "";
+  addTimeline(req, "recorded", ctx.now, `${ctx.actor.name} is recording the leave${onBehalf}.`);
+  const failureRate = ctx.failureRate ?? 0;
+  const res = runSteps(state, req, ctx, ctx.now, { failureRate });
+  if (!res.ok) {
+    addTimeline(req, "recorded", res.at, `"${res.failedStep!.name}" failed: ${res.failureDetail} Earlier steps are done; record again to retry.`);
+    audit(state, { at: res.at, actor: ctx.actor, action: "Recording failed — retry", detail: res.failureDetail ?? "", requestId: req.id });
+    return state;
+  }
+  req.record = { by: ctx.actor.name, at: res.at };
+  if (req.provisional?.status === "pending") {
+    req.provisional = { status: "confirmed", reviewedBy: ctx.actor.name, reviewedAt: res.at };
+  }
+  const systems = [...new Set(getWorkflow(state, "leave").steps.filter((s) => req.completedSteps.includes(s.id)).map((s) => s.system))];
+  addTimeline(req, "actions_executed", res.at, `${req.completedSteps.length} action(s) run across ${systems.length} system(s).`);
+  req.completedAt = res.at;
+  req.stage = undefined;
+  req.slaDueAt = undefined;
+  setStatus(state, req, "completed", {
+    at: res.at,
+    actor: ctx.actor,
+    stage: "completed",
+    note: `Recorded by ${ctx.actor.name}: balance updated, employee and manager notified.`,
+    action: "HR recorded the leave",
+  });
   return state;
 }
 
@@ -671,10 +750,10 @@ export function reviewProvisional(prev: AppState, input: ProvisionalReviewInput,
   const state = clone(prev);
   const req = requireRequest(state, input.requestId);
   if (req.provisional?.status !== "pending") throw new Error(`${req.id} has no provisional approval waiting for review.`);
-  if (req.status === "pending_hr") throw new Error(`${req.id} is waiting for an HR decision first (a system call failed).`);
+  if (req.status === "pending_approval") throw new Error(`${req.id} is waiting for an approval decision first.`);
   const comment = input.comment.trim();
+  if (input.decision === "reverse" && !comment) throw new Error("Add a comment saying why it is reversed.");
   req.humanTouched = true;
-  req.slaDueAt = undefined;
   req.provisional = { status: input.decision === "confirm" ? "confirmed" : "reversed", reviewedBy: ctx.actor.name, reviewedAt: ctx.now, ...(comment ? { comment } : {}) };
   addTimeline(req, "hr_reviewed", ctx.now, `${input.decision === "confirm" ? "Confirmed" : "Reversed"} by ${ctx.actor.name}${comment ? `: "${comment}"` : "."}`);
   audit(state, {
@@ -686,6 +765,8 @@ export function reviewProvisional(prev: AppState, input: ProvisionalReviewInput,
     ruleId: req.exceptionRuleIds[0],
   });
   if (input.decision === "confirm") return state;
+  req.slaDueAt = undefined;
+  req.stage = undefined;
 
   if (req.payload.kind === "leave" && req.completedSteps.includes("deduct-balance")) {
     const bal = state.balances[req.employeeId];
@@ -701,10 +782,16 @@ export function reviewProvisional(prev: AppState, input: ProvisionalReviewInput,
       status: "success", durationMs: 240, detail: "Removed the leave from payroll attendance.",
     });
   }
-  req.status = "rejected";
   req.outcome = "hr_reversed";
   req.completedAt = ctx.now;
-  addTimeline(req, "reversed", ctx.now, "Provisional approval reversed; leave days restored.");
+  setStatus(state, req, "rejected", {
+    at: ctx.now,
+    actor: ctx.actor,
+    stage: "reversed",
+    note: req.completedSteps.includes("deduct-balance") ? "Provisional approval reversed; leave days restored." : "Provisional approval reversed.",
+    action: "HR reversed provisional approval",
+    comment,
+  });
   notify(state, req, ctx.now, employeeLabel(state, req).email, "Leave approval reversed by HR");
   return state;
 }

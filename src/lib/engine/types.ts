@@ -206,7 +206,11 @@ export interface RuleCheck {
 
 export type RequestType = "leave" | "document" | "joiner" | "mover" | "leaver" | "query";
 
-export type RequestStatus = "in_progress" | "pending_hr" | "completed" | "rejected";
+/** The official lifecycle: Submitted → Pending Approval → Approved / Rejected → Completed. */
+export type RequestStatus = "submitted" | "pending_approval" | "approved" | "rejected" | "completed";
+
+/** Which person-owned step a request is waiting on. */
+export type StepStage = "approval" | "record";
 
 export type Outcome =
   | "auto_approved"
@@ -231,12 +235,17 @@ export type TimelineStage =
   | "hr_decided"
   | "actions_executed"
   | "completed"
+  | "approved"
+  | "recorded"
+  | "reminder"
   | "rejected";
 
 export interface TimelineEntry {
   stage: TimelineStage;
   at: ISODateTime;
   note: string;
+  /** Set when this event changed the request's status. */
+  status?: RequestStatus;
 }
 
 export type DocumentType = "experience_letter" | "salary_certificate";
@@ -400,6 +409,12 @@ export interface HRRequest {
   /** Set when the SLA ran out and there was nobody further up the chain. */
   slaBreachedAt?: ISODateTime;
   escalations: Escalation[];
+  /** The person-owned step it is waiting on: manager approval, or HR recording the approved leave. */
+  stage?: StepStage;
+  /** HR recorded the approved leave (balance updated, people notified). */
+  record?: { by: string; at: ISODateTime };
+  /** Overdue reminders sent for the current step. */
+  reminders?: number;
   /** Set when auto-approved on the strength of similar past HR decisions. */
   precedent?: PrecedentMatch;
   /** Set when approved provisionally (urgent leave); HR reviews it afterwards. */
@@ -425,6 +440,10 @@ export interface AuditEntry {
   requestId?: string;
   ruleId?: RuleId;
   system?: SystemId;
+  /** Status change, for the activity log. */
+  fromStatus?: RequestStatus | null;
+  toStatus?: RequestStatus;
+  comment?: string;
 }
 
 export interface IntegrationLogEntry {
@@ -538,6 +557,8 @@ export interface AppState {
   hrAvailability: Record<string, HRAvailability>;
   bot: BotConfig;
   conversations: Conversation[];
+  /** In-app notifications (the bell). */
+  notifications: AppNotification[];
   /** "Simulate time passing" moves the demo clock forward by this much. */
   clockOffsetMs: number;
 }
@@ -676,4 +697,20 @@ export interface Conversation {
   firstHumanReplyAt?: ISODateTime;
   resolvedAt?: ISODateTime;
   resolvedBy?: "bot" | "human";
+}
+
+// ------------------------------------------------------------ notifications
+
+export type NotificationKind = "status" | "task" | "overdue" | "escalated";
+
+export interface AppNotification {
+  id: string;
+  at: ISODateTime;
+  /** Employee id of the recipient, or "admin". */
+  to: string;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  requestId?: string;
+  read: boolean;
 }

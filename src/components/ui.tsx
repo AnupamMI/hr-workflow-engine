@@ -53,8 +53,9 @@ export function Badge({ tone = "neutral", children, className }: { tone?: Tone; 
 }
 
 const STATUS_TONE: Record<RequestStatus, Tone> = {
-  in_progress: "blue",
-  pending_hr: "amber",
+  submitted: "neutral",
+  pending_approval: "amber",
+  approved: "violet",
   completed: "green",
   rejected: "red",
 };

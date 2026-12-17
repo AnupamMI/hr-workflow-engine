@@ -16,7 +16,7 @@ const failed = (r: ReturnType<typeof req>) => r.ruleCheck!.results.filter((x) =>
 describe("edge cases: overlapping and duplicate leave", () => {
   it("rejects leave that overlaps an approved leave, naming it", () => {
     const a = leave(base(), { employeeId: "e04", startDate: "2027-01-04", endDate: "2027-01-05" });
-    expect(a.r.status).toBe("completed");
+    expect(a.r.status).toBe("approved");
     const b = leave(a.state, { employeeId: "e04", startDate: "2027-01-05", endDate: "2027-01-06" });
     expect(b.r.status).toBe("rejected");
     expect(b.r.ruleCheck!.results.find((x) => x.ruleId === "leave.overlap")!.message).toContain(`Overlaps your leave ${a.r.id}`);
@@ -24,7 +24,7 @@ describe("edge cases: overlapping and duplicate leave", () => {
 
   it("rejects an exact duplicate, even of a request still waiting for HR", () => {
     const a = leave(base(), { employeeId: "e04", startDate: "2027-01-04", endDate: "2027-01-08" }); // 5 days → HR
-    expect(a.r.status).toBe("pending_hr");
+    expect(a.r.status).toBe("pending_approval");
     const b = leave(a.state, { employeeId: "e04", startDate: "2027-01-04", endDate: "2027-01-08" });
     expect(b.r.status).toBe("rejected");
     expect(b.r.ruleCheck!.results.find((x) => x.ruleId === "leave.overlap")!.message).toMatch(/^Duplicate/);
@@ -53,7 +53,7 @@ describe("edge cases: overlapping and duplicate leave", () => {
     let s = base();
     const first = submitDocument(s, { employeeId: "e04", documentType: "experience_letter" }, asEmployee(s, "e04")); // HR checks
     s = first.state;
-    expect(req(s, first.requestId).status).toBe("pending_hr");
+    expect(req(s, first.requestId).status).toBe("pending_approval");
     const second = submitDocument(s, { employeeId: "e04", documentType: "experience_letter" }, asEmployee(s, "e04"));
     const r = req(second.state, second.requestId);
     expect(r.status).toBe("rejected");
@@ -82,7 +82,7 @@ describe("edge cases: balance", () => {
     const s = base();
     s.config.leave.minNoticeDays = 30; // make the first one wait for HR
     const a = leave(s, { employeeId: "e05", startDate: "2027-01-04", endDate: "2027-01-04" });
-    expect(a.r.status).toBe("pending_hr");
+    expect(a.r.status).toBe("pending_approval");
     const b = leave(a.state, { employeeId: "e05", startDate: "2027-01-11", endDate: "2027-01-11" });
     expect(b.r.status).toBe("rejected");
     expect(failed(b.r)).toContain("leave.balance");
@@ -114,13 +114,13 @@ describe("edge cases: weekends, holidays and dates", () => {
 
   it("recent past annual leave goes to HR with a clear reason", () => {
     const { r } = leave(base(), { employeeId: "e04", startDate: "2026-12-14", endDate: "2026-12-14" });
-    expect(r.status).toBe("pending_hr");
+    expect(r.status).toBe("pending_approval");
     expect(r.ruleCheck!.results.find((x) => x.ruleId === "leave.notice")!.message).toMatch(/3 days in the past/);
   });
 
   it("recent past sick leave is fine (no notice needed)", () => {
     const { r } = leave(base(), { employeeId: "e04", leaveType: "sick", startDate: "2026-12-16", endDate: "2026-12-16" });
-    expect(r.status).toBe("completed");
+    expect(r.status).toBe("approved");
   });
 
   it("rejects leave more than 30 days in the past", () => {
@@ -138,21 +138,22 @@ describe("edge cases: weekends, holidays and dates", () => {
 describe("edge cases: managers and HR applying for their own leave", () => {
   it("a manager's own exception never lands with themselves", () => {
     const { r } = leave(base(), { employeeId: "e02", startDate: "2027-01-04", endDate: "2027-01-08" });
-    expect(r.status).toBe("pending_hr");
+    expect(r.status).toBe("pending_approval");
     expect(r.assignee?.id).not.toBe("e02");
-    expect(r.assignee?.id).toBe("e27");
+    expect(r.assignee).toMatchObject({ id: "e01", role: "manager" }); // her own manager
   });
 
-  it("with HR away, it goes to the manager's own manager", () => {
-    const s = setHRAvailability(base(), { hrId: "e27", onLeave: true, backupId: null }, { now: NOW, actor: HR }).state;
+  it("with the manager away, it goes on to HR", () => {
+    const s = base();
+    s.hrAvailability.e01 = { onLeave: true, backupId: null };
     const { r } = leave(s, { employeeId: "e02", startDate: "2027-01-04", endDate: "2027-01-08" });
-    expect(r.assignee).toMatchObject({ id: "e01", role: "manager" });
+    expect(r.assignee).toMatchObject({ id: "e27", role: "hr_partner" });
   });
 
   it("the HR partner's own leave goes to someone else", () => {
     // Shalini (e26) is the HR partner for her own company.
     const { r } = leave(base(), { employeeId: "e26", startDate: "2027-01-04", endDate: "2027-01-08" });
-    expect(r.status).toBe("pending_hr");
+    expect(r.status).toBe("pending_approval");
     expect(r.assignee?.id).not.toBe("e26");
   });
 

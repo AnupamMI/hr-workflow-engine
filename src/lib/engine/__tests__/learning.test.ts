@@ -7,7 +7,7 @@ import { asAdmin, asEmployee, asHR, base } from "./helpers";
 /** Short-notice one-day leave for `employeeId` starting on `start` (submitted on 17 Dec). */
 function shortNotice(s: AppState, employeeId: string, start: string, decision: "approve" | "reject"): AppState {
   const { state, requestId } = submitLeave(s, { employeeId, leaveType: "annual", startDate: start, endDate: start }, asEmployee(s, employeeId));
-  return decideException(state, { requestId, decision, comment: "" }, asHR());
+  return decideException(state, { requestId, decision, comment: decision === "reject" ? "Too short notice" : "" }, asHR());
 }
 
 // Notice given: 21 Dec → 4 days, 22 Dec → 5, 23 Dec → 6 (each person is in a different team, so no clashes).

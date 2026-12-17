@@ -9,6 +9,7 @@ import { HandlerChat } from "./bot/HandlerChat";
 import { RuleResults } from "./RuleResults";
 import { slaLabel } from "./Sla";
 import { Timeline } from "./Timeline";
+import { ActivityLog, DecisionPanel, NextTaskBanner, StatusStepper, StepsCard } from "./workflow";
 import { Badge, Card, EmptyState, PageHeader, SimulatedTag, StatusBadge, cx } from "./ui";
 
 export function RequestDetail() {
@@ -51,16 +52,25 @@ export function RequestDetail() {
         }
       />
 
+      <div className="mb-4 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+        <StatusStepper request={r} />
+      </div>
+      <NextTaskBanner state={state} request={r} />
+      <div className="mb-4">
+        <DecisionPanel request={r} />
+      </div>
+
       {!isOwn && session.role === "employee" && (
         <p className="mb-4 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-600">You are viewing another person&apos;s request (demo mode shows everything).</p>
       )}
 
-      {r.status === "pending_hr" && <WithHR request={r} />}
+      {r.status === "pending_approval" && <WithHR request={r} />}
       {r.provisional && <ProvisionalBanner request={r} />}
       {r.precedent && <PrecedentCard state={state} request={r} />}
 
       <div className="grid gap-4 lg:grid-cols-5">
         <div className="space-y-4 lg:col-span-2">
+          <StepsCard state={state} request={r} />
           <Card title="Status timeline">
             <Timeline request={r} />
             {r.completedAt && (
@@ -95,9 +105,9 @@ export function RequestDetail() {
             </Card>
           )}
           {r.hrDecision && (
-            <Card title="HR decision">
+            <Card title="Decision">
               <p className="text-sm text-slate-700">
-                <Badge tone={r.hrDecision.decision === "approve" ? "green" : "red"}>{r.hrDecision.decision === "approve" ? "Approved" : "Declined"}</Badge>{" "}
+                <Badge tone={r.hrDecision.decision === "approve" ? "green" : "red"}>{r.hrDecision.decision === "approve" ? "Approved" : "Rejected"}</Badge>{" "}
                 by {r.hrDecision.by} · {dateTime(r.hrDecision.at)}
               </p>
               {r.hrDecision.comment && <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm italic text-slate-700">&ldquo;{r.hrDecision.comment}&rdquo;</p>}
@@ -105,7 +115,9 @@ export function RequestDetail() {
           )}
           <Card title={<span className="flex items-center gap-2">Actions across systems <SimulatedTag /></span>}>
             {calls.length === 0 ? (
-              <EmptyState>{r.status === "pending_hr" ? "Actions run once HR decides." : "No system calls for this request."}</EmptyState>
+              <EmptyState>
+                {r.status === "pending_approval" ? "Actions run once it is approved." : r.status === "approved" && r.stage === "record" ? "Actions run when HR records it." : "No system calls for this request."}
+              </EmptyState>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {calls.map((c) => (
@@ -125,6 +137,10 @@ export function RequestDetail() {
           </Card>
         </div>
       </div>
+
+      <Card title="Activity log" className="mt-4">
+        <ActivityLog state={state} entries={state.audit.filter((a) => a.requestId === r.id && (a.toStatus || !a.system))} />
+      </Card>
     </>
   );
 }
@@ -132,7 +148,7 @@ export function RequestDetail() {
 function WithHR({ request }: { request: HRRequest }) {
   return (
     <div className={cx("mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4")}>
-      <p className="text-sm font-semibold text-amber-900">Waiting for HR — the rules could not decide this one</p>
+      <p className="text-sm font-semibold text-amber-900">Pending Approval — the rules could not decide this one on their own</p>
       <ul className="mt-1 list-disc pl-5 text-sm text-amber-900">
         {request.exceptionReasons.map((reason) => (
           <li key={reason}>{reason}</li>

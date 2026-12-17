@@ -14,7 +14,7 @@ const iso = z.string().min(10);
 const requestSchema = z.looseObject({
   id,
   type: z.enum(["leave", "document", "joiner", "mover", "leaver", "query"]),
-  status: z.enum(["in_progress", "pending_hr", "completed", "rejected"]),
+  status: z.enum(["submitted", "pending_approval", "approved", "completed", "rejected"]),
   employeeId: z.string(),
   submittedAt: iso,
   payload: z.looseObject({ kind: z.string() }),
@@ -54,6 +54,7 @@ export const appStateSchema = z.looseObject({
   clockOffsetMs: z.number(),
   bot: z.looseObject({ confidenceThreshold: z.number(), faqs: z.array(z.unknown()), sensitiveTopics: z.array(z.unknown()) }),
   conversations: z.array(z.looseObject({ id, employeeId: z.string(), messages: z.array(z.unknown()) })),
+  notifications: z.array(z.looseObject({ id, to: z.string(), read: z.boolean() })),
 });
 
 type Raw = Record<string, unknown>;
@@ -71,6 +72,17 @@ const MIGRATIONS: Record<number, (s: Raw) => Raw> = {
       frustrationKeywords: [...defaultFrustrationKeywords],
     },
     conversations: [],
+  }),
+  // v3 → v4: official statuses (Submitted → Pending Approval → Approved / Rejected → Completed), notifications.
+  3: (s) => ({
+    ...s,
+    schemaVersion: 4,
+    notifications: [],
+    requests: (s.requests as Array<Record<string, unknown>>).map((r) => ({
+      ...r,
+      status: r.status === "pending_hr" ? "pending_approval" : r.status === "in_progress" ? "submitted" : r.status,
+      ...(r.status === "pending_hr" ? { stage: "approval" } : {}),
+    })),
   }),
 };
 

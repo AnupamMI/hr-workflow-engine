@@ -17,17 +17,21 @@ describe("loading saved demo data", () => {
     expect(r.state.requests.length).toBe(s.requests.length);
   });
 
-  it("migrates v2 data (adds the help bot) and keeps the requests", () => {
+  it("migrates v2 data (adds the help bot, renames statuses) and keeps the requests", () => {
     const s = saved() as unknown as Record<string, unknown>;
     const v2: Record<string, unknown> = { ...s, schemaVersion: 2 };
     delete v2.bot;
     delete v2.conversations;
+    delete v2.notifications;
+    v2.requests = (v2.requests as Array<Record<string, unknown>>).map((r) => ({ ...r, status: r.status === "pending_approval" ? "pending_hr" : r.status }));
     const r = loadState(JSON.stringify(v2), NOW);
     expect(r).toMatchObject({ status: "migrated", from: 2 });
     expect(r.state.schemaVersion).toBe(SCHEMA_VERSION);
     expect(r.state.bot.faqs.length).toBeGreaterThan(0);
     expect(r.state.conversations).toEqual([]);
     expect(r.state.requests.length).toBe((s.requests as unknown[]).length);
+    expect(r.state.requests.some((x) => x.status === "pending_approval")).toBe(true);
+    expect(r.state.notifications).toEqual([]);
   });
 
   it.each([

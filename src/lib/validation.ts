@@ -15,7 +15,7 @@ export const leaveFormSchema = z
     startDate: isoDate("a start date"),
     endDate: isoDate("an end date"),
     reason: z.string().trim().max(300, "Keep the reason under 300 characters."),
-    emergency: z.boolean(),
+    emergency: z.boolean().optional(),
   })
   .refine((v) => !isValidISODate(v.startDate) || !isValidISODate(v.endDate) || v.endDate >= v.startDate, {
     path: ["endDate"],
@@ -68,3 +68,11 @@ export function validate<S extends z.ZodType>(schema: S, data: unknown): { ok: t
   }
   return { ok: false, errors };
 }
+
+/** Approve / reject: a rejection must say why. */
+export const decisionSchema = z
+  .object({
+    decision: z.enum(["approve", "reject"]),
+    comment: z.string().trim().max(500, "Keep the comment under 500 characters."),
+  })
+  .refine((v) => v.decision === "approve" || v.comment.length > 0, { path: ["comment"], message: "Add a comment saying why it is rejected." });

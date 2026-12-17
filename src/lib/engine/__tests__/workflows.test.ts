@@ -6,6 +6,7 @@ import {
   startJoiner,
   startLeaver,
   startMover,
+  recordLeave,
   submitDocument,
   submitLeave,
   updateRuleConfig,
@@ -98,7 +99,7 @@ describe("employee.moved (Mover)", () => {
   it("a salary change is high-risk: it waits for a person even though every rule passes", () => {
     const { state, requestId } = startMover(base(), { employeeId: "e04", moveType: "promotion", newTitle: "Senior Software Engineer", newBandId: "B3", newSalary: 1_700_000, effectiveDate: "2027-01-01" }, asHR());
     const r = req(state, requestId);
-    expect(r).toMatchObject({ status: "pending_hr", riskTier: "high", riskReason: "Salary or band change", exceptionRuleIds: ["risk.humanRequired"] });
+    expect(r).toMatchObject({ status: "pending_approval", riskTier: "high", riskReason: "Salary or band change", exceptionRuleIds: ["risk.humanRequired"] });
     expect(state.employees.find((e) => e.id === "e04")!.bandId).toBe("B2");
   });
 
@@ -178,7 +179,9 @@ describe("employee.left (Leaver)", () => {
 describe("workflow step toggles (no-code editor)", () => {
   it("skips a disabled step and logs it as skipped", () => {
     const s0 = setStepEnabled(base(), "leave", "notify-manager", false, asAdmin());
-    const { state, requestId } = submitLeave(s0, { employeeId: "e04", leaveType: "annual", startDate: "2027-01-04", endDate: "2027-01-04" }, asEmployee(s0, "e04"));
+    const sub = submitLeave(s0, { employeeId: "e04", leaveType: "annual", startDate: "2027-01-04", endDate: "2027-01-04" }, asEmployee(s0, "e04"));
+    const requestId = sub.requestId;
+    const state = recordLeave(sub.state, { requestId }, asHR());
     const calls = state.integrations.filter((i) => i.requestId === requestId);
     expect(calls.find((c) => c.operation === "leaveManagerFyi")!.status).toBe("skipped");
     expect(req(state, requestId).outcome).toBe("auto_approved");
@@ -200,7 +203,7 @@ describe("connector failures", () => {
   it("sends the request to HR; approving retries only the remaining steps", () => {
     const { state, requestId } = startJoiner(base(), joiner(), { ...asHR(), failureRate: 1, random: () => 0 });
     const r = req(state, requestId);
-    expect(r.status).toBe("pending_hr");
+    expect(r.status).toBe("pending_approval");
     expect(r.exceptionRuleIds).toEqual(["connector.failed"]);
     expect(r.completedSteps).toEqual(["create-employee"]);
     expect(state.integrations.at(-1)).toMatchObject({ system: "it", status: "failed" });

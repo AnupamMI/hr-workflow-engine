@@ -545,7 +545,7 @@ export function confirmChatAction(prev: AppState, input: ConfirmInput, ctx: Engi
         ? "approved provisionally (HR will review it)"
         : "approved and completed"
       : r.status === "rejected"
-        ? `declined by the rules: ${r.timeline.at(-1)?.note.replace(/^Automatically declined: /, "")}`
+        ? `declined by the rules: ${r.timeline.at(-1)?.note.replace(/^Automatically rejected: /, "")}`
         : `sent to ${r.assignee?.name ?? "HR"} for a decision`;
   botSay(state, conv, ctx.now, `Submitted as ${requestId}. It was ${outcome}.`, {
     card: { kind: "requests", requestIds: [requestId] },
@@ -584,7 +584,7 @@ export function buildHandoffSummary(state: AppState, conv: Conversation, reason:
     }
     const avail = availableBalances(state, conv.employeeId);
     details.push(`Leave available: annual ${avail.annual}, sick ${avail.sick}, casual ${avail.casual}`);
-    const open = requestsFor(state, conv.employeeId).filter((r) => r.status === "pending_hr" && r.payload.kind !== "query");
+    const open = requestsFor(state, conv.employeeId).filter((r) => r.status === "pending_approval" && r.payload.kind !== "query");
     if (open.length) details.push(`Open requests with HR: ${open.map((r) => r.id).join(", ")}`);
   }
 

@@ -5,12 +5,14 @@ import { useId, useState } from "react";
 import { computeMetrics } from "@/lib/engine";
 import { getState, passTime, resetDemo, setSession, simulate, useAppState, useSession, type Role } from "@/lib/store/store";
 import { ClientArea } from "./ClientArea";
+import { NotificationBell } from "./NotificationBell";
 import { RESET_CONFIRM, confirmAction } from "./ConfirmDialog";
 import { toast } from "./Toaster";
 import { Button, cx, inputClass } from "./ui";
 
 const ROLES: Array<{ id: Role; label: string }> = [
   { id: "employee", label: "Employee" },
+  { id: "manager", label: "Manager" },
   { id: "hr", label: "HR" },
   { id: "admin", label: "Admin" },
 ];
@@ -21,11 +23,21 @@ export const NAV: Record<Role, Array<{ href: string; label: string }>> = {
     { href: "/employee/leave", label: "Apply leave" },
     { href: "/employee/document", label: "Request document" },
     { href: "/employee/ask", label: "Ask HR" },
+    { href: "/how-it-works", label: "How it works" },
   ],
-  hr: [{ href: "/", label: "Exception queue" }],
+  manager: [
+    { href: "/", label: "My approvals" },
+    { href: "/how-it-works", label: "How it works" },
+  ],
+  hr: [
+    { href: "/", label: "My tasks" },
+    { href: "/how-it-works", label: "How it works" },
+  ],
   admin: [
     { href: "/", label: "Overview" },
+    { href: "/admin/log", label: "Activity log" },
     { href: "/admin/bot", label: "Help bot" },
+    { href: "/how-it-works", label: "How it works" },
   ],
 };
 
@@ -43,10 +55,13 @@ export function Header() {
           </span>
         </Link>
         <ClientArea fallback={<div className="h-9 w-20 animate-pulse rounded-lg bg-slate-100 md:w-96" />}>
-          <div className="hidden md:block">
-            <DesktopControls />
+          <div className="flex items-center gap-2">
+            <div className="hidden md:block">
+              <DesktopControls />
+            </div>
+            <NotificationBell />
+            <MobileMenu />
           </div>
-          <MobileMenu />
         </ClientArea>
       </div>
       <ClientArea fallback={<div className="hidden h-11 md:block" />}>
@@ -79,18 +94,22 @@ function useDemoActions(onDone?: () => void) {
     toast({
       tone: "success",
       title: `Simulated ${n} events`,
-      body: `No-touch rate is now ${Math.round(after.noTouchRate * 100)}% (${after.noTouch.count} of ${after.noTouch.of}; was ${Math.round(before.noTouchRate * 100)}%). ${after.pendingHR} case(s) waiting for HR.`,
+      body: `No-touch rate is now ${Math.round(after.noTouchRate * 100)}% (${after.noTouch.count} of ${after.noTouch.of}; was ${Math.round(before.noTouchRate * 100)}%). ${after.pendingHR} waiting for approval.`,
     });
   };
 
   const passTwelveHours = () => {
-    const moved = passTime(12);
+    const { reminders, escalated } = passTime(12);
     const offsetH = Math.round(getState().clockOffsetMs / 3_600_000);
     onDone?.();
+    const parts = [
+      reminders ? `${reminders} overdue step(s): reminder sent to the owner (see the bell).` : "",
+      escalated ? `${escalated} step(s) overdue a full extra SLA escalated to the next person.` : "",
+    ].filter(Boolean);
     toast({
-      tone: moved ? "warning" : "info",
+      tone: reminders || escalated ? "warning" : "info",
       title: `12 hours passed (demo clock +${offsetH} h)`,
-      body: moved ? `${moved} overdue case(s) escalated to the next approver.` : "Nothing was overdue, so nothing escalated.",
+      body: parts.length ? parts.join(" ") : "Nothing is overdue, so no reminders.",
     });
   };
 
@@ -149,6 +168,23 @@ function ActingAs({ id }: { id: string }) {
     );
   }
   if (session.role === "admin") return <p className="text-sm text-slate-600">Acting as Admin</p>;
+  if (session.role === "manager") {
+    const managerIds = new Set(state.employees.flatMap((e) => (e.managerId && e.status !== "left" ? [e.managerId] : [])));
+    return (
+      <div className="flex items-center gap-2 text-sm text-slate-600">
+        <label htmlFor={id} className="whitespace-nowrap">Acting as</label>
+        <select id={id} className={cx(inputClass, "min-w-0 py-1.5 md:w-auto")} value={session.managerId} onChange={(e) => setSession({ managerId: e.target.value })}>
+          {state.employees
+            .filter((e) => managerIds.has(e.id) && e.status !== "left")
+            .map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name} — {e.title}
+              </option>
+            ))}
+        </select>
+      </div>
+    );
+  }
   return (
     <div className="flex items-center gap-2 text-sm text-slate-600">
       <label htmlFor={id} className="whitespace-nowrap">Acting as</label>
@@ -183,7 +219,7 @@ function DesktopControls() {
       <Button variant="secondary" size="sm" onClick={a.runSimulation} disabled={a.busy} title="Generate 20 random, realistic requests">
         Simulate events
       </Button>
-      <Button variant="secondary" size="sm" onClick={a.passTwelveHours} title="Move the demo clock forward 12 hours; overdue cases escalate">
+      <Button variant="secondary" size="sm" onClick={a.passTwelveHours} title="Move the demo clock forward 12 hours; overdue steps get reminders">
         Simulate time passing
       </Button>
       <Button variant="ghost" size="sm" onClick={a.reset} title="Clear everything and start again">
@@ -236,7 +272,7 @@ function MobileMenu() {
         className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50"
       >
         <span aria-hidden className="text-base leading-none">{open ? "✕" : "☰"}</span>
-        {open ? "Close" : (current?.label ?? "Menu")}
+        <span className="max-w-[7rem] truncate whitespace-nowrap">{open ? "Close" : (current?.label ?? "Menu")}</span>
       </button>
       {open && (
         <div id={panelId} className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-slate-200 bg-white px-4 pb-5 pt-3 shadow-lg">

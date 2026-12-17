@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { decideException, submitLeave } from "../engine";
+import { decideException, recordLeave, submitLeave } from "../engine";
 import { computeMetrics, formatDuration } from "../metrics";
 import { exceptionContext, exceptionQueue } from "../queries";
 import { createSeedState } from "../seed";
 import { simulateEvents } from "../simulate";
+import { addMs } from "../dates";
+import { slaHours } from "../risk";
+import { awaitingPerson } from "../routing";
 import { NOW, asEmployee, asHR, base } from "./helpers";
 
 describe("metrics", () => {
@@ -15,9 +18,12 @@ describe("metrics", () => {
     s = decideException(long.state, { requestId: long.requestId, decision: "approve", comment: "" }, asHR("2026-12-17T12:00:00.000Z"));
     s = submitLeave(s, { employeeId: "e14", leaveType: "annual", startDate: "2026-12-21", endDate: "2026-12-21" }, asEmployee(s, "e14")).state; // pending
 
+    // HR records both approved leaves
+    for (const r of s.requests.filter((x) => x.status === "approved")) s = recordLeave(s, { requestId: r.id }, asHR("2026-12-17T13:00:00.000Z"));
+
     const m = computeMetrics(s);
-    expect(m).toMatchObject({ total: 4, closed: 3, open: 1, pendingHR: 1 });
-    // 2 auto-finished ÷ (3 finished + 1 waiting for HR)
+    expect(m).toMatchObject({ total: 4, closed: 3, open: 1, pendingHR: 1, awaitingRecord: 0 });
+    // 2 decided by the rules alone ÷ (3 decided + 1 waiting for approval)
     expect(m.noTouchRate).toBeCloseTo(2 / 4);
     expect(m.noTouch).toEqual({ count: 2, of: 4 });
     expect(m.exceptions).toEqual({ count: 2, of: 4 });
@@ -27,7 +33,7 @@ describe("metrics", () => {
       { ruleId: "leave.maxDays", label: "Auto-approve max days", count: 1 },
       { ruleId: "leave.notice", label: "Minimum notice", count: 1 },
     ]);
-    expect(m.avgCompletionMs.auto!).toBeLessThan(10_000);
+    expect(m.avgCompletionMs.auto!).toBeGreaterThan(0);
     expect(m.avgCompletionMs.manual!).toBeGreaterThan(2 * 3600 * 1000);
     expect(m.byType).toEqual([{ type: "leave", total: 4, noTouch: 2, toHR: 2 }]);
   });
@@ -49,7 +55,7 @@ describe("metrics", () => {
   it("leaves out requests still running on their own (not final, not with a person)", () => {
     let s = base();
     s = submitLeave(s, { employeeId: "e04", leaveType: "annual", startDate: "2027-01-04", endDate: "2027-01-04" }, asEmployee(s, "e04")).state;
-    s = { ...s, requests: s.requests.map((r) => ({ ...r, status: "in_progress" as const })) };
+    s = { ...s, requests: s.requests.map((r) => ({ ...r, status: "submitted" as const })) };
     expect(computeMetrics(s).noTouch).toEqual({ count: 0, of: 0 });
     expect(computeMetrics(s).noTouchRate).toBe(0);
   });
@@ -102,15 +108,21 @@ describe("simulateEvents", () => {
 
     for (const r of state.requests) {
       expect(r.timeline[0].stage).toBe("submitted");
-      expect(r.status).not.toBe("in_progress");
+      expect(r.status).not.toBe("submitted");
       if (r.status === "completed" || r.status === "rejected") expect(r.completedAt).toBeDefined();
-      if (r.status === "pending_hr") expect(r.exceptionReasons.length).toBeGreaterThan(0);
-      if (r.status === "pending_hr" || r.provisional?.status === "pending") {
-        expect(r.assignee, `${r.id} has an approver`).toBeDefined();
-        expect(r.slaDueAt ?? r.slaBreachedAt, `${r.id} has an SLA`).toBeDefined();
+      if (r.status === "pending_approval") expect(r.exceptionReasons.length).toBeGreaterThan(0);
+      if (awaitingPerson(r)) {
+        expect(r.assignee, `${r.id} has an owner`).toBeDefined();
+        expect(r.slaDueAt ?? r.slaBreachedAt, `${r.id} has a due date`).toBeDefined();
         expect(r.assignee!.id).not.toBe(r.employeeId);
-        if (r.slaDueAt) expect(r.slaDueAt > NOW).toBe(true); // anything overdue has been escalated
+        // anything overdue by a whole extra SLA period has been escalated
+        if (r.slaDueAt) expect(addMs(r.slaDueAt, slaHours(state, r.priority) * 3_600_000) > NOW).toBe(true);
       }
+      if (r.status === "approved") expect(r.type === "leave" && r.stage === "record", `${r.id} approved but not leave-record`).toBe(true);
+      if (r.type === "leave" && r.status === "completed") expect(r.record ?? r.outcome === "auto_rejected", `${r.id} completed leave was recorded`).toBeTruthy();
+      // every status change is in the activity log
+      const changes = state.audit.filter((a) => a.requestId === r.id && a.toStatus);
+      expect(changes.at(-1)?.toStatus).toBe(r.status);
       if (r.riskTier === "high" && r.status === "completed") expect(r.humanTouched).toBe(true);
       if (r.precedent) expect(r.riskTier).toBe("low");
       if (r.hrDecision) expect(r.hrDecision.at <= NOW).toBe(true);
