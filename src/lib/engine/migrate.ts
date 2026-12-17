@@ -44,7 +44,7 @@ export const appStateSchema = z.looseObject({
   requests: z.array(requestSchema),
   audit: z.array(z.unknown()),
   integrations: z.array(z.unknown()),
-  tasks: z.array(z.looseObject({ id, employeeId: z.string() })),
+  tasks: z.array(z.looseObject({ id, requestId: z.string(), assignee: z.string() })),
   courses: z.array(z.unknown()),
   documents: z.array(z.looseObject({ employeeId: z.string() })),
   itAccounts: z.array(z.looseObject({ employeeId: z.string() })),

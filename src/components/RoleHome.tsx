@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
-import { awaitingPerson, computeMetrics, formatDuration, nextTask, queueFor, type AppState, type HRRequest } from "@/lib/engine";
+import { awaitingPerson, computeMetrics, countedRequests, formatDuration, nextTask, queueFor, type AppState, type HRRequest } from "@/lib/engine";
 import { TYPE_LABELS, dateTime, requestSummary } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
 import { nowISO } from "@/lib/store/store";
 import { EmployeeDashboard } from "./employee/Dashboard";
 import { RequestList } from "./RequestList";
 import { SlaSettings } from "./admin/SlaSettings";
+import { BarList, Donut, Meter, SERIES, SplitBars } from "./charts";
+import { HoverPop } from "./motion";
 import { CallLink } from "./CallNow";
 import { DecisionPanel } from "./workflow";
 import { Badge, Card, EmptyState, PageHeader, StatusBadge, cx } from "./ui";
@@ -118,28 +120,97 @@ function HRHome() {
 function AdminHome() {
   const { state } = useCurrent();
   const m = computeMetrics(state);
+  const reqs = countedRequests(state);
   const req = (n: number) => `${n} request${n === 1 ? "" : "s"}`;
+  const count = (st: string) => reqs.filter((r) => r.status === st).length;
+  const statusParts = [
+    { label: "Completed", value: count("completed"), color: SERIES.green },
+    { label: "Approved (to record)", value: count("approved"), color: SERIES.violet },
+    { label: "Pending Approval", value: count("pending_approval"), color: SERIES.yellow },
+    { label: "Rejected", value: count("rejected"), color: SERIES.red },
+    ...(count("submitted") ? [{ label: "Being checked", value: count("submitted"), color: SERIES.gray }] : []),
+  ];
+  const hours = (ms: number | null) => (ms === null ? 0 : Math.round(ms / 360_000) / 10);
   const tiles = [
-    { label: "No-touch rate", value: `${Math.round(m.noTouchRate * 100)}%`, detail: `${m.noTouch.count} of ${req(m.noTouch.of)} with no person` },
-    { label: "Exception rate", value: `${Math.round(m.exceptionRate * 100)}%`, detail: `${m.exceptions.count} of ${req(m.exceptions.of)} needed a person` },
-    { label: "Avg time · auto", value: formatDuration(m.avgCompletionMs.auto), detail: `over ${req(m.completedCount.auto)}` },
-    { label: "Avg time · with a person", value: formatDuration(m.avgCompletionMs.manual), detail: `over ${req(m.completedCount.manual)}` },
-    { label: "Escalations (SLA missed)", value: String(m.escalations.slaBreaches), detail: `${m.escalations.requestsEscalated} of ${req(m.total)} moved at least once` },
-    { label: "Re-routed (approver away)", value: String(m.escalations.reroutes), detail: `${m.escalations.overdueNow} still overdue now` },
-    { label: "Approved by precedent", value: String(m.precedent.approved), detail: `of ${req(m.exceptions.count + m.precedent.approved)} that broke a rule` },
-    { label: "Provisional approvals", value: String(m.provisional.total), detail: `${m.provisional.pendingReview} of ${m.provisional.total} still to review` },
+    { label: "No-touch rate", value: `${Math.round(m.noTouchRate * 100)}%`, detail: `${m.noTouch.count} of ${req(m.noTouch.of)} with no person`, meter: { v: m.noTouch.count, max: m.noTouch.of, color: SERIES.blue }, help: "Requests the rules decided on their own, out of all decided or waiting for approval." },
+    { label: "Exception rate", value: `${Math.round(m.exceptionRate * 100)}%`, detail: `${m.exceptions.count} of ${req(m.exceptions.of)} needed a person`, meter: { v: m.exceptions.count, max: m.exceptions.of, color: SERIES.orange }, help: "Share of all requests that needed a person to decide." },
+    { label: "Avg time · auto", value: formatDuration(m.avgCompletionMs.auto), detail: `over ${req(m.completedCount.auto)}`, help: "Submitted → Completed, with no person involved (includes HR recording)." },
+    { label: "Avg time · with a person", value: formatDuration(m.avgCompletionMs.manual), detail: `over ${req(m.completedCount.manual)}`, help: "Submitted → Completed, when a manager or HR had to decide." },
   ];
   return (
     <>
       <PageHeader title="Overview" subtitle={`${m.total} requests · ${m.pendingHR} pending approval · ${m.awaitingRecord} to record`} />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map((t) => (
-          <div key={t.label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <HoverPop
+            key={t.label}
+            label={t.label}
+            content={
+              <>
+                <p className="mb-1 font-semibold text-slate-900">{t.label}</p>
+                <p className="text-xs text-slate-600">{t.help}</p>
+                <p className="mt-1.5 text-xs font-medium text-slate-900">{t.detail}</p>
+              </>
+            }
+            className="glass-card lift p-4 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+          >
             <p className="text-sm text-slate-500">{t.label}</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{t.value}</p>
-            <p className="mt-1 text-xs tabular-nums text-slate-500">{t.detail}</p>
-          </div>
+            {t.meter ? <Meter value={t.meter.v} max={t.meter.max} color={t.meter.color} label={t.detail} /> : null}
+            <p className="mt-1.5 text-xs tabular-nums text-slate-500">{t.detail}</p>
+          </HoverPop>
         ))}
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <Card title="Where requests stand">
+          <Donut parts={statusParts} title="Requests by status" centerLabel="requests" />
+        </Card>
+        <Card title="Handled without a person, by type">
+          <SplitBars
+            title="Requests by type"
+            series={[
+              { label: "No person", color: SERIES.blue },
+              { label: "Needed a person", color: SERIES.orange },
+            ]}
+            rows={m.byType
+              .filter((t) => t.total > 0)
+              .sort((a, b) => b.total - a.total)
+              .map((t) => ({ label: TYPE_LABELS[t.type], values: [Math.max(0, t.total - t.toHR), t.toHR] as [number, number] }))}
+          />
+        </Card>
+        <Card title="Why requests needed a person">
+          <BarList
+            title="Exception reasons"
+            color={SERIES.orange}
+            empty="No exceptions yet."
+            rows={m.topExceptionReasons.map((r) => ({ label: r.label, value: r.count }))}
+          />
+        </Card>
+        <Card title="Automation at work">
+          <BarList
+            title="Automation events"
+            color={SERIES.violet}
+            rows={[
+              { label: "Approved by precedent", value: m.precedent.approved, hint: "Low-risk cases approved because HR approved ≥ 80% of similar ones." },
+              { label: "Approved provisionally (urgent)", value: m.provisional.total, hint: `${m.provisional.pendingReview} still to review · ${m.provisional.reversed} reversed.` },
+              { label: "Escalated (SLA missed)", value: m.escalations.slaBreaches, hint: `${m.escalations.requestsEscalated} requests moved at least once.` },
+              { label: "Re-routed (approver away)", value: m.escalations.reroutes, hint: "Sent to a backup because the owner was on leave." },
+            ].sort((a, b) => b.value - a.value)}
+          />
+          <div className="mt-4 border-t border-slate-900/5 pt-3">
+            <p className="mb-2 text-sm font-semibold text-slate-900">Average time to finish</p>
+            <BarList
+              title="Average time to finish (hours)"
+              color={SERIES.blue}
+              unit=" h"
+              rows={[
+                { label: "No person", value: hours(m.avgCompletionMs.auto), hint: `over ${req(m.completedCount.auto)}` },
+                { label: "With a person", value: hours(m.avgCompletionMs.manual), hint: `over ${req(m.completedCount.manual)}` },
+              ]}
+            />
+          </div>
+        </Card>
       </div>
       <SlaSettings />
     </>

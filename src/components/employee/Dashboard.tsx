@@ -5,6 +5,8 @@ import { useCurrent } from "@/lib/store/hooks";
 import { dispatch, nowISO } from "@/lib/store/store";
 import { AssignedList } from "../AssignedList";
 import { RequestList } from "../RequestList";
+import { SERIES, ThinSplit } from "../charts";
+import { HoverPop, PopRow } from "../motion";
 import { toast } from "../Toaster";
 import { Badge, Button, ButtonLink, Card, EmptyState, PageHeader } from "../ui";
 
@@ -60,14 +62,40 @@ export function EmployeeDashboard() {
       <div className="mb-6 grid grid-cols-3 gap-3 sm:gap-4">
         {(Object.keys(LEAVE_TYPE_LABELS) as LeaveType[]).map((t) => {
           const pending = balances[t] - available[t];
+          const limit = Math.max(state.policy.annualEntitlement[t], balances[t]);
+          const used = Math.max(0, limit - balances[t]);
           return (
-            <div key={t} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+            <HoverPop
+              key={t}
+              label={`${LEAVE_TYPE_LABELS[t]} leave`}
+              content={
+                <>
+                  <p className="mb-1 font-semibold text-slate-900">{LEAVE_TYPE_LABELS[t]} leave</p>
+                  <PopRow k="Available">{available[t]} days</PopRow>
+                  <PopRow k="Pending">{pending} days</PopRow>
+                  <PopRow k="Used this year">{used} days</PopRow>
+                  <PopRow k="Policy limit">{state.policy.annualEntitlement[t]} days / year</PopRow>
+                </>
+              }
+              className="glass-card lift p-3 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:p-4"
+            >
               <p className="text-xs font-medium text-slate-500 sm:text-sm">{LEAVE_TYPE_LABELS[t]} leave</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 sm:text-3xl">{available[t]}</p>
-              <p className="text-xs text-slate-500">
-                days available{pending > 0 && <> · {pending} pending</>}
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 sm:text-3xl">
+                {available[t]}
+                <span className="ml-1 text-sm font-normal text-slate-400">/ {limit}</span>
               </p>
-            </div>
+              <ThinSplit
+                label={`${LEAVE_TYPE_LABELS[t]} leave`}
+                parts={[
+                  { label: "Available", value: available[t], color: SERIES.blue },
+                  { label: "Pending", value: pending, color: SERIES.yellow },
+                  { label: "Used", value: used, color: SERIES.gray },
+                ]}
+              />
+              <p className="mt-1.5 text-xs text-slate-500">
+                days left{pending > 0 && <> · {pending} pending</>}
+              </p>
+            </HoverPop>
           );
         })}
       </div>

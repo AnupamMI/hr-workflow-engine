@@ -66,3 +66,15 @@
   }
   .bg-aurora span { animation: none; }
 }
+
+/* Cards lift on hover (spring-like ease, ~200 ms). Reduced motion turns it off via the rule above. */
+.lift {
+  @apply transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:scale-[1.02] hover:shadow-xl hover:shadow-indigo-900/10;
+}
+/* A lifted card (and its popover) sits above its neighbours. */
+.lift:hover,
+.lift:focus-within,
+.lift:focus-visible,
+.lift:has([role="tooltip"]) {
+  z-index: 30;
+}
