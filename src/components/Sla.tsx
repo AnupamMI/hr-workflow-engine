@@ -5,7 +5,7 @@ import { nowISO } from "@/lib/store/store";
 import { Badge } from "./ui";
 
 /** Re-render every 30 s so SLA timers count down. */
-function useTick(ms = 30_000) {
+export function useTick(ms = 30_000) {
   const [, set] = useState(0);
   useEffect(() => {
     const t = setInterval(() => set((n) => n + 1), ms);

@@ -4,6 +4,7 @@ import { HelpBot } from "@/components/bot/HelpBot";
 import { ClientArea } from "@/components/ClientArea";
 import { ConfirmHost } from "@/components/ConfirmDialog";
 import { Header } from "@/components/Header";
+import { MotionRoot } from "@/components/motion";
 import { StorageNotices } from "@/components/StorageNotices";
 import { WidgetBoundary } from "@/components/WidgetBoundary";
 import { Toaster } from "@/components/Toaster";
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-slate-50 text-slate-900">
+        <MotionRoot>
         <WidgetBoundary name="menu">
           <Header />
         </WidgetBoundary>
@@ -44,6 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </WidgetBoundary>
         <Toaster />
         <ConfirmHost />
+        </MotionRoot>
       </body>
     </html>
   );

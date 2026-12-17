@@ -19,3 +19,6 @@
 .btn-press {
   @apply transition-[transform,background-color,filter] duration-150 active:scale-[0.97];
 }
+.glass-card {
+  @apply rounded-2xl border border-white/60 bg-white/75 shadow-lg shadow-slate-900/5 backdrop-blur-xl;
+}
