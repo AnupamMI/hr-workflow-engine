@@ -23,7 +23,7 @@ import { dispatch, getState, nowISO } from "@/lib/store/store";
 import { useSubmit } from "@/lib/useSubmit";
 import { leaveFormSchema, validate, type FieldErrors } from "@/lib/validation";
 import { announceOutcome } from "../outcome";
-import { RuleResults, Verdict } from "../RuleResults";
+import { LiveVerdict } from "../LiveVerdict";
 import { CallNowCard } from "../CallNow";
 import { toast } from "../Toaster";
 import { Button, Card, Field, PageHeader, cx, fieldA11y, inputClass, invalidClass } from "../ui";
@@ -215,17 +215,7 @@ export function LeaveForm() {
 
         <div className="space-y-4 lg:col-span-2">
           <Card title="What will happen">
-            {preview ? (
-              <div className="space-y-3">
-                <Verdict check={preview} />
-                <RuleResults check={preview} />
-                <p className="text-xs text-slate-500">
-                  Live preview of the same rules the engine runs on submit. Admin can change the limits.
-                </p>
-              </div>
-            ) : (
-              <p className="text-sm text-slate-500">Pick dates to see how the rules will treat this request.</p>
-            )}
+            {preview ? <LiveVerdict check={preview} state={state} urgent={urgent} /> : <p className="text-sm text-slate-500">Pick dates to see the verdict.</p>}
           </Card>
           {teamOff.length > 0 && (
             <Card title="Teammates off on these dates">
