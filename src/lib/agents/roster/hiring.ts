@@ -287,7 +287,7 @@ export const identityAgent: Agent = {
     const label = { not_checked: "Not checked (no consent)", same_person: "Same person (SIMULATED)", could_not_confirm: "Could not confirm (SIMULATED)" }[r.result];
     return {
       actions: [{ tool: "saveArtifact", args: { id: `IDC-${c.id}`, kind: "identity", title: `Identity: ${c.name} — ${label}`, status: r.result === "could_not_confirm" ? "human_review" : "ready", data: r }, reason: "Record the check (not scored)" }],
-      messages: r.result === "could_not_confirm" ? [{ to: "chief", type: "inform", subject: `Identity not confirmed for ${c.name}: a person should check (not part of the score)`, evidence: [{ label: "Method", value: r.method }], confidence: 1 }] : [],
+      messages: r.result === "could_not_confirm" ? [{ to: "chief", type: "inform", subject: `Identity not confirmed for ${c.name}: a person should check (not part of the score)`, evidence: [{ label: "Method", value: r.method }], confidence: 1, riskTags: ["identity_unconfirmed"] }] : [],
     };
   },
 };

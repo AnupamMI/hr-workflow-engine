@@ -1,4 +1,5 @@
 // The AgentOS roster: 12 brief agents + Ops liaison + Auditor, plus 4 hiring pipeline agents.
+import { withVoting } from "../consensus";
 import type { Agent } from "../types";
 import { chiefAgent, makeAuditor, opsAgent, workflowAgent } from "./core";
 import { HIRING_AGENTS } from "./hiring";
@@ -23,7 +24,8 @@ const base: Agent[] = [
 
 /** The 14 brief + system agents, then the Phase 2b hiring pipeline agents. */
 export const CORE_AGENT_COUNT = base.length + 1;
-export const ROSTER: Agent[] = [...base, ...HIRING_AGENTS, makeAuditor(() => ROSTER)];
+/** Everyone but the Chief (who chairs votes) gets a vote. */
+export const ROSTER: Agent[] = [...base, ...HIRING_AGENTS, makeAuditor(() => ROSTER)].map((a) => (a.id === "chief" ? a : withVoting(a)));
 
 export function agentById(id: string): Agent | undefined {
   return ROSTER.find((a) => a.id === id);

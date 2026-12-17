@@ -1,9 +1,9 @@
 // The event board: an append-only, hash-chained log with publish/subscribe and replay.
 import { GENESIS, canonical, sha256 } from "./hash";
-import type { AgentEvent, AgentOSState, EventType } from "./types";
+import { DEFAULT_AGENT_SETTINGS, type AgentEvent, type AgentOSState, type EventType } from "./types";
 
 export function emptyAgentOS(policyVersion = "v1"): AgentOSState {
-  return { events: [], artifacts: [], messages: [], actions: [], flags: [], cursor: { audit: 0, documents: 0 }, pending: [], policyVersion, seq: 0 };
+  return { events: [], artifacts: [], messages: [], actions: [], flags: [], cursor: { audit: 0, documents: 0 }, pending: [], policyVersion, seq: 0, ballots: [], settings: { ...DEFAULT_AGENT_SETTINGS } };
 }
 
 export function nextAgentId(os: AgentOSState, prefix: string): string {

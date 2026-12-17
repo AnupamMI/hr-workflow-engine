@@ -6,6 +6,7 @@ import { useCurrent } from "@/lib/store/hooks";
 import { nowISO } from "@/lib/store/store";
 import { EmployeeDashboard } from "./employee/Dashboard";
 import { RequestList } from "./RequestList";
+import { AgentSettings } from "./admin/AgentSettings";
 import { SlaSettings } from "./admin/SlaSettings";
 import { BarList, Donut, Meter, SERIES, SplitBars } from "./charts";
 import { HoverPop } from "./motion";
@@ -230,6 +231,7 @@ function AdminHome() {
         </Card>
       </div>
       <SlaSettings />
+      <AgentSettings />
     </>
   );
 }

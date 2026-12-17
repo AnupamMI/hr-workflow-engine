@@ -3,6 +3,7 @@
 import type { AppState, ISODateTime } from "@/lib/engine/types";
 import { syncFromEngine } from "./adapter";
 import { emptyAgentOS, nextAgentId, publish } from "./board";
+import { expireBallots } from "./consensus";
 import { agentActor, getTool } from "./tools";
 import { LIMITS, type Agent, type AgentEvent, type AgentMessage, type AgentOSState, type Flag } from "./types";
 
@@ -108,7 +109,7 @@ function deliver(state: AppState, os: AgentOSState, agents: Agent[], ev: AgentEv
         actor: { type: "agent", id: agent.id, name: agent.name },
         ts: now,
         policyVersion,
-        payload: { messageId: msg.id, from: msg.from, to: msg.to, type: msg.type, subject: msg.subject, hop, agentId: agent.id },
+        payload: { messageId: msg.id, from: msg.from, to: msg.to, type: msg.type, subject: msg.subject, hop, agentId: agent.id, ...(msg.riskTags?.length ? { riskTags: msg.riskTags } : {}) },
       });
     }
   }
@@ -123,6 +124,7 @@ export function runAgents(prev: AppState, agents: Agent[], now: ISODateTime): Ap
   const os: AgentOSState = structuredClone(prev.agentos ?? emptyAgentOS());
   let state: AppState = { ...prev, agentos: os };
   syncFromEngine(state, os);
+  expireBallots(os, now); // voters who missed the deadline abstain; the ballot is counted
   let n = 0;
   while (os.pending.length && n++ < MAX_DELIVERIES_PER_TICK) {
     const id = os.pending.shift()!;

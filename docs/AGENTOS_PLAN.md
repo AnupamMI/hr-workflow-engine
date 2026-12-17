@@ -10,7 +10,7 @@ Rules: synthetic data only · every simulated integration labelled **SIMULATED**
 - [x] Phase 1 — agent core: event board, adapter, agent + message schemas, safety rails, tests
 - [x] Phase 2 — 14 agents (Chief, Workflow, Policy, Recruiter, Onboarding, Learning, Pulse, Org, Performance, Helpdesk, Meetings, Analyst, Ops liaison, Auditor)
   - [x] 2b — hiring pipeline (added 2026-12-17): Scheduler (3 slots from synthetic calendars, book, SIMULATED email reminders, reschedule, no-show), Interview (5 questions from CLAIMED skills + adaptive follow-up, 0–4 rubric with quoted evidence; communication scored only if the JD lists it), optional consent-based identity check (SIMULATED; never face/expression/emotion in any score — say so in UI + README), Verifier (claimed vs evidence → mismatch flags), Chief recommendation with confidence (not a decision), candidate report page (Shortlist / Reject / Need more info; candidate can request human review; all logged), reusable "Evidence → Rubric → Verify → Report → Human sign-off" pipeline reused for performance reviews + onboarding document verification, Scenario 6 in /office
-- [ ] Phase 3 — consensus votes + escalation (review card, SIMULATED email), metrics
+- [x] Phase 3 — consensus votes + escalation (review card, SIMULATED email), metrics
 - [ ] Phase 4 — Agent Office UI `/office` with 5 scenarios
 - [ ] Phase 5 — voice (Web Speech API, escalation call widget)
 - [ ] Phase 6 — policy as software (versions, diff, golden scenarios, simulator, rollback, exception ledger)
@@ -65,7 +65,7 @@ Resume point: _first unchecked phase above_. Notes for the next session go in "L
 
 **Phase 2b — `src/lib/agents/pipeline.ts`** (generic Evidence → Rubric → Verify → Report → Human sign-off), `roster/hiring.ts` (Scheduler, Interviewer, Identity check, Verifier, `candidateReport`), Chief writes the recommendation + generic role-checked `pipeline.signoff`, `src/data/agentos/hiring.ts` (calendars, scripted answers, joiner documents), pages `/hiring`, `/hiring/interview?c=`, `/hiring/report?c=`, `src/lib/agents/scenarios.ts` (Scenario 6; Phase 4 adds 1–5 and the Office UI). Performance (#8) and Onboarding (#2, document verification) reuse the pipeline.
 
-**Phase 3 — `src/lib/agents/consensus.ts`**: votes, quorum, timeout → abstain, threshold from `state.agentos.settings.escalateThreshold` (Admin), review cards, SIMULATED email in the integrations log, metrics.
+**Phase 3 — `src/lib/agents/consensus.ts`** (built): `openVote` / `castVote` tools, `RISK_RULES` per voter, `VOTE_WEIGHTS`, `tally` (quorum → split ≥ 0.6 → threshold), `expireBallots` at the start of each tick (timeout → abstain), `withVoting` wrapper (everyone but the Chief votes), `agentMetrics`. Chief: red zones → card without a vote; risk tags or 2+ agents on a proposal → vote; untagged `escalate` → card. Review card = artifact `ESC-*` kind `escalation` (votes, reasons, evidence, recommended action, score/threshold, provisional, `call: pending` for Phase 5) + notify HR partner/Admin + SIMULATED email + log. Settings in `state.agentos.settings`; Admin card `components/admin/AgentSettings.tsx` (`settings.ts`, Admin only, logged).
 
 **Phase 4 — `src/app/office/page.tsx` + `src/components/office/*`**: avatars, threaded feed, vote bars, review queue, replay scrubber, filters, 5 scenario scripts in `src/lib/agents/scenarios.ts`.
 
@@ -90,3 +90,8 @@ Resume point: _first unchecked phase above_. Notes for the next session go in "L
   - Decisions: escalation cards are artifact kind `escalation` (`review` = performance drafts). Repeated agent facts are numbered in the subject (e.g. "(interview 2)") instead of relaxing the loop rail. Scenario runs after the first get their own incidents (`INC-…·r2`). `raiseAgentEvent` / `runScenarioNow` in the store sign UI actions with the current person.
   - Fixed on the way: mobile layout widened by invisible tooltips and a grid table (Card `min-w-0`, Tip `align="end"`, `overflow-x: clip` on html/body). Drivers now check `innerWidth === 390`.
   - Next: Phase 3 (consensus votes + escalation, metrics).
+- 2026-12-18 Mobile overflow fix also applied to `main` (dd953d3) via a temporary worktree, at the user's request; agentos already had it.
+- 2026-12-18 Phase 3 done. 15 consensus tests (tally rules, weights, angry repeat ticket → escalate with full card, milder ticket → agents, Admin threshold, red zone skips vote, timeout → abstain → no quorum, rails on voting, provisional only where policy allows, metrics, settings, pre-Phase-3 data loads with defaults).
+  - Fixed: agent-written audit lines were read back by the adapter as engine events ("Escalated…" → `sla.escalated`): the adapter now ignores agent lines except status changes; the Chief logs "Handed to a person".
+  - Policy agent now reports provisional approvals (tags `emergency_leave` + `sale_surge` when the Ops artifact shows gaps); Workflow reports SLA escalations as `inform` + `sla_missed` (a vote decides, not a page per escalation).
+  - Next: Phase 4 (/office UI with scenarios 1–5 + 6, review queue, replay).

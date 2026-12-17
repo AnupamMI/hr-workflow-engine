@@ -41,9 +41,11 @@ describe("roster", () => {
     expect(new Set(ROSTER.map((a) => a.id)).size).toBe(18);
     for (const a of ROSTER) {
       expect(a.allowedTools.length).toBeGreaterThan(0);
-      expect(a.allowedTools.length).toBeLessThanOrEqual(5);
+      // The Chief orchestrates (and chairs votes); everyone else stays at 5 tools or fewer.
+      expect(a.allowedTools.length).toBeLessThanOrEqual(a.id === "chief" ? 6 : 5);
+      expect(a.allowedTools.includes("castVote")).toBe(a.id !== "chief");
     }
-    expect(ROSTER.find((a) => a.id === "ops")!.allowedTools).toEqual(["saveArtifact"]); // read-only feed
+    expect(ROSTER.find((a) => a.id === "ops")!.allowedTools).toEqual(["saveArtifact", "castVote"]); // read-only feed + a vote
   });
 });
 
@@ -242,7 +244,8 @@ describe("Ops liaison + Chief", () => {
     const s = raise(base(), ev("ops.forecast", {}), T);
     expect(msgs(s, "ops")[0]!.subject).toMatch(/surge/);
     expect(msgs(s, "chief").map((m) => m.to)).toEqual(expect.arrayContaining(["policy", "human"]));
-    expect(s.agentos.actions.filter((a) => a.agentId === "ops").map((a) => a.tool)).toEqual(["saveArtifact"]);
+    // Ops never touches HR data: it publishes its forecast and votes on the surge, nothing else.
+    expect([...new Set(s.agentos.actions.filter((a) => a.agentId === "ops").map((a) => a.tool))].sort()).toEqual(["castVote", "saveArtifact"]);
   });
   it("Chief routes a free-text question by its visible table, or hands it to a person", () => {
     const s = raise(base(), ev("chief.ask", { text: "What are the leave rules during the sale?" }), T);

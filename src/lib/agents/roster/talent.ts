@@ -368,7 +368,7 @@ export const performanceAgent: Agent = {
         { tool: "saveArtifact", args: { id: `REV-${id}-${e.id}`, kind: "review", title: `Review draft: ${d.name}`, status: "draft", data: d }, reason: "Draft for manager" },
         ...(manager ? [{ tool: "notify", args: { to: manager, title: `Review draft ready: ${d.name}`, body: d.insufficient ? d.flag : "Edit and approve in the Office." }, reason: "Tell the manager" }] : []),
       ],
-      messages: d.insufficient ? [{ to: "chief", type: "inform", subject: `Insufficient evidence for ${d.name}'s review`, evidence: [{ label: "Items", value: String(d.evidence.length) }], confidence: 0.9 }] : [],
+      messages: d.insufficient ? [{ to: "chief", type: "inform", subject: `Insufficient evidence for ${d.name}'s review`, evidence: [{ label: "Items", value: String(d.evidence.length) }], confidence: 0.9, riskTags: ["insufficient_evidence"] }] : [],
     };
   },
 };

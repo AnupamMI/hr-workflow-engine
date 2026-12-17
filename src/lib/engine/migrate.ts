@@ -61,6 +61,10 @@ export const appStateSchema = z.looseObject({
     pending: z.array(z.string()),
     policyVersion: z.string(),
     seq: z.number(),
+    ballots: z.array(z.looseObject({ id, incidentId: z.string(), status: z.string() })).default([]),
+    settings: z
+      .looseObject({ escalateThreshold: z.number().min(0).max(1), quorum: z.number().int().min(1), voteTimeoutMinutes: z.number().positive() })
+      .default({ escalateThreshold: 0.7, quorum: 2, voteTimeoutMinutes: 15 }),
   }),
   itAccounts: z.array(z.looseObject({ employeeId: z.string() })),
   payroll: z.array(z.looseObject({ employeeId: z.string() })),

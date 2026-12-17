@@ -46,15 +46,35 @@ export const policyAgent: Agent = {
   color: "#6a4ce2",
   brief: "#6",
   role: "Answers from policy with citations; refuses unknowns; red zones always go to a person.",
-  subscribes: ["policy.question", "agent.message"],
+  subscribes: ["policy.question", "agent.message", "request.status_changed"],
   allowedTools: ["saveArtifact", "notify"],
   handle(e, ctx) {
+    if (e.type === "request.status_changed") {
+      // Provisional approval is only possible where policy allows it (urgent leave, not high risk). Report it,
+      // with the sale-surge context if the Ops forecast shows short shifts, so the Chief can put it to a vote.
+      const state = ctx.state as AppState;
+      const req = state.requests.find((r) => r.id === e.payload.requestId);
+      if (!req?.provisional || req.provisional.status !== "pending" || e.payload.toStatus !== "approved") return {};
+      const surge = state.agentos.artifacts.some((a) => a.kind === "ops" && ((a.data.rows as Array<{ gap: number }>) ?? []).some((r) => r.gap > 0));
+      return {
+        messages: [
+          {
+            to: "chief",
+            type: "inform",
+            subject: `${req.id}: emergency leave approved provisionally (policy allows it)`,
+            evidence: [{ label: "Policy", value: "Urgent leave that hits an exception is approved provisionally and reviewed by HR." }, { label: "Request", ref: req.id }],
+            confidence: 0.9,
+            riskTags: ["emergency_leave", ...(surge ? ["sale_surge"] : [])],
+          },
+        ],
+      };
+    }
     const question = e.type === "agent.message" ? (ctx.message?.body ?? "") : str(e, "question");
     if (!question) return {};
     const a = answerPolicy(ctx.state as AppState, question, ctx.now);
     const reply = e.type === "agent.message" ? ctx.message!.from : "chief";
     if (a.kind === "red_zone") {
-      return { messages: [{ to: "chief", type: "escalate", subject: `Red zone: ${a.label}`, body: question, evidence: [{ label: "Red-zone rule", value: a.label }], confidence: 1 }] };
+      return { messages: [{ to: "chief", type: "escalate", subject: `Red zone: ${a.label}`, body: question, evidence: [{ label: "Red-zone rule", value: a.label }], confidence: 1, riskTags: ["red_zone"] }] };
     }
     if (a.kind === "refuse") {
       return { messages: [{ to: reply, type: "inform", subject: "No policy covers this — needs HR", body: a.reason, evidence: [], confidence: 0.3 }] };
@@ -86,17 +106,24 @@ export const PRIORITY_RULES: Array<{ priority: "P1" | "P2" | "P3"; rule: string;
 
 export const ANGER_WORDS = PRIORITY_RULES[1]!.keywords;
 
+/** Signs the person has already asked before. */
+export const REPEAT_WORDS = ["third time", "second time", "again", "still not", "nobody replies", "no reply", "no response"];
+
 export function triageTicket(text: string) {
   const cat = CATEGORY_RULES.find((r) => hasAny(text, r.keywords).length) ?? CATEGORY_RULES[3]!;
   const pr = PRIORITY_RULES.find((r) => hasAny(text, r.keywords).length);
   const angry = hasAny(text, ANGER_WORDS).length > 0;
+  const repeat = hasAny(text, REPEAT_WORDS).length > 0;
+  const priority = pr?.priority ?? "P3";
   return {
     category: cat.category,
     queue: cat.queue,
     categoryWhy: hasAny(text, cat.keywords).length ? `matched “${hasAny(text, cat.keywords).join("”, “")}”` : "no keyword matched; HR by default",
-    priority: pr?.priority ?? "P3",
+    priority,
     priorityWhy: pr ? `${pr.rule} (matched “${hasAny(text, pr.keywords).join("”, “")}”)` : "No priority rule matched",
     angry,
+    repeat,
+    riskTags: [...(angry ? ["angry_employee"] : []), ...(repeat ? ["repeat_contact"] : []), ...(priority === "P1" ? ["p1"] : [])],
   };
 }
 
@@ -125,7 +152,7 @@ export const helpdeskAgent: Agent = {
         { tool: "createTask", args: { assignee: t.queue, title: `[${t.priority}] ${t.category} ticket ${ticketId}`, dueDate: due }, idempotencyKey: `helpdesk:task:${ticketId}`, reason: `Route to ${t.queue} queue` },
       ],
       messages: [
-        { to: "chief", type: "inform", subject: `Ticket ${ticketId} → ${t.category} (${t.priority})`, evidence, confidence: 0.9 },
+        { to: "chief", type: "inform", subject: `Ticket ${ticketId} → ${t.category} (${t.priority})`, evidence, confidence: 0.9, ...(t.riskTags.length ? { riskTags: t.riskTags } : {}) },
         ...(t.angry
           ? [
               { to: "policy", type: "request" as const, subject: `Check policy for ${ticketId}`, body: text, evidence, confidence: 0.7 },

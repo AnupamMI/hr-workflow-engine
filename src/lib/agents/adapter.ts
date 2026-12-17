@@ -22,6 +22,9 @@ function actorOf(a: AuditEntry["actor"]): EventActor {
 
 function classify(a: AuditEntry): EventType | null {
   if (a.toStatus) return a.fromStatus ? "request.status_changed" : "request.submitted";
+  // An agent's own log lines are already on the board as agent.action events; reading them back as engine
+  // events (e.g. "Escalated…" → sla.escalated) would make agents react to themselves.
+  if (a.actor.id.startsWith(AGENT_ACTOR_PREFIX)) return null;
   if (a.action === "Overdue reminder sent") return "task.overdue";
   if (/^Escalated|^Re-routed|SLA missed/.test(a.action)) return "sla.escalated";
   if (a.action === "Help bot handed over to a person") return "bot.escalated";

@@ -1,7 +1,8 @@
 // Chief (#12, orchestrator), Workflow (#7, wraps the engine), Ops liaison (read-only feed), Auditor (checks every action).
 import { OPS_FEED_LABEL, OPS_FORECAST, type OpsForecastRow } from "@/data/agentos/ops";
 import type { AppState } from "@/lib/engine/types";
-import type { Agent, AgentEvent, AgentOutput, ToolCall } from "../types";
+import { RISK_RULES, requestOfIncident } from "../consensus";
+import type { Agent, AgentEvent, AgentOutput, Ballot, Evidence, ToolCall } from "../types";
 import { SIGN_OFF_LABELS, SIGN_OFF_ROLES, signOffStatus, type SignOffDecision } from "../pipeline";
 import { candidateById, candidateReport, jobById } from "./hiring";
 import { str } from "./shared";
@@ -32,8 +33,9 @@ export const workflowAgent: Agent = {
       messages: [
         {
           to: "chief",
-          type: e.type === "sla.escalated" ? "escalate" : "inform",
+          type: "inform",
           subject: e.type === "sla.escalated" ? `${requestId} escalated: ${str(e, "action")}${again}` : `${requestId} is overdue${again}`,
+          ...(e.type === "sla.escalated" ? { riskTags: ["sla_missed"] } : {}),
           evidence: [{ label: "Engine event", ref: e.id, value: str(e, "action") }],
           confidence: 1,
         },
@@ -65,7 +67,7 @@ export const opsAgent: Agent = {
     return {
       actions: [{ tool: "saveArtifact", args: { id: `OPS-${e.id}`, kind: "ops", title: `Forecast: ${short.length} short shift(s)`, status: "ready", data: { label: OPS_FEED_LABEL, rows: gaps } }, reason: "Publish the forecast" }],
       messages: short.length
-        ? [{ to: "chief", type: "inform", subject: `Sale surge: ${short.reduce((a, g) => a + g.gap, 0)} pickers short across ${short.length} shift(s)`, evidence: short.map((g) => ({ label: `${g.warehouse} ${g.shift}`, value: `need ${g.needed}, have ${g.staffed}` })), confidence: 0.8 }]
+        ? [{ to: "chief", type: "inform", subject: `Sale surge: ${short.reduce((a, g) => a + g.gap, 0)} pickers short across ${short.length} shift(s)`, evidence: short.map((g) => ({ label: `${g.warehouse} ${g.shift}`, value: `need ${g.needed}, have ${g.staffed}` })), confidence: 0.8, riskTags: ["sale_surge"] }]
         : [],
     };
   },
@@ -87,11 +89,19 @@ export const chiefAgent: Agent = {
   color: "#6a4ce2",
   brief: "#12",
   role: "Orchestrates: routes questions, turns surges into proposals, writes hiring recommendations (never decisions), and sends red zones and escalations to a person.",
-  subscribes: ["agent.message", "bot.escalated", "chief.ask", "pipeline.signoff", "candidate.review_requested"],
-  allowedTools: ["notify", "saveArtifact", "email", "log", "createTask"],
+  subscribes: ["agent.message", "bot.escalated", "chief.ask", "pipeline.signoff", "candidate.review_requested", "vote.closed"],
+  allowedTools: ["notify", "saveArtifact", "email", "log", "createTask", "openVote"],
   handle(e, ctx) {
     const state = ctx.state as AppState;
     if (e.type === "pipeline.signoff") return signOff(state, e);
+    if (e.type === "vote.closed") {
+      const b = state.agentos.ballots.find((x) => x.id === e.payload.ballotId);
+      if (!b) return {};
+      if (b.outcome === "autonomous") {
+        return { actions: [{ tool: "log", args: { action: "Agents resolved by vote", detail: `${b.id} (${b.incidentId}): ${b.why}` }, idempotencyKey: `chief:vote-log:${b.id}`, reason: "Record the outcome" }] };
+      }
+      return { actions: escalationCard(state, { key: b.id, incidentId: b.incidentId, subject: b.subject, from: "vote", evidence: b.evidence, reasonKind: b.reasonKind ?? "threshold", why: b.why ?? "", recommendedAction: b.recommendedAction, ballot: b }) };
+    }
     if (e.type === "candidate.review_requested") {
       const c = candidateById(str(e, "candidateId"));
       const rpt = state.agentos.artifacts.find((a) => a.id === `RPT-${str(e, "candidateId")}`);
@@ -125,25 +135,112 @@ export const chiefAgent: Agent = {
         ],
       };
     }
-    if (m.type === "escalate") {
-      return {
-        actions: [
-          { tool: "notify", args: { to: "admin", kind: "escalated", title: `Needs a person: ${m.subject}`, body: m.evidence.map((x) => `${x.label}: ${x.value ?? x.ref ?? ""}`).join(" · ") }, idempotencyKey: `chief:notify:${m.id}`, reason: "Escalation goes to a person" },
-          { tool: "saveArtifact", args: { id: `ESC-${m.id}`, kind: "escalation", title: m.subject, status: "human_review", data: { from: m.from, evidence: m.evidence, body: m.body ?? "" } }, reason: "Review card" },
-        ],
-      };
+    const tags = m.riskTags ?? [];
+    // Red zones never go to a vote: always a person.
+    if (tags.includes("red_zone")) {
+      return { actions: escalationCard(state, { key: m.id, incidentId: m.incidentId, subject: m.subject, from: m.from, evidence: m.evidence, reasonKind: "red_zone", why: "Red zone: always a person (no vote).", recommendedAction: recommendFor(tags, m.subject), body: m.body }) };
+    }
+    const actions: ToolCall[] = [];
+    const messages: NonNullable<AgentOutput["messages"]> = [];
+    const involved = involvedAgents(state, m.incidentId);
+    const voting = state.agentos.ballots.some((b) => b.incidentId === m.incidentId && b.status === "open");
+    if (!voting && (tags.length > 0 || (involved.length >= 2 && m.type === "propose"))) {
+      actions.push({
+        tool: "openVote",
+        args: { subject: m.subject, riskTags: tags, voters: votersFor(involved, tags), evidence: m.evidence, recommendedAction: recommendFor(tags, m.subject) },
+        idempotencyKey: `chief:vote:${m.incidentId}:${[...tags].sort().join("+") || m.subject}`,
+        reason: tags.length ? `Risk tag(s): ${tags.join(", ")}` : `${involved.length} agents involved`,
+      });
+    } else if (m.type === "escalate") {
+      actions.push(...escalationCard(state, { key: m.id, incidentId: m.incidentId, subject: m.subject, from: m.from, evidence: m.evidence, reasonKind: "agent_request", why: `${m.from} asked for a person.`, recommendedAction: recommendFor(tags, m.subject), body: m.body }));
     }
     if (m.from === "ops" && /surge/i.test(m.subject)) {
-      return {
-        messages: [
-          { to: "policy", type: "propose", subject: "Turn on sale-mode leave rules for the surge window", body: "sale mode leave rules", evidence: m.evidence, confidence: 0.7 },
-          { to: "human", type: "propose", subject: "Approve sale-mode rules and shift offers", evidence: m.evidence, confidence: 0.7 },
-        ],
-      };
+      messages.push(
+        { to: "policy", type: "propose", subject: "Turn on sale-mode leave rules for the surge window", body: "sale mode leave rules", evidence: m.evidence, confidence: 0.7 },
+        { to: "human", type: "propose", subject: "Approve sale-mode rules and shift offers", evidence: m.evidence, confidence: 0.7 },
+      );
     }
-    return {};
+    return { actions, messages };
   },
 };
+
+/** What the review card recommends, by the most serious tag present (visible table). */
+export const RECOMMENDED_ACTIONS: Array<[string, string]> = [
+  ["red_zone", "HR handles this personally; agents take no action."],
+  ["repeat_contact", "HR partner calls the employee today and owns the issue to closure."],
+  ["angry_employee", "HR partner replies personally within 4 working hours."],
+  ["identity_unconfirmed", "Recruiter re-checks identity (with consent) before any offer."],
+  ["sla_missed", "The approver's manager decides today."],
+  ["sale_surge", "Approve sale-mode leave rules and shift offers."],
+  ["emergency_leave", "Keep the provisional approval; HR confirms after the emergency."],
+  ["no_show", "HR decides whether to close the application."],
+  ["insufficient_evidence", "Manager adds evidence before the review is finalised."],
+];
+
+export function recommendFor(tags: string[], fallback: string): string {
+  return RECOMMENDED_ACTIONS.find(([t]) => tags.includes(t))?.[1] ?? fallback;
+}
+
+/** Voters: the agents involved, Policy and Auditor always, and any agent with a rule for one of the tags. */
+export function votersFor(involved: string[], tags: string[]): string[] {
+  const owners = Object.entries(RISK_RULES)
+    .filter(([, t]) => t.rules.some((r) => tags.includes(r.tag)))
+    .map(([id]) => id);
+  return [...new Set([...involved, "policy", "auditor", ...owners])].filter((a) => a !== "chief");
+}
+
+/** Agents that sent or received a message in this incident (the Chief and people excluded). */
+export function involvedAgents(state: AppState, incidentId: string): string[] {
+  const ids = state.agentos.messages.filter((m) => m.incidentId === incidentId).flatMap((m) => [m.from, m.to]);
+  return [...new Set(ids)].filter((id) => id !== "chief" && id !== "human" && id !== "*");
+}
+
+/** The person who should see an escalation: the HR partner of the employee or job involved, else Admin. */
+export function humanFor(state: AppState, incidentId: string): string {
+  const req = requestOfIncident(state, incidentId);
+  if (req) {
+    const company = state.employees.find((e) => e.id === req.employeeId)?.companyId;
+    return state.companies.find((c) => c.id === company)?.hrPartnerId ?? "admin";
+  }
+  const cand = candidateById(incidentId.replace(/^INC-/, "").split("·")[0]!);
+  if (cand) return hrPartnerFor(state, "JOB-1");
+  return "admin";
+}
+
+/** Review card + notification + SIMULATED email + log (metadata only). The voice call is added in Phase 5. */
+function escalationCard(
+  state: AppState,
+  c: { key: string; incidentId: string; subject: string; from: string; evidence: Evidence[]; reasonKind: string; why: string; recommendedAction: string; body?: string; ballot?: Ballot },
+): ToolCall[] {
+  const to = humanFor(state, c.incidentId);
+  const who = to === "admin" ? "Admin" : (state.employees.find((e) => e.id === to)?.name ?? to);
+  const req = requestOfIncident(state, c.incidentId);
+  const b = c.ballot;
+  const data = {
+    subject: c.subject,
+    from: c.from,
+    reasonKind: c.reasonKind,
+    why: c.why,
+    recommendedAction: c.recommendedAction,
+    evidence: c.evidence,
+    votes: b?.votes ?? [],
+    score: b?.score ?? null,
+    threshold: b?.threshold ?? null,
+    ballotId: b?.id ?? null,
+    provisional: b?.provisional ?? !!req?.provisional,
+    assignedTo: to,
+    ...(req ? { requestId: req.id } : {}),
+    body: c.body ?? "",
+    call: { status: "pending" },
+  };
+  return [
+    { tool: "saveArtifact", args: { id: `ESC-${c.key}`, kind: "escalation", title: `Needs a person: ${c.subject}`, status: "human_review", data }, idempotencyKey: `chief:card:${c.key}`, reason: c.why },
+    { tool: "notify", args: { to, kind: "escalated", title: `Needs a person: ${c.subject}`, body: `${c.why} Recommended: ${c.recommendedAction}`, ...(req ? { requestId: req.id } : {}) }, idempotencyKey: `chief:notify:${c.key}`, reason: "A person must see it" },
+    ...(to !== "admin" ? [{ tool: "notify", args: { to: "admin", kind: "escalated", title: `Needs a person: ${c.subject}`, body: `Assigned to ${who}. ${c.why}` }, idempotencyKey: `chief:notify-admin:${c.key}`, reason: "Admin oversight" }] : []),
+    { tool: "email", args: { to: who, subject: `Escalation: ${c.subject}`, ...(req ? { requestId: req.id, employeeId: req.employeeId } : {}) }, idempotencyKey: `chief:mail:${c.key}`, reason: "SIMULATED email" },
+    { tool: "log", args: { action: "Handed to a person", detail: `ESC-${c.key} (${c.incidentId}) → ${who}: ${c.reasonKind}.`, ...(req ? { requestId: req.id } : {}) }, idempotencyKey: `chief:log:${c.key}`, reason: "Audit (metadata only)" },
+  ];
+}
 
 function hrPartnerFor(state: AppState, jobId: string): string {
   const dept = jobById(jobId)?.departmentId;

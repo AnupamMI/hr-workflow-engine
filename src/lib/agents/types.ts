@@ -61,6 +61,55 @@ export interface AgentMessage {
   incidentId: string;
   /** How many messages led to this one within the incident (0 = reacting to a non-message event). */
   hop: number;
+  /** Risk tags (e.g. "angry_employee", "red_zone"). Any tag makes the Chief call a vote (red zones go straight to a person). */
+  riskTags?: string[];
+}
+
+/** One agent's vote. Weight is set by the system (VOTE_WEIGHTS), never by the voter. */
+export interface Vote {
+  agentId: string;
+  /** 0–1; undefined = abstained. */
+  risk?: number;
+  weight: number;
+  reason: string;
+  ts: ISODateTime;
+  abstained?: "chose" | "timeout";
+}
+
+export type BallotOutcome = "autonomous" | "escalate" | "human";
+
+export interface Ballot {
+  id: string;
+  incidentId: string;
+  subject: string;
+  riskTags: string[];
+  voters: string[];
+  votes: Vote[];
+  evidence: Evidence[];
+  recommendedAction: string;
+  /** The request in this incident was approved provisionally, which policy allows. */
+  provisional: boolean;
+  openedAt: ISODateTime;
+  deadline: ISODateTime;
+  status: "open" | "closed";
+  closedAt?: ISODateTime;
+  /** Weighted mean risk of the votes cast. */
+  score?: number;
+  threshold: number;
+  outcome?: BallotOutcome;
+  /** Plain reason for the outcome, e.g. "score 0.76 ≥ threshold 0.70". */
+  why?: string;
+  /** Machine key for the reason: below_threshold | threshold | split | no_quorum. */
+  reasonKind?: string;
+}
+
+export interface AgentSettings {
+  /** Weighted risk at or above this escalates to a person (Admin; default 0.7). */
+  escalateThreshold: number;
+  /** Fewer votes cast than this → a person decides. */
+  quorum: number;
+  /** Voters who have not answered by then abstain. */
+  voteTimeoutMinutes: number;
 }
 
 export interface ToolCall {
@@ -148,6 +197,10 @@ export interface AgentOSState {
   pending: string[];
   policyVersion: string;
   seq: number;
+  ballots: Ballot[];
+  settings: AgentSettings;
 }
+
+export const DEFAULT_AGENT_SETTINGS: AgentSettings = { escalateThreshold: 0.7, quorum: 2, voteTimeoutMinutes: 15 };
 
 export const LIMITS = { messagesPerIncident: 20, hopsPerIncident: 5 } as const;
