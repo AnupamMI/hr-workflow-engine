@@ -1,0 +1,144 @@
+"use client";
+import { addDays, availableBalances, completeTask, dateOf, requestsFor, tasksFor, teamCalendar, type LeaveType } from "@/lib/engine";
+import { DOCUMENT_LABELS, LEAVE_TYPE_LABELS, dateRange, dateTime, shortDate } from "@/lib/format";
+import { useCurrent } from "@/lib/store/hooks";
+import { dispatch, nowISO } from "@/lib/store/store";
+import { RequestList } from "../RequestList";
+import { toast } from "../Toaster";
+import { Badge, Button, ButtonLink, Card, EmptyState, PageHeader } from "../ui";
+
+export function EmployeeDashboard() {
+  const { state, me, ctx } = useCurrent();
+  const today = dateOf(nowISO());
+  const balances = state.balances[me.id] ?? { annual: 0, sick: 0, casual: 0 };
+  const available = availableBalances(state, me.id);
+  const manager = me.managerId ? state.employees.find((e) => e.id === me.managerId) : undefined;
+  const dept = state.departments.find((d) => d.id === me.departmentId);
+  const company = state.companies.find((c) => c.id === me.companyId);
+  const requests = requestsFor(state, me.id).filter((r) => !(r.type === "query" && r.status === "completed" && state.requests.some((c) => c.sourceRequestId === r.id)));
+  const tasks = tasksFor(state, me.id);
+  const openTasks = tasks.filter((t) => t.status === "open");
+  const teamOff = teamCalendar(state, me.id, today, addDays(today, 30));
+  const holidays = state.holidays.filter((h) => h.date >= today).slice(0, 4);
+  const docs = state.documents.filter((d) => d.employeeId === me.id);
+
+  const markDone = (taskId: string, title: string) => {
+    dispatch((s) => completeTask(s, taskId, ctx()));
+    toast({ tone: "success", title: "Task done", body: title });
+  };
+
+  return (
+    <>
+      <PageHeader
+        title={`Hi, ${me.name.split(" ")[0]}`}
+        subtitle={
+          <>
+            {me.title} · {dept?.name}, {company?.name}
+            {manager && <> · Reports to {manager.name}</>}
+            {me.status === "notice" && me.lastDay && <> · <Badge tone="amber">Last day {shortDate(me.lastDay)}</Badge></>}
+          </>
+        }
+        actions={
+          <>
+            <ButtonLink href="/employee/leave">Apply leave</ButtonLink>
+            <ButtonLink href="/employee/document" variant="secondary">Request document</ButtonLink>
+            <ButtonLink href="/employee/ask" variant="secondary">Ask HR</ButtonLink>
+          </>
+        }
+      />
+
+      <div className="mb-6 grid grid-cols-3 gap-3 sm:gap-4">
+        {(Object.keys(LEAVE_TYPE_LABELS) as LeaveType[]).map((t) => {
+          const pending = balances[t] - available[t];
+          return (
+            <div key={t} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+              <p className="text-xs font-medium text-slate-500 sm:text-sm">{LEAVE_TYPE_LABELS[t]} leave</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 sm:text-3xl">{available[t]}</p>
+              <p className="text-xs text-slate-500">
+                days available{pending > 0 && <> · {pending} pending</>}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          <Card title="My requests" action={<span className="text-xs text-slate-500">{requests.length} total</span>}>
+            <RequestList state={state} requests={requests.slice(0, 10)} empty="Nothing yet. Apply for leave or request a document to see the engine at work." />
+          </Card>
+
+          <Card title={`My tasks${openTasks.length ? ` (${openTasks.length} open)` : ""}`}>
+            {tasks.length === 0 ? (
+              <EmptyState>No tasks. Workflows add tasks here, like courses to complete or a laptop to return.</EmptyState>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {tasks.map((t) => (
+                  <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                    <div>
+                      <p className={t.status === "done" ? "text-sm text-slate-400 line-through" : "text-sm text-slate-800"}>{t.title}</p>
+                      <p className="text-xs text-slate-500">
+                        {t.status === "done" ? `Done ${dateTime(t.doneAt!)}` : `Due ${shortDate(t.dueDate)}`} · from {t.requestId}
+                      </p>
+                    </div>
+                    {t.status === "open" && (
+                      <Button size="sm" variant="secondary" onClick={() => markDone(t.id, t.title)}>
+                        Mark done
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+
+        <div className="space-y-4">
+          <Card title="Team leave · next 30 days">
+            {teamOff.length === 0 ? (
+              <p className="text-sm text-slate-500">Nobody in {dept?.name} is off.</p>
+            ) : (
+              <ul className="space-y-2">
+                {teamOff.map((l) => (
+                  <li key={l.requestId} className="flex items-center justify-between gap-2 text-sm">
+                    <span className="text-slate-800">{l.employee.name}</span>
+                    <span className="text-xs text-slate-500">
+                      {dateRange(l.startDate, l.endDate)}
+                      {l.status === "pending" && " · pending"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Card title="Upcoming holidays">
+            <ul className="space-y-2">
+              {holidays.map((h) => (
+                <li key={h.date} className="flex justify-between gap-2 text-sm">
+                  <span className="text-slate-800">{h.name}</span>
+                  <span className="text-xs text-slate-500">{shortDate(h.date)}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+
+          <Card title="My documents">
+            {docs.length === 0 ? (
+              <p className="text-sm text-slate-500">No documents issued yet.</p>
+            ) : (
+              <ul className="space-y-2">
+                {docs.map((d) => (
+                  <li key={d.id} className="flex justify-between gap-2 text-sm">
+                    <span className="text-slate-800">{DOCUMENT_LABELS[d.documentType]}</span>
+                    <span className="text-xs text-slate-500">{dateTime(d.issuedAt)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}
