@@ -24,7 +24,7 @@ export const leaveFormSchema = z
   });
 
 export const documentFormSchema = z.object({
-  documentType: z.enum(["salary_certificate", "experience_letter"], { message: "Choose a document." }),
+  documentType: z.enum(["salary_certificate", "experience_letter", "offer_letter", "relieving_letter", "noc"], { message: "Choose a document." }),
   purpose: z.string().trim().max(200, "Keep the purpose under 200 characters."),
 });
 

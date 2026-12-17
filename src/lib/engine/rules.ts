@@ -234,18 +234,20 @@ export function evaluateDocument(state: AppState, employee: Employee, payload: D
           actual: "off",
         }),
   );
-  if (payload.documentType === "experience_letter" && employee.status === "active") {
+  const type = payload.documentType;
+  if (type === "experience_letter" || type === "relieving_letter") {
+    // Brief: experience and relieving letters always need HR approval; they are generated automatically on approval.
     results.push(
       result(
         "document.eligibility",
         "exception",
-        "Experience letter requested by a current employee — HR should confirm the purpose.",
-        { expected: "on notice or left", actual: "active" },
+        `${type === "experience_letter" ? "Experience" : "Relieving"} letters need HR approval first${employee.status === "active" ? " (requested by a current employee)" : ""}. It is generated automatically once approved.`,
+        { expected: "HR approval", actual: employee.status === "active" ? "active employee" : employee.status.replace("_", " ") },
       ),
     );
-  } else if (payload.documentType === "salary_certificate" && employee.status === "left") {
+  } else if ((type === "salary_certificate" || type === "noc") && employee.status === "left") {
     results.push(
-      result("document.eligibility", "exception", "Salary certificate requested by someone who has left.", {
+      result("document.eligibility", "exception", `${type === "noc" ? "NOC" : "Salary certificate"} requested by someone who has left.`, {
         expected: "active or on notice",
         actual: "left",
       }),

@@ -249,7 +249,15 @@ export interface TimelineEntry {
   status?: RequestStatus;
 }
 
-export type DocumentType = "experience_letter" | "salary_certificate";
+export type DocumentType = "experience_letter" | "salary_certificate" | "offer_letter" | "relieving_letter" | "noc";
+
+export interface DocumentTemplate {
+  title: string;
+  /** Letter text with {{placeholders}}. */
+  body: string;
+  updatedAt?: ISODateTime;
+  updatedBy?: string;
+}
 
 export interface LeavePayload {
   kind: "leave";
@@ -505,6 +513,14 @@ export interface IssuedDocument {
   requestId: string;
   documentType: DocumentType;
   issuedAt: ISODateTime;
+  /** e.g. SNA/HR/2026/0012 */
+  refNo: string;
+  /** e.g. 7KQ3-PX9M; anyone can check it on the Verify page. */
+  verificationCode: string;
+  /** Title and filled text as issued; later template edits don't change it. CTC is masked. */
+  title: string;
+  body: string;
+  companyId: string;
 }
 
 export interface ITAccount {
@@ -570,6 +586,8 @@ export interface AppState {
   tasks: Task[];
   courses: CourseAssignment[];
   documents: IssuedDocument[];
+  /** Letter templates (Admin → Templates). */
+  templates: Record<DocumentType, DocumentTemplate>;
   itAccounts: ITAccount[];
   payroll: PayrollRecord[];
   dismissedSuggestions: string[];

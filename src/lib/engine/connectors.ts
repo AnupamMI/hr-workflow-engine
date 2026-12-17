@@ -15,6 +15,7 @@ import {
   nextId,
   simulatedLatency,
 } from "./internal";
+import { issueDocumentInto } from "./documents";
 import type {
   AppState,
   Employee,
@@ -106,8 +107,8 @@ const handlers: Record<string, StepHandler> = {
   // ---- Documents
   "hris.generateDocument": (state, req, at) => {
     const p = req.payload as DocumentPayload;
-    state.documents.push({ id: nextId(state, "DOC"), employeeId: req.employeeId, requestId: req.id, documentType: p.documentType, issuedAt: at });
-    return `Generated ${p.documentType.replace("_", " ")} PDF.`;
+    const d = issueDocumentInto(state, { employeeId: req.employeeId, requestId: req.id, documentType: p.documentType, purpose: p.purpose }, at);
+    return `Generated ${d.title.toLowerCase()} ${d.refNo}.`;
   },
   "email.sendDocument": (state, req) => `Emailed the document to ${emp(state, req).email}.`,
 
@@ -261,8 +262,8 @@ const handlers: Record<string, StepHandler> = {
     return `Created final settlement task (leave encashment: ${bal?.annual ?? 0} annual days).`;
   },
   "hris.experienceLetter": (state, req, at) => {
-    state.documents.push({ id: nextId(state, "DOC"), employeeId: req.employeeId, requestId: req.id, documentType: "experience_letter", issuedAt: at });
-    return "Generated experience letter, to be released on the last day.";
+    const d = issueDocumentInto(state, { employeeId: req.employeeId, requestId: req.id, documentType: "experience_letter" }, at);
+    return `Generated experience letter ${d.refNo}, to be released on the last day.`;
   },
   "email.farewell": (state, req) => `Sent exit checklist email to ${emp(state, req).email}.`,
 };

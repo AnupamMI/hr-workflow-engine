@@ -43,7 +43,7 @@ const leaveBody = z
 const documentBody = z.object({
   type: z.literal("document"),
   employeeId: id,
-  documentType: z.enum(["salary_certificate", "experience_letter"]),
+  documentType: z.enum(["salary_certificate", "experience_letter", "offer_letter", "relieving_letter", "noc"]),
   purpose: z.string().trim().max(200).optional(),
 });
 

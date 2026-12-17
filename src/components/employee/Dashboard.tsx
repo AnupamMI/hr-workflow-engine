@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { useState } from "react";
 import { addDays, availableBalances, completeTask, dateOf, queueFor, requestsFor, tasksFor, teamCalendar, type LeaveType } from "@/lib/engine";
 import { DOCUMENT_LABELS, LEAVE_TYPE_LABELS, dateRange, dateTime, shortDate } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
@@ -6,6 +8,7 @@ import { dispatch, nowISO } from "@/lib/store/store";
 import { AssignedList } from "../AssignedList";
 import { RequestList } from "../RequestList";
 import { SERIES, ThinSplit } from "../charts";
+import { DocumentDialog } from "../documents/Letter";
 import { HoverPop, PopRow } from "../motion";
 import { toast } from "../Toaster";
 import { Badge, Button, ButtonLink, Card, EmptyState, PageHeader } from "../ui";
@@ -24,6 +27,7 @@ export function EmployeeDashboard() {
   const teamOff = teamCalendar(state, me.id, today, addDays(today, 30));
   const holidays = state.holidays.filter((h) => h.date >= today).slice(0, 4);
   const docs = state.documents.filter((d) => d.employeeId === me.id);
+  const [openDoc, setOpenDoc] = useState<string | null>(null);
   // Managers become handlers when HR is away or the SLA runs out.
   const waitingForMe = queueFor(state, me.id);
 
@@ -46,7 +50,7 @@ export function EmployeeDashboard() {
         actions={
           <>
             <ButtonLink href="/employee/leave">Apply leave</ButtonLink>
-            <ButtonLink href="/employee/document" variant="secondary">Request document</ButtonLink>
+            <ButtonLink href="/employee/document" variant="secondary">Get a document</ButtonLink>
             <ButtonLink href="/employee/ask" variant="secondary">Ask HR</ButtonLink>
           </>
         }
@@ -161,20 +165,34 @@ export function EmployeeDashboard() {
             </ul>
           </Card>
 
-          <Card title="My documents">
+          <Card title="My documents" action={<Link href="/employee/document" className="text-xs font-medium text-indigo-700 hover:underline">Get one</Link>}>
             {docs.length === 0 ? (
               <p className="text-sm text-slate-500">No documents issued yet.</p>
             ) : (
-              <ul className="space-y-2">
-                {docs.map((d) => (
-                  <li key={d.id} className="flex justify-between gap-2 text-sm">
-                    <span className="text-slate-800">{DOCUMENT_LABELS[d.documentType]}</span>
-                    <span className="text-xs text-slate-500">{dateTime(d.issuedAt)}</span>
-                  </li>
-                ))}
+              <ul className="-mx-2 space-y-1" data-testid="my-documents">
+                {docs
+                  .slice()
+                  .reverse()
+                  .map((d) => (
+                    <li key={d.id}>
+                      <button
+                        type="button"
+                        onClick={() => setOpenDoc(d.id)}
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                      >
+                        <span aria-hidden>📄</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-slate-800">{d.title || DOCUMENT_LABELS[d.documentType]}</span>
+                          <span className="block font-mono text-[11px] text-slate-500">{d.refNo}</span>
+                        </span>
+                        <span className="text-xs text-slate-500">{shortDate(d.issuedAt.slice(0, 10))}</span>
+                      </button>
+                    </li>
+                  ))}
               </ul>
             )}
           </Card>
+          <DocumentDialog state={state} doc={docs.find((d) => d.id === openDoc) ?? null} onClose={() => setOpenDoc(null)} />
         </div>
       </div>
     </>

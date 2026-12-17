@@ -8,11 +8,12 @@ import { TYPE_LABELS, dateTime, requestSummary } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
 import { nowISO } from "@/lib/store/store";
 import { HandlerChat } from "./bot/HandlerChat";
+import { DocumentDialog } from "./documents/Letter";
 import { spring } from "./motion";
 import { BigStepper, MergedTimeline, NextTaskCard } from "./RequestStory";
 import { RuleResults } from "./RuleResults";
 import { slaLabel } from "./Sla";
-import { Badge, EmptyState, PageHeader, SimulatedTag, StatusBadge, cx } from "./ui";
+import { Badge, Button, EmptyState, PageHeader, SimulatedTag, StatusBadge, cx } from "./ui";
 import { ActivityLog } from "./workflow";
 
 type TabId = "timeline" | "rules" | "systems";
@@ -22,6 +23,7 @@ export function RequestDetail() {
   const { state, session } = useCurrent();
   const r = state.requests.find((x) => x.id === id);
   const [tab, setTab] = useState<TabId | null>(null);
+  const [showDoc, setShowDoc] = useState(false);
 
   if (!r) {
     return (
@@ -35,6 +37,7 @@ export function RequestDetail() {
   }
 
   const who = state.employees.find((e) => e.id === r.employeeId);
+  const doc = state.documents.find((d) => d.requestId === r.id);
   const calls = state.integrations.filter((i) => i.requestId === r.id);
   const isOwn = session.role === "employee" && r.employeeId === session.employeeId;
   const tabs: Array<{ id: TabId; label: string; count?: number }> = [
@@ -50,6 +53,11 @@ export function RequestDetail() {
         subtitle={`${who?.name ?? (r.payload.kind === "joiner" ? r.payload.name : r.employeeId)} · ${requestSummary(state, r)}`}
         actions={
           <>
+            {doc && (
+              <Button size="sm" onClick={() => setShowDoc(true)} data-testid="view-document">
+                📄 View document
+              </Button>
+            )}
             {r.priority === "urgent" && <Badge tone="red">Urgent</Badge>}
             <StatusBadge status={r.status} humanTouched={r.humanTouched} />
           </>
@@ -57,6 +65,7 @@ export function RequestDetail() {
       />
       {!isOwn && session.role === "employee" && <p className="mb-3 text-xs text-slate-500">Viewing someone else&apos;s request (demo).</p>}
 
+      <DocumentDialog state={state} doc={showDoc ? (doc ?? null) : null} onClose={() => setShowDoc(false)} />
       <BigStepper state={state} request={r} />
       <NextTaskCard state={state} request={r} />
       {r.provisional && <ProvisionalBanner request={r} />}

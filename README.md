@@ -129,6 +129,20 @@ Reminder logic:
 - The clock is a demo clock: "Simulate time passing" moves it forward without waiting.
 - "Simulate events" generates random, realistic requests and decisions; people are from a made-up seed of 30 employees across three companies.
 
+## One-click documents
+
+Employee → **Documents**: one click fills a letter from the employee's record, shows it, and offers **Download PDF**. The PDF is made in the browser with pdf-lib; nothing is uploaded.
+
+| Letter | Rule |
+|---|---|
+| Salary certificate, Offer letter (copy), No objection certificate | Issued at once for current employees |
+| Experience letter, Relieving letter | HR approves first; generated automatically on approval |
+
+- Every letter is a **SAMPLE**: a watermark, a fictional issuer (**Acme Ventures Pvt. Ltd.**, never a real company's letterhead), "Authorised signatory (sample)", and masked CTC (`₹12,XX,XXX`).
+- Each letter gets a reference number (`ACV/HR/2026/0012`) and a verification code that anyone can check on **/verify**.
+- Issued letters are listed under **My documents** and can be opened from the request page. The activity log records the reference number only, never the letter text.
+- Admin → **Templates**: edit the text with `{{placeholders}}` (`name`, `employeeId`, `role`, `department`, `company`, `city`, `joinedOn`, `lastDay`, `ctcMasked`, `purpose`, `date`, `refNo`) and a live preview; unknown placeholders are flagged. Letters already issued keep their text.
+
 ## Stateless API
 
 A small REST API over the same engine. The server keeps nothing: each call starts from the seeded demo data, or from the `state` you send back from an earlier call. Nothing is logged. The **API** page (`/api-docs`, Admin menu) has Try-it buttons.
@@ -160,6 +174,7 @@ curl -X POST localhost:3000/api/requests -H "content-type: application/json" \
 | Motion (framer-motion) | Animations | MIT |
 | Zod 4 | Form, saved-data and API validation | MIT |
 | Mermaid | Workflow diagram | MIT |
+| pdf-lib | Sample letters as PDF, made in the browser | MIT |
 | Geist font | Typeface | SIL OFL 1.1 |
 | Vitest, ESLint | Tests and code checks (dev only) | MIT |
 | Playwright (playwright-core) | Browser checks during development (not shipped) | Apache-2.0 |

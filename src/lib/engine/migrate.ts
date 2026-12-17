@@ -5,7 +5,9 @@ import { z } from "zod";
 import { defaultFrustrationKeywords, defaultSensitiveTopics } from "@/data/bot";
 import { policyFaqs } from "@/data/policy";
 import { SCHEMA_VERSION, createSeedState } from "./seed";
-import type { AppState } from "./types";
+import { DEFAULT_TEMPLATES } from "@/data/documentTemplates";
+import { issueDocumentInto } from "./documents";
+import type { AppState, DocumentType } from "./types";
 
 const id = z.string().min(1);
 const iso = z.string().min(10);
@@ -46,7 +48,8 @@ export const appStateSchema = z.looseObject({
   integrations: z.array(z.unknown()),
   tasks: z.array(z.looseObject({ id, requestId: z.string(), assignee: z.string() })),
   courses: z.array(z.unknown()),
-  documents: z.array(z.looseObject({ employeeId: z.string() })),
+  documents: z.array(z.looseObject({ employeeId: z.string(), refNo: z.string(), verificationCode: z.string(), body: z.string() })),
+  templates: z.record(z.string(), z.looseObject({ title: z.string(), body: z.string() })),
   itAccounts: z.array(z.looseObject({ employeeId: z.string() })),
   payroll: z.array(z.looseObject({ employeeId: z.string() })),
   dismissedSuggestions: z.array(z.string()),
@@ -85,6 +88,18 @@ const MIGRATIONS: Record<number, (s: Raw) => Raw> = {
     })),
   }),
 };
+
+/** v4 → v5: letter templates; issued documents get a reference number, verification code and their text. */
+function migrateDocuments(s: Raw): Raw {
+  const next = { ...s, schemaVersion: 5, templates: structuredClone(DEFAULT_TEMPLATES), documents: [] as unknown[] } as unknown as AppState;
+  for (const d of (s.documents as Array<{ employeeId: string; requestId: string; documentType: DocumentType; issuedAt: string; id: string }>) ?? []) {
+    const req = (s.requests as Array<{ id: string; payload?: { purpose?: string } }>).find((r) => r.id === d.requestId);
+    const issued = issueDocumentInto(next, { employeeId: d.employeeId, requestId: d.requestId, documentType: d.documentType, purpose: req?.payload?.purpose }, d.issuedAt);
+    issued.id = d.id; // keep the old id
+  }
+  return next as unknown as Raw;
+}
+MIGRATIONS[4] = migrateDocuments;
 
 export const OLDEST_MIGRATABLE = Math.min(...Object.keys(MIGRATIONS).map(Number));
 

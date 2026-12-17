@@ -20,3 +20,4 @@ export * from "./lifecycle";
 export * from "./steps";
 export * from "./demo";
 export * from "./calls";
+export * from "./documents";

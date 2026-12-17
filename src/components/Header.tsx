@@ -24,7 +24,7 @@ export const NAV: Record<Role, Array<{ href: string; label: string }>> = {
   employee: [
     { href: "/", label: "My dashboard" },
     { href: "/employee/leave", label: "Apply leave" },
-    { href: "/employee/document", label: "Request document" },
+    { href: "/employee/document", label: "Documents" },
     { href: "/employee/ask", label: "Ask HR" },
     { href: "/how-it-works", label: "How it works" },
     { href: "/about", label: "About" },
@@ -43,6 +43,7 @@ export const NAV: Record<Role, Array<{ href: string; label: string }>> = {
     { href: "/", label: "Overview" },
     { href: "/admin/log", label: "Activity log" },
     { href: "/admin/bot", label: "Help bot" },
+    { href: "/admin/templates", label: "Templates" },
     { href: "/api-docs", label: "API" },
     { href: "/how-it-works", label: "How it works" },
     { href: "/about", label: "About" },

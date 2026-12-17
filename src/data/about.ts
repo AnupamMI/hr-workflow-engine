@@ -15,6 +15,7 @@ export const RUNTIME_TOOLS: Tool[] = [
   { name: "Motion (framer-motion)", use: "Animations: stepper, toasts, popovers, charts", licence: "MIT" },
   { name: "Zod 4", use: "Form, saved-data and API input validation", licence: "MIT" },
   { name: "Mermaid", use: "The workflow diagram on “How it works”", licence: "MIT" },
+  { name: "pdf-lib", use: "Sample letters as PDF, made in your browser (nothing is uploaded)", licence: "MIT" },
   { name: "Geist font", use: "Typeface (via next/font)", licence: "SIL OFL 1.1" },
 ];
 

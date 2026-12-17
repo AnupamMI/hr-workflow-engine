@@ -43,6 +43,9 @@ export const LEAVE_TYPE_LABELS = { annual: "Annual", sick: "Sick", casual: "Casu
 export const DOCUMENT_LABELS = {
   experience_letter: "Experience letter",
   salary_certificate: "Salary certificate",
+  offer_letter: "Offer letter (copy)",
+  relieving_letter: "Relieving letter",
+  noc: "No objection certificate",
 } as const;
 
 /** One-line description of what a request is about. */
