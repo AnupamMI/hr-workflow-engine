@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { awaitingPerson, computeMetrics, countedRequests, formatDuration, nextTask, queueFor, type AppState, type HRRequest } from "@/lib/engine";
+import { awaitingPerson, computeMetrics, countedRequests, formatDuration, groupQueue, nextTask, queueFor, type AppState, type HRRequest, type QueueGroupKey } from "@/lib/engine";
 import { TYPE_LABELS, dateTime, requestSummary } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
 import { nowISO } from "@/lib/store/store";
@@ -59,14 +59,33 @@ function TaskItem({ state, request: r }: { state: AppState; request: HRRequest }
   );
 }
 
+const GROUP_STYLE: Record<QueueGroupKey, { icon: string; className: string }> = {
+  overdue: { icon: "⏰", className: "bg-rose-50 text-rose-800 ring-rose-200" },
+  today: { icon: "📅", className: "bg-amber-50 text-amber-900 ring-amber-200" },
+  later: { icon: "🗂️", className: "bg-slate-50 text-slate-700 ring-slate-200" },
+};
+
+/** A queue grouped Overdue / Due today / Later; urgent first inside each group. */
 function TaskList({ state, requests, empty }: { state: AppState; requests: HRRequest[]; empty: string }) {
   if (!requests.length) return <EmptyState>{empty}</EmptyState>;
+  const groups = groupQueue(state, requests, nowISO());
   return (
-    <ul className="divide-y divide-slate-100">
-      {requests.map((r) => (
-        <TaskItem key={r.id} state={state} request={r} />
+    <div className="space-y-4">
+      {groups.map((g) => (
+        <section key={g.key} aria-label={`${g.label}: ${g.requests.length}`} data-testid={`group-${g.key}`}>
+          <h3 className={cx("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset", GROUP_STYLE[g.key].className)}>
+            <span aria-hidden>{GROUP_STYLE[g.key].icon}</span>
+            {g.label}
+            <span className="tabular-nums opacity-70">· {g.requests.length}</span>
+          </h3>
+          <ul className="divide-y divide-slate-100">
+            {g.requests.map((r) => (
+              <TaskItem key={r.id} state={state} request={r} />
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </div>
   );
 }
 
@@ -97,9 +116,7 @@ function ManagerHome() {
 function HRHome() {
   const { state, actor } = useCurrent();
   const mine = queueFor(state, actor.id);
-  const waiting = state.requests
-    .filter(awaitingPerson)
-    .sort((a, b) => Number(b.priority === "urgent") - Number(a.priority === "urgent") || (a.slaDueAt ?? "~").localeCompare(b.slaDueAt ?? "~"));
+  const waiting = state.requests.filter(awaitingPerson);
   return (
     <>
       <PageHeader

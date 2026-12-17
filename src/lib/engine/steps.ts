@@ -4,7 +4,7 @@
 // Leave:   1 Submitted (employee) → 2 Rules check (system) → 3 Manager approval (manager, unless the rules
 //          decide) → 4 HR records it: update balance + notify (HR) → Completed
 // Others:  1 Submitted → 2 Rules check → 3 Approval (HR, only if a rule flags it) → 4 System actions → Completed
-import { addMs, diffMs } from "./dates";
+import { addMs, dateOf, diffMs } from "./dates";
 import { getEmployee } from "./internal";
 import { APPROVER_ROLE_LABELS, approverChain } from "./routing";
 import { slaHours } from "./risk";
@@ -189,4 +189,36 @@ export function nextTask(state: AppState, req: HRRequest, now?: ISODateTime): Ne
 /** Due date an upcoming step would get if it started at `at`. */
 export function dueFrom(state: AppState, at: ISODateTime, hours = slaHours(state, "normal")): ISODateTime {
   return addMs(at, hours * HOUR);
+}
+
+export type QueueGroupKey = "overdue" | "today" | "later";
+
+export interface QueueGroup {
+  key: QueueGroupKey;
+  label: string;
+  requests: HRRequest[];
+}
+
+const GROUP_LABELS: Record<QueueGroupKey, string> = { overdue: "Overdue", today: "Due today", later: "Later" };
+
+/**
+ * Split a queue by when the current step is due: Overdue (past due), Due today (India calendar day), Later.
+ * Within each group urgent requests come first, then the earliest due. Empty groups are left out.
+ */
+export function groupQueue(state: AppState, requests: HRRequest[], now: ISODateTime): QueueGroup[] {
+  const today = dateOf(now);
+  const due = (r: HRRequest) => nextTask(state, r, now)?.dueAt ?? r.slaDueAt;
+  const groups: Record<QueueGroupKey, HRRequest[]> = { overdue: [], today: [], later: [] };
+  for (const r of requests) {
+    const d = due(r);
+    // Overdue first: an escalated step can be overdue with no due date of its own left.
+    const overdue = !!nextTask(state, r, now)?.overdue || (!!d && d <= now);
+    const key: QueueGroupKey = overdue ? "overdue" : d && dateOf(d) === today ? "today" : "later";
+    groups[key].push(r);
+  }
+  const order = (a: HRRequest, b: HRRequest) =>
+    Number(b.priority === "urgent") - Number(a.priority === "urgent") || (due(a) ?? "~").localeCompare(due(b) ?? "~");
+  return (Object.keys(groups) as QueueGroupKey[])
+    .filter((k) => groups[k].length)
+    .map((k) => ({ key: k, label: GROUP_LABELS[k], requests: groups[k].sort(order) }));
 }
