@@ -72,7 +72,7 @@ export function Office() {
   };
 
   const ballots: Ballot[] = run ? os.ballots.filter((b) => os.events.findIndex((e) => e.type === "vote.opened" && e.payload.ballotId === b.id) >= run.since) : os.ballots.slice(-4);
-  const queue = os.artifacts.filter((a) => a.status === "human_review" && ["escalation", "candidate_report", "doc_check"].includes(a.kind));
+  const queue = os.artifacts.filter((a) => a.status === "human_review" && ["escalation", "candidate_report", "doc_check", "policy_gap"].includes(a.kind));
   const metrics = agentMetrics(state);
 
   return (
@@ -270,16 +270,16 @@ function EscalationCard({ a, role }: { a: Artifact; role: string }) {
 }
 
 function PipelineCard({ a }: { a: Artifact }) {
-  const href = a.kind === "candidate_report" ? `/hiring/report?c=${String(a.data.candidateId)}` : undefined;
+  const href = a.kind === "candidate_report" ? `/hiring/report?c=${String(a.data.candidateId)}` : a.kind === "policy_gap" ? "/policy#gaps" : undefined;
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
       <span>
         <span className="font-medium text-slate-900">{a.title}</span>
-        <span className="block text-xs text-slate-500">{a.kind === "doc_check" ? "Document check · HR signs off" : "Candidate report · HR decides"}</span>
+        <span className="block text-xs text-slate-500">{a.kind === "doc_check" ? "Document check · HR signs off" : a.kind === "policy_gap" ? "Policy gap · HR approves a clause" : "Candidate report · HR decides"}</span>
       </span>
       {href ? (
         <Link className="text-xs text-indigo-700 underline" href={href}>
-          Open report
+          {a.kind === "policy_gap" ? "Review clauses" : "Open report"}
         </Link>
       ) : (
         <Button size="sm" variant="secondary" onClick={() => raiseAgentEvent("pipeline.signoff", { artifactId: a.id, decision: "approve", role: "hr" }, a.incidentId)}>

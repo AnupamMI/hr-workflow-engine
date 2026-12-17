@@ -4,6 +4,7 @@ import { addDays, dateOf, nextWorkingDay } from "@/lib/engine/dates";
 import type { AppState, ISODateTime } from "@/lib/engine/types";
 import { raise, type ExternalEvent } from "./external";
 import { hiringIncident } from "./roster/hiring";
+import { GAP_QUESTIONS } from "@/data/agentos/gaps";
 
 type Payload = Record<string, unknown>;
 
@@ -126,6 +127,18 @@ export const SCENARIOS: Scenario[] = [
     ],
     humanStep: "Priya opens Monday brief (Manager menu), approves or rejects Kavya's leave, and adds a 1:1 topic in one click.",
     shows: ["agents resolve"],
+  },
+  {
+    id: 8,
+    title: "Policy gap detector",
+    summary:
+      "The bot couldn't answer 8 questions this week. Helpdesk stores them masked, without who asked. In the weekly review the Policy agent clusters them by TF-IDF similarity: 3+ alike is a gap (here: working from another city, paternity leave), each with a draft clause. HR fills in the blanks and approves: a new policy version, and the bot answers from then on.",
+    steps: [
+      { label: "This week: 8 questions the bot couldn't answer", event: { type: "bot.unanswered", incidentId: "INC-GAPS", payload: { questions: GAP_QUESTIONS } } },
+      { label: "Weekly policy gap review", event: { type: "policy.gap_review", incidentId: "INC-GAPS", payload: {} } },
+    ],
+    humanStep: "HR opens Policy → Gaps, fills in the [brackets] of a draft clause and approves it; the Help bot answers it from the new version.",
+    shows: ["human sign-off"],
   },
 ];
 

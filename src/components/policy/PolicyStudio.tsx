@@ -13,6 +13,7 @@ import {
   POLICY_FIELDS,
   SIM_OUTCOME_LABELS,
   activeVersion,
+  diffClauses,
   diffOverrides,
   diffRules,
   exceptionStatus,
@@ -36,6 +37,7 @@ import { useCurrent } from "@/lib/store/hooks";
 import { dispatch, setSession } from "@/lib/store/store";
 import { SERIES, TableView } from "../charts";
 import { toast } from "../Toaster";
+import { GapsCard } from "./GapsCard";
 import { Badge, Button, Card, EmptyState, Field, PageHeader, Tip, cx, inputClass } from "../ui";
 
 const SIM_SIZES = [10, 25, 50, 100];
@@ -53,6 +55,8 @@ export function PolicyStudio() {
   const golden = useMemo(() => runGoldenAll(draft, ov, state.companies), [draft, ov, state.companies]);
   const sim = useMemo(() => simulatePolicy(state, draft, simN, ov), [state, draft, simN, ov]);
   const companyName = (id: string) => state.companies.find((c) => c.id === id)?.name ?? id;
+  const changeLabel = (c: { path: string; label: string }) =>
+    c.path.startsWith("clause:") ? c.label : c.path.includes(":") ? `${companyName(c.path.split(":")[0]!)} · ${c.label.split(" · ").slice(1).join(" · ")}` : c.label;
   const reset = (rules: PolicyRules, overrides?: PolicyOverrides) => {
     setDraft(structuredClone(rules));
     setOv(structuredClone(overrides ?? {}));
@@ -146,7 +150,7 @@ export function PolicyStudio() {
             <p className="text-sm text-slate-700" data-testid="draft-diff">
               {changes.length ? (
                 <>
-                  <strong>{changes.length} change{changes.length > 1 ? "s" : ""}:</strong> {changes.map((c) => `${c.path.includes(":") ? `${companyName(c.path.split(":")[0]!)} · ${c.label.split(" · ").slice(1).join(" · ")}` : c.label} ${showValue(c.from)} → ${showValue(c.to)}`).join("; ")}
+                  <strong>{changes.length} change{changes.length > 1 ? "s" : ""}:</strong> {changes.map((c) => `${changeLabel(c)} ${showValue(c.from)} → ${showValue(c.to)}`).join("; ")}
                 </>
               ) : (
                 "No changes yet: edit a value to see its effect."
@@ -193,7 +197,7 @@ export function PolicyStudio() {
         <ol className="space-y-3" data-testid="versions">
           {[...state.policyBook.versions].reverse().map((v, i, list) => {
             const prev = list[i + 1];
-            const diff = prev ? [...diffRules(prev.rules, v.rules), ...diffOverrides(prev.overrides, v.overrides)] : [];
+            const diff = prev ? [...diffRules(prev.rules, v.rules), ...diffOverrides(prev.overrides, v.overrides), ...diffClauses(prev.clauses, v.clauses)] : [];
             return (
               <li key={v.id} className="rounded-xl bg-white/60 p-3 ring-1 ring-slate-900/5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -215,7 +219,7 @@ export function PolicyStudio() {
                   <ul className="mt-1 text-xs text-slate-600">
                     {diff.map((c) => (
                       <li key={c.path}>
-                        {c.path.includes(":") ? `${companyName(c.path.split(":")[0]!)} · ${c.label.split(" · ").slice(1).join(" · ")}` : c.label}: <span className="line-through decoration-rose-400">{showValue(c.from)}</span> → <strong>{showValue(c.to)}</strong>
+                        {changeLabel(c)}: <span className="line-through decoration-rose-400">{showValue(c.from)}</span> → <strong>{showValue(c.to)}</strong>
                       </li>
                     ))}
                   </ul>
@@ -227,6 +231,7 @@ export function PolicyStudio() {
       </Card>
 
       <ExceptionLedger />
+      <GapsCard />
     </>
   );
 }

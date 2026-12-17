@@ -8,6 +8,9 @@ import type { AppState } from "@/lib/engine/types";
 import { MIN_STAFFING_SHARE, SHIFT_ROSTER } from "@/data/agentos/ops";
 import type { Agent, Evidence, ToolCall } from "../types";
 import { opsGaps } from "./core";
+import { GAP_MIN_QUESTIONS } from "@/data/agentos/gaps";
+import { detectGaps, recordGapQuestionInto } from "@/lib/policy/gaps";
+import { mutate, registerTool } from "../tools";
 import { managersWithTeams, mondayBrief } from "@/lib/brief/monday";
 import { addDaysISO, departmentHead, findEmployeeByName, hasAny, str } from "./shared";
 
@@ -58,9 +61,34 @@ export const policyAgent: Agent = {
   color: "#6a4ce2",
   brief: "#6",
   role: "Answers from policy with citations; refuses unknowns; red zones always go to a person.",
-  subscribes: ["policy.question", "agent.message", "request.status_changed"],
+  subscribes: ["policy.question", "agent.message", "request.status_changed", "policy.gap_review"],
   allowedTools: ["saveArtifact", "notify"],
   handle(e, ctx) {
+    if (e.type === "policy.gap_review") {
+      // Weekly: cluster questions nobody could answer (TF-IDF); 3+ similar questions = a policy gap with a draft clause.
+      const state = ctx.state as AppState;
+      const gaps = detectGaps(state);
+      const open = (state.policyBook.gaps?.questions ?? []).filter((q) => !q.resolvedBy).length;
+      if (!gaps.length) return { messages: [{ to: "chief", type: "inform", subject: `Gap review: no gaps (${open} open questions, none with ${GAP_MIN_QUESTIONS}+ alike)`, evidence: [], confidence: 1 }] };
+      const hr = state.companies[0]?.hrPartnerId ?? "hr";
+      return {
+        actions: [
+          {
+            tool: "saveArtifact",
+            args: {
+              id: `GAPS-${e.id}`,
+              kind: "policy_gap",
+              title: `Policy gaps: ${gaps.map((g) => `${g.draft.title} (${g.questions.length} questions)`).join(", ")}`,
+              status: "human_review",
+              data: { gapIds: gaps.map((g) => g.id), gaps: gaps.map((g) => ({ id: g.id, title: g.draft.title, questions: g.questions.length, topTerms: g.topTerms, cohesion: g.cohesion })) },
+            },
+            reason: "HR fills in and approves a clause",
+          },
+          { tool: "notify", args: { to: hr, kind: "task", title: `${gaps.length} policy gap${gaps.length > 1 ? "s" : ""} found`, body: "Questions the bot couldn't answer cluster together. Review the draft clauses on the Policy page." }, reason: "Ask HR", idempotencyKey: `gaps:notify:${gaps.map((g) => g.id).join(",")}` },
+        ],
+        messages: [{ to: "chief", type: "propose", subject: `${gaps.length} policy gap${gaps.length > 1 ? "s" : ""}: draft clause${gaps.length > 1 ? "s" : ""} for HR`, evidence: gaps.map((g) => ({ label: g.draft.title, value: `${g.questions.length} similar questions; top terms ${g.topTerms.join(", ")}; cohesion ${g.cohesion}` })), confidence: 0.8 }],
+      };
+    }
     if (e.type === "request.status_changed") {
       // Provisional approval is only possible where policy allows it (urgent leave, not high risk). Report it,
       // with the sale-surge context if the Ops forecast shows short shifts, so the Chief can put it to a vote.
@@ -153,9 +181,16 @@ export const helpdeskAgent: Agent = {
   color: "#00b894",
   brief: "#9",
   role: "Categorises tickets (HR / IT / Payroll / Facilities) with visible rules, sets priority, routes.",
-  subscribes: ["helpdesk.ticket"],
-  allowedTools: ["createTask", "saveArtifact", "notify"],
+  subscribes: ["helpdesk.ticket", "bot.unanswered"],
+  allowedTools: ["createTask", "saveArtifact", "notify", "policy.recordQuestion"],
   handle(e, ctx) {
+    if (e.type === "bot.unanswered") {
+      const qs = Array.isArray(e.payload.questions) ? (e.payload.questions as unknown[]).filter((q): q is string => typeof q === "string").slice(0, 10) : [];
+      return {
+        actions: qs.map((q, i) => ({ tool: "policy.recordQuestion", args: { text: q }, reason: "Keep for the gap review (masked, no one's name)", idempotencyKey: `gapq:${e.id}:${i}` })),
+        messages: [{ to: "policy", type: "inform", subject: `${qs.length} questions the bot couldn't answer this week`, evidence: [{ label: "Stored", value: "Text only, masked, without who asked" }], confidence: 1 }],
+      };
+    }
     const text = str(e, "text");
     const ticketId = str(e, "ticketId") || e.id;
     const employeeId = str(e, "employeeId");
@@ -434,3 +469,12 @@ export const analystAgent: Agent = {
 };
 
 export { PULSE_MIN_SAMPLE };
+
+registerTool("policy.recordQuestion", (state, args, ctx) =>
+  mutate(state, (s) => {
+    const before = s.policyBook.gaps?.questions.length ?? 0;
+    recordGapQuestionInto(s, typeof args.text === "string" ? args.text : "", ctx.now, "scenario");
+    return (s.policyBook.gaps?.questions.length ?? 0) > before ? "Question stored (masked)" : "Already stored";
+  }),
+);
+

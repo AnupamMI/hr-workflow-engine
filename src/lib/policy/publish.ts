@@ -4,7 +4,8 @@ import { updateRuleConfig, type RuleConfigPatch } from "@/lib/engine/engine";
 import type { AppState, EngineContext } from "@/lib/engine/types";
 import { goldenSummary, runGoldenAll } from "./golden";
 import type { PolicyOverrides, PolicyRules } from "./types";
-import { OVERRIDABLE, activeVersion, diffOverrides, diffRules } from "./versions";
+import { OVERRIDABLE, activeVersion, clausesInForce, diffClauses, diffOverrides, diffRules } from "./versions";
+import { syncClauseFaqsInto } from "./gaps";
 
 function patchFor(from: PolicyRules, to: PolicyRules): RuleConfigPatch {
   const patch: Record<string, Record<string, number | boolean>> = {};
@@ -26,11 +27,12 @@ function cleanOverrides(prev: AppState, ov: PolicyOverrides): PolicyOverrides {
   return out;
 }
 
-function apply(prev: AppState, rules: PolicyRules, overrides: PolicyOverrides, ctx: EngineContext, note: string, rollbackOf?: string): AppState {
+function apply(prev: AppState, rules: PolicyRules, overrides: PolicyOverrides, ctx: EngineContext, note: string, rollbackOf?: string, clauses?: string[]): AppState {
   const golden = goldenSummary(runGoldenAll(rules, overrides, prev.companies));
   if (golden.failed.length) throw new Error(`Blocked: golden scenario${golden.failed.length > 1 ? "s" : ""} ${golden.failed.join(", ")} fail${golden.failed.length > 1 ? "" : "s"}.`);
   const withOverrides = structuredClone(prev);
   withOverrides.policyBook.overrides = overrides;
+  if (clauses) syncClauseFaqsInto(withOverrides, clauses, `v${Math.max(...prev.policyBook.versions.map((v) => v.n)) + 1}`);
   return updateRuleConfig(withOverrides, patchFor(activeVersion(prev).rules, rules), ctx, note, { golden, ...(rollbackOf ? { rollbackOf } : {}) });
 }
 
@@ -50,9 +52,10 @@ export function rollbackPolicy(prev: AppState, versionId: string, ctx: EngineCon
   const target = prev.policyBook.versions.find((v) => v.id === versionId);
   if (!target) throw new Error(`Unknown version ${versionId}`);
   const ov = target.overrides ?? {};
-  if (!diffRules(activeVersion(prev).rules, target.rules).length && !diffOverrides(prev.policyBook.overrides, ov).length) throw new Error(`The active rules already match ${versionId}.`);
+  const cl = target.clauses ?? [];
+  if (!diffRules(activeVersion(prev).rules, target.rules).length && !diffOverrides(prev.policyBook.overrides, ov).length && !diffClauses(clausesInForce(prev), cl).length) throw new Error(`The active rules already match ${versionId}.`);
   try {
-    return apply(prev, target.rules, ov, ctx, `Rollback to ${versionId}`, versionId);
+    return apply(prev, target.rules, ov, ctx, `Rollback to ${versionId}`, versionId, cl);
   } catch (err) {
     throw new Error((err as Error).message.replace("Blocked:", `Blocked: ${versionId}`));
   }

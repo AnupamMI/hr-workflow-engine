@@ -24,6 +24,8 @@ export interface PolicyVersion {
   rollbackOf?: string;
   /** Company overrides of the group rules at this version. */
   overrides?: PolicyOverrides;
+  /** Policy clauses in force at this version (from the gap detector). */
+  clauses?: string[];
 }
 
 /** companyId → setting path → value. Anything not listed is inherited from the group (AceVector) rules. */
@@ -49,4 +51,6 @@ export interface PolicyBook {
   exceptions: PolicyException[];
   /** Active company overrides (multi-company inheritance). */
   overrides?: PolicyOverrides;
+  /** Unanswered questions and approved clauses (policy gap detector). */
+  gaps?: import("./gaps").GapsState;
 }

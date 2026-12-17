@@ -166,7 +166,7 @@ export const FEATURES: Array<{ feature: string; status: Status; where?: string }
   { feature: "Optional LLM phrasing (none | groq | local), masked", status: "Built" },
   { feature: "Manager Monday brief: who's off, approvals waiting, team pulse (hidden below 5 responses), budget, 1:1 topics with evidence, one-click actions; Scenario 7", status: "Built", where: "/brief" },
   { feature: "Compliance calendar (synthetic filings, certificate expiries, policy acknowledgements) with agent reminders and overdue tasks; audit pack in one click (HTML or PDF; decisions, policy versions, exceptions without reasons, hash-chain check)", status: "Built", where: "/compliance" },
-  { feature: "Policy gap detector (clusters unanswered questions → draft clause)", status: "Designed" },
+  { feature: "Policy gap detector: unanswered bot questions (masked, no one's name) clustered by TF-IDF → draft clause from a template → HR fills in and approves → new policy version → the bot answers; Scenario 8", status: "Built", where: "/policy#gaps" },
   { feature: "Self-healing workflows (never bypass red zones)", status: "Designed" },
   { feature: "Describe a process → tested workflow", status: "Designed" },
   { feature: "Agent red-team report card", status: "Designed" },

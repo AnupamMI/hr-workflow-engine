@@ -16,6 +16,7 @@ import { availableBalances, requestsFor } from "./queries";
 import { APPROVER_ROLE_LABELS } from "./routing";
 import { evaluateDocument, evaluateLeave } from "./rules";
 import { slaHours } from "./risk";
+import { recordGapQuestionInto } from "@/lib/policy/gaps";
 import type {
   AppState,
   BotIntent,
@@ -360,9 +361,13 @@ function respond(state: AppState, conv: Conversation, msg: ChatMessage, chip: Ch
   const u: Understanding = chip ? { intent: chipIntent(chip), confidence: 1, score: 99 } : detectIntent(text, cfg.faqs);
   msg.intent = u.intent;
   if (u.intent === "unknown") {
+    if (!chip) recordGapQuestionInto(state, text, ctx.now, "bot"); // masked, without who asked (policy gap detector)
     return fail(state, conv, ctx, "Sorry, I don't know how to help with that, and I don't want to guess. You can pick an option below or talk to a person.");
   }
-  if (u.confidence < cfg.confidenceThreshold) return handoff(state, conv, "low_confidence", ctx);
+  if (u.confidence < cfg.confidenceThreshold) {
+    if (!chip) recordGapQuestionInto(state, text, ctx.now, "bot");
+    return handoff(state, conv, "low_confidence", ctx);
+  }
 
   switch (u.intent) {
     case "greeting":
@@ -524,6 +529,7 @@ function answerPolicy(state: AppState, conv: Conversation, text: string, faq: Fa
   }
   const match = faq ?? bestFaq(text, state.bot.faqs).faq;
   if (!match) {
+    recordGapQuestionInto(state, text, ctx.now, "bot");
     return fail(state, conv, ctx, "I don't know — I couldn't find that in the HR policy, and I won't guess. Would you like to talk to a person?");
   }
   botSay(state, conv, at, `${renderFaq(match, state, at)}\n\nSource: ${match.section}`, {

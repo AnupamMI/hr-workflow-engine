@@ -45,15 +45,15 @@ export function setPath(rules: PolicyRules, path: string, value: number | boolea
 export interface RuleChange {
   path: string;
   label: string;
-  from: number | boolean | "inherit";
-  to: number | boolean | "inherit";
+  from: number | boolean | string;
+  to: number | boolean | string;
 }
 
 export function diffRules(a: PolicyRules, b: PolicyRules): RuleChange[] {
   return POLICY_FIELDS.filter((f) => getPath(a, f.path) !== getPath(b, f.path)).map((f) => ({ path: f.path, label: f.label, from: getPath(a, f.path), to: getPath(b, f.path) }));
 }
 
-export const showValue = (v: number | boolean | "inherit") => (typeof v === "boolean" ? (v ? "on" : "off") : String(v));
+export const showValue = (v: number | boolean | string) => (typeof v === "boolean" ? (v ? "on" : "off") : String(v));
 
 /** Settings a company may set for itself; everything else always comes from the group. */
 export const OVERRIDABLE = ["leave.autoApproveMaxDays", "leave.teamClashLimit", "leave.minNoticeDays", "documents.autoIssue"];
@@ -83,6 +83,15 @@ export function diffOverrides(a: PolicyOverrides = {}, b: PolicyOverrides = {}):
   return out;
 }
 
+/** Clause ids whose answers are in the bot (FAQ ids "CL-<clause>"). */
+export const clausesInForce = (state: AppState) => state.bot.faqs.filter((f) => f.id.startsWith("CL-")).map((f) => f.id.slice(3)).sort();
+
+export function diffClauses(a: string[] = [], b: string[] = []): RuleChange[] {
+  const out: RuleChange[] = [];
+  for (const id of [...new Set([...a, ...b])].sort()) if (a.includes(id) !== b.includes(id)) out.push({ path: `clause:${id}`, label: `Clause ${id}`, from: a.includes(id) ? "in force" : "none", to: b.includes(id) ? "in force" : "removed" });
+  return out;
+}
+
 export function activeVersion(state: AppState): PolicyVersion {
   const book = state.policyBook;
   return book.versions.find((v) => v.id === book.active) ?? book.versions[book.versions.length - 1]!;
@@ -97,10 +106,11 @@ export function recordVersionInto(state: AppState, ctx: EngineContext, note: str
   const rules = rulesOf(state.config);
   const active = activeVersion(state);
   const overrides = structuredClone(state.policyBook.overrides ?? {});
-  const changes = [...diffRules(active.rules, rules), ...diffOverrides(active.overrides, overrides)];
+  const clauses = clausesInForce(state);
+  const changes = [...diffRules(active.rules, rules), ...diffOverrides(active.overrides, overrides), ...diffClauses(active.clauses, clauses)];
   if (!changes.length) return undefined;
   const n = Math.max(...state.policyBook.versions.map((v) => v.n)) + 1;
-  const v: PolicyVersion = { id: `v${n}`, n, rules, at: ctx.now, by: ctx.actor.name, note, ...(Object.keys(overrides).length ? { overrides } : {}), ...meta };
+  const v: PolicyVersion = { id: `v${n}`, n, rules, at: ctx.now, by: ctx.actor.name, note, ...(Object.keys(overrides).length ? { overrides } : {}), ...(clauses.length ? { clauses } : {}), ...meta };
   state.policyBook.versions.push(v);
   state.policyBook.active = v.id;
   state.agentos.policyVersion = v.id; // agents pin new incidents to it; running incidents keep theirs
