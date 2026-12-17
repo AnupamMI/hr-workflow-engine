@@ -82,6 +82,11 @@ export const CHIEF_ROUTES: Array<{ match: RegExp; to: string; why: string }> = [
   { match: /ticket|laptop|payslip|salary|vpn/i, to: "helpdesk", why: "service request" },
 ];
 
+/** Which agent a question belongs to, by the visible table (undefined = a person decides). */
+export function routeQuestion(text: string): (typeof CHIEF_ROUTES)[number] | undefined {
+  return CHIEF_ROUTES.find((r) => r.match.test(text));
+}
+
 export const chiefAgent: Agent = {
   id: "chief",
   name: "Chief",
@@ -114,6 +119,14 @@ export const chiefAgent: Agent = {
           { tool: "createTask", args: { assignee: hr, title: `${c.name} asked for a human review of their interview report`, dueDate: ctx.now.slice(0, 10) }, idempotencyKey: `chief:review:${e.id}`, reason: "A person must look" },
           { tool: "log", args: { action: "Candidate requested human review", detail: `${rpt.id} (${c.id})` }, reason: "Audit (metadata only)" },
         ],
+      };
+    }
+    if (e.type === "chief.ask" && str(e, "channel") === "voice") {
+      // Spoken questions are answered by the Help bot (own data only, salary masked, hand-off to a person).
+      // The board gets the route only: no words, so the log stays metadata.
+      const route = CHIEF_ROUTES.find((r) => r.to === str(e, "route"));
+      return {
+        actions: [{ tool: "log", args: { action: "Voice question routed", detail: `${str(e, "conversationId") || "chat"} (${str(e, "lang") || "en-IN"}): ${route ? `topic ${route.why} (${route.to}); answered by the Help bot` : "general → Help bot; a person if it can't answer"}` }, reason: "Audit (metadata only)" }],
       };
     }
     if (e.type === "chief.ask") {

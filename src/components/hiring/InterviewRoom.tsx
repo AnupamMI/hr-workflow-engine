@@ -1,7 +1,9 @@
 "use client";
 // Text interview (the candidate's screen in this demo). 5 questions from claimed skills, adaptive follow-ups,
-// scored afterwards on the visible rubric. Voice is added in Phase 5.
+// scored afterwards on the visible rubric. Answers can be typed or spoken (browser speech; transcript only).
 import { useRouter, useSearchParams } from "next/navigation";
+import { VOICE_LABEL, type VoiceLang } from "@/lib/voice";
+import { LangSelect, MicButton } from "../MicButton";
 import { useState, type FormEvent } from "react";
 import { SCRIPTED_ANSWERS, DEFAULT_ANSWER } from "@/data/agentos/hiring";
 import { JOBS } from "@/data/agentos/recruiting";
@@ -18,6 +20,7 @@ export function InterviewRoom() {
   const plan = c ? planInterview(job, c) : [];
   const [turns, setTurns] = useState<TranscriptTurn[]>([]);
   const [draft, setDraft] = useState("");
+  const [micLang, setMicLang] = useState<VoiceLang>("en-IN");
   const [pendingFollowUp, setPendingFollowUp] = useState<string | undefined>();
   if (!c) return <EmptyState>No candidate with id “{id}”.</EmptyState>;
 
@@ -77,6 +80,11 @@ export function InterviewRoom() {
             <form onSubmit={submit} className="space-y-2">
               <Field label="Answer" htmlFor="answer">
                 <textarea id="answer" rows={3} className={cx(inputClass, "w-full")} value={draft} onChange={(e) => setDraft(e.target.value)} data-testid="answer" />
+                <div className="mt-2 flex flex-wrap items-start gap-2">
+                  <MicButton lang={micLang} label="Answer by voice" onFinal={(t) => setDraft((d) => (d ? `${d} ${t}` : t))} />
+                  <LangSelect value={micLang} onChange={setMicLang} />
+                  <p className="w-full text-[10px] text-slate-500">{VOICE_LABEL} The transcript is scored like typed text; the voice itself is never scored.</p>
+                </div>
               </Field>
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="submit" disabled={!draft.trim()} data-testid="send-answer">

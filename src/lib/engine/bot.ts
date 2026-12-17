@@ -80,6 +80,8 @@ const INTENT_KEYWORDS: Record<Exclude<BotIntent, "talk_to_person" | "unknown">, 
   leave_balance: [
     ["balance", 3], ["leave left", 3], ["leaves left", 3], ["days left", 3], ["remaining", 2], ["do i have", 2],
     ["how many leaves do i have", 3], ["how much leave do i have", 3], ["available leave", 2],
+    // Common spoken phrasings (Talk to HR).
+    ["how many leave", 3], ["how many days", 2], ["leave days", 2], ["kitni chutti", 3], ["chutti kitni", 3],
   ],
   apply_leave: [
     ["apply", 2], ["take leave", 3], ["take a leave", 3], ["need leave", 3], ["need a leave", 3], ["want leave", 3], ["book leave", 3],

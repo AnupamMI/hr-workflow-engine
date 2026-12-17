@@ -17,7 +17,10 @@ import {
 import { DOCUMENT_LABELS, LEAVE_TYPE_LABELS, dateRange, dateTime, requestSummary, shortDate } from "@/lib/format";
 import { CallNowCard } from "../CallNow";
 import { useCurrent } from "@/lib/store/hooks";
-import { dispatch } from "@/lib/store/store";
+import { dispatch, raiseAgentEvent } from "@/lib/store/store";
+import { routeQuestion } from "@/lib/agents/roster";
+import { VOICE_LABEL, isMuted, setMuted, speak, spokenReply, stopSpeaking, type VoiceLang } from "@/lib/voice";
+import { LangSelect, MicButton, useSpeechSupport } from "../MicButton";
 import { chatMessageSchema, validate } from "@/lib/validation";
 import { toast } from "../Toaster";
 import { Badge, Button, SimulatedTag, StatusBadge, cx } from "../ui";
@@ -92,6 +95,10 @@ function ChatPanel({ id, conv, onClose, onNewChat }: { id: string; conv: Convers
   const [inputError, setInputError] = useState<string | undefined>();
   const inputRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
+  const [lang, setLang] = useState<VoiceLang>("en-IN");
+  const [muted, setMutedState] = useState(isMuted);
+  const speakNext = useRef(false);
+  const { tts } = useSpeechSupport();
 
   const visible = typingFrom === null ? conv.messages : conv.messages.slice(0, typingFrom);
   const lastBot = [...visible].reverse().find((m) => m.from !== "employee");
@@ -107,6 +114,16 @@ function ChatPanel({ id, conv, onClose, onNewChat }: { id: string; conv: Convers
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
   }, [visible.length, typingFrom]);
+
+  // After a spoken question, read the answer aloud (once), unless muted.
+  useEffect(() => {
+    if (typingFrom !== null || !speakNext.current) return;
+    const last = conv.messages[conv.messages.length - 1];
+    if (!last || last.from === "employee") return;
+    speakNext.current = false;
+    if (!muted) speak(spokenReply(last), lang);
+  }, [typingFrom, conv.messages, muted, lang]);
+  useEffect(() => () => stopSpeaking(), []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -139,6 +156,21 @@ function ChatPanel({ id, conv, onClose, onNewChat }: { id: string; conv: Convers
     setInputError(undefined);
     setText("");
     send({ text: v.data.text });
+  };
+
+  /** A spoken question: same checks as typed text; the Chief logs only its route (no words). */
+  const onSpoken = (spoken: string) => {
+    if (typingFrom !== null) return;
+    const v = validate(chatMessageSchema, { text: spoken.slice(0, 500) });
+    if (!v.ok) {
+      setInputError(v.errors.text);
+      return;
+    }
+    setInputError(undefined);
+    // Only the bot answers instantly; a person's reply arrives later and is read in the chat.
+    speakNext.current = conv.status === "bot";
+    send({ text: v.data.text });
+    raiseAgentEvent("chief.ask", { channel: "voice", route: routeQuestion(v.data.text)?.to ?? "", lang, conversationId: conv.id }, `INC-VOICE-${conv.id}`);
   };
 
   const decide = (actionId: string, confirm: boolean) => {
@@ -218,6 +250,26 @@ function ChatPanel({ id, conv, onClose, onNewChat }: { id: string; conv: Convers
               ⚠ {inputError}
             </p>
           )}
+          <div className="mb-2 flex flex-wrap items-start gap-2" aria-label="Talk to HR">
+            <MicButton lang={lang} onFinal={onSpoken} label="Talk to HR" />
+            <LangSelect value={lang} onChange={setLang} />
+            {tts && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMuted(!muted);
+                  setMutedState(!muted);
+                  if (!muted) stopSpeaking();
+                }}
+                aria-pressed={!muted}
+                className="rounded-full px-2 py-1.5 text-xs text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"
+                data-testid="speak-replies"
+              >
+                {muted ? "🔇 Replies muted" : "🔊 Replies spoken"}
+              </button>
+            )}
+            <p className="w-full text-[10px] leading-snug text-slate-500">{VOICE_LABEL}</p>
+          </div>
           <div className="flex gap-2">
           <label htmlFor={`${id}-input`} className="sr-only">
             Message

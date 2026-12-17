@@ -1,7 +1,10 @@
 "use client";
 // Incoming escalation call (SIMULATED). Rings for the person it is for (Admin sees all). Acknowledge is logged;
-// Later snoozes for the urgent SLA and then rings Admin. Phase 5 adds the spoken script.
+// Later snoozes for the urgent SLA and then rings Admin. The script is read aloud by the browser (mutable).
 import { motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { VOICE_LABEL, isMuted, setMuted, speak, stopSpeaking } from "@/lib/voice";
+import { useSpeechSupport } from "../MicButton";
 import type { EscalationCall } from "@/lib/agents/roster";
 import { HR_EMERGENCY_LINE, maskPhone, phoneFor } from "@/lib/engine/calls";
 import { useCurrent } from "@/lib/store/hooks";
@@ -15,11 +18,36 @@ export function CallWidget() {
     const c = a.data.call as EscalationCall | undefined;
     return a.kind === "escalation" && a.status === "human_review" && c?.status === "ringing" && (me === "admin" || c.to === me);
   });
-  if (!me || !ringing.length) return null;
-  const card = ringing[ringing.length - 1]!;
-  const call = card.data.call as EscalationCall;
+  const card = me ? ringing[ringing.length - 1] : undefined;
+  const call = card?.data.call as EscalationCall | undefined;
+  const { tts } = useSpeechSupport();
+  const [muted, setMutedState] = useState(isMuted);
+  const spoken = useRef("");
+  const ringKey = card && call ? `${card.id}:${call.attempts}` : "";
+  // Speak each ring once (a new attempt speaks again). Stop when the call is answered or snoozed.
+  useEffect(() => {
+    if (!ringKey) {
+      stopSpeaking();
+      spoken.current = "";
+      return;
+    }
+    if (muted || spoken.current === ringKey || !call) return;
+    spoken.current = ringKey;
+    speak(call.script, "en-IN");
+  }, [ringKey, muted, call]);
+  useEffect(() => () => stopSpeaking(), []);
+  if (!me || !card || !call) return null;
   const who = call.to === "admin" ? "Admin (HR line)" : (state.employees.find((e) => e.id === call.to)?.name ?? call.to);
   const number = maskPhone(call.to === "admin" ? HR_EMERGENCY_LINE : phoneFor(call.to));
+  const toggleMute = () => {
+    setMuted(!muted);
+    setMutedState(!muted);
+    if (!muted) stopSpeaking();
+    else {
+      spoken.current = ringKey;
+      speak(call.script, "en-IN");
+    }
+  };
   const act = (type: "call.acknowledged" | "call.later") => raiseAgentEvent(type, { cardId: card.id, role: session.role }, card.incidentId);
   return (
     <motion.section
@@ -56,11 +84,17 @@ export function CallWidget() {
           <Button size="sm" variant="secondary" className="flex-1 sm:flex-none" onClick={() => act("call.later")} data-testid="call-later">
             Later
           </Button>
+          {tts && (
+            <button type="button" onClick={toggleMute} aria-pressed={!muted} aria-label={muted ? "Read the script aloud" : "Mute the spoken script"} className="rounded-lg px-2 text-lg ring-1 ring-white/20 hover:bg-white/10" data-testid="call-mute">
+              {muted ? "🔇" : "🔊"}
+            </button>
+          )}
         </div>
       </div>
       <p id="call-script" className="mt-3 rounded-lg bg-white/10 px-3 py-2 text-sm text-slate-100">
         “{call.script}”
       </p>
+      <p className="mt-2 text-[10px] text-slate-400">{VOICE_LABEL}</p>
     </motion.section>
   );
 }
