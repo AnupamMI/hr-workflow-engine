@@ -1,0 +1,627 @@
+// The workflow engine. Every command is (state, input, ctx) => { state, ... } and never mutates its input.
+import { classifyQuery } from "./ai";
+import { runSteps } from "./connectors";
+import { addMs, dateOf, isValidISODate, workingDaysBetween } from "./dates";
+import {
+  AI_ACTOR,
+  RULE_LABELS,
+  SYSTEM_ACTOR,
+  addTimeline,
+  audit,
+  clone,
+  getEmployee,
+  getWorkflow,
+  logIntegration,
+  requireEmployee,
+  requireRequest,
+} from "./internal";
+import {
+  evaluateDocument,
+  evaluateJoiner,
+  evaluateLeave,
+  evaluateLeaver,
+  evaluateMover,
+  pendingLeaveDays,
+} from "./rules";
+import type {
+  AppState,
+  DocumentType,
+  EngineContext,
+  EventType,
+  HRRequest,
+  ISODateTime,
+  JobFamily,
+  JoinerPayload,
+  LeavePayload,
+  LeaverPayload,
+  LeaveType,
+  MoverPayload,
+  QueryPayload,
+  RequestPayload,
+  RequestType,
+  RuleCheck,
+  RuleConfig,
+  RuleResult,
+  SuggestedAction,
+  WorkflowId,
+} from "./types";
+
+export interface CommandResult {
+  state: AppState;
+  requestId: string;
+}
+
+const RULES_CHECK_MS = 120;
+
+const EVENT_FOR: Record<RequestType, EventType> = {
+  leave: "leave.requested",
+  document: "document.requested",
+  joiner: "employee.joined",
+  mover: "employee.moved",
+  leaver: "employee.left",
+  query: "query.submitted",
+};
+
+// ------------------------------------------------------------------ helpers
+
+function createRequest(
+  state: AppState,
+  type: RequestType,
+  employeeId: string,
+  payload: RequestPayload,
+  ctx: EngineContext,
+  sourceRequestId?: string,
+): HRRequest {
+  const req: HRRequest = {
+    id: nextRequestId(state),
+    type,
+    event: EVENT_FOR[type],
+    employeeId,
+    submittedBy: ctx.actor.id,
+    submittedAt: ctx.now,
+    status: "in_progress",
+    payload,
+    exceptionReasons: [],
+    exceptionRuleIds: [],
+    humanTouched: false,
+    timeline: [],
+    completedSteps: [],
+    ...(sourceRequestId ? { sourceRequestId } : {}),
+  };
+  state.requests.push(req);
+  addTimeline(req, "submitted", ctx.now, `Submitted by ${ctx.actor.name}.`);
+  audit(state, {
+    at: ctx.now,
+    actor: ctx.actor,
+    action: `Event: ${req.event}`,
+    detail: `${getWorkflow(state, type as WorkflowId).name} ${req.id} submitted.`,
+    requestId: req.id,
+  });
+  return req;
+}
+
+function nextRequestId(state: AppState): string {
+  state.seq += 1;
+  return `REQ-${1000 + state.seq}`;
+}
+
+function notify(state: AppState, req: HRRequest, at: ISODateTime, to: string, subject: string): void {
+  const detail = `Sent "${subject}" to ${to}.`;
+  logIntegration(state, {
+    at, system: "email", operation: "notify", requestId: req.id, employeeId: req.employeeId,
+    status: "success", durationMs: 180, detail,
+  });
+  audit(state, { at, actor: SYSTEM_ACTOR, action: "Notification sent", detail, requestId: req.id, system: "email" });
+}
+
+function employeeLabel(state: AppState, req: HRRequest): { name: string; email: string } {
+  const e = getEmployee(state, req.employeeId);
+  if (e) return { name: e.name, email: e.email };
+  if (req.payload.kind === "joiner") return { name: req.payload.name, email: req.payload.email };
+  return { name: req.employeeId, email: `${req.employeeId}@example` };
+}
+
+/** Record a rule check, then reject / send to HR / run actions. */
+function applyRuleCheck(state: AppState, req: HRRequest, check: RuleCheck, ctx: EngineContext, actor = SYSTEM_ACTOR): void {
+  const at = addMs(ctx.now, RULES_CHECK_MS);
+  req.ruleCheck = check;
+  for (const r of check.results) {
+    audit(state, {
+      at,
+      actor,
+      action: r.outcome === "pass" ? `Rule passed: ${r.label}` : `Rule ${r.outcome === "reject" ? "rejected" : "flagged"}: ${r.label}`,
+      detail: r.message,
+      requestId: req.id,
+      ruleId: r.ruleId,
+    });
+  }
+  const passed = check.results.filter((r) => r.outcome === "pass").length;
+  addTimeline(req, "rules_checked", at, `${passed} of ${check.results.length} rules passed.`);
+
+  if (check.decision === "reject") {
+    const failed = check.results.filter((r) => r.outcome === "reject");
+    req.status = "rejected";
+    req.outcome = "auto_rejected";
+    req.completedAt = at;
+    addTimeline(req, "rejected", at, `Automatically declined: ${failed.map((r) => r.message).join(" ")}`);
+    audit(state, {
+      at, actor, action: "Auto-rejected", detail: failed.map((r) => r.message).join(" "), requestId: req.id, ruleId: failed[0].ruleId,
+    });
+    const who = employeeLabel(state, req);
+    notify(state, req, at, who.email, "Request declined");
+    return;
+  }
+
+  if (check.decision === "exception") {
+    sendToHR(state, req, check.results.filter((r) => r.outcome === "exception"), at, actor);
+    return;
+  }
+
+  addTimeline(req, "auto_completed", at, "Auto-approved: every rule passed, no human needed.");
+  audit(state, { at, actor, action: "Auto-approved", detail: "All rules passed.", requestId: req.id });
+  executeAndComplete(state, req, ctx, at);
+}
+
+function sendToHR(state: AppState, req: HRRequest, failing: RuleResult[], at: ISODateTime, actor = SYSTEM_ACTOR): void {
+  req.status = "pending_hr";
+  req.exceptionReasons = failing.map((r) => r.message);
+  req.exceptionRuleIds = failing.map((r) => r.ruleId);
+  req.suggestedAction = suggestAction(state, req, failing);
+  addTimeline(req, "sent_to_hr", at, `Sent to HR: ${failing.map((r) => r.label).join(", ")}.`);
+  audit(state, {
+    at,
+    actor,
+    action: "Sent to HR exception queue",
+    detail: req.exceptionReasons.join(" "),
+    requestId: req.id,
+    ruleId: failing[0]?.ruleId,
+  });
+}
+
+/** Run the workflow's actions; on a connector failure the request goes to HR for a retry. */
+function executeAndComplete(state: AppState, req: HRRequest, ctx: EngineContext, at: ISODateTime, failureRate?: number): void {
+  const res = runSteps(state, req, ctx, at, { failureRate });
+  if (!res.ok) {
+    const step = res.failedStep!;
+    sendToHR(
+      state,
+      req,
+      [
+        {
+          ruleId: "connector.failed",
+          label: RULE_LABELS["connector.failed"],
+          outcome: "exception",
+          message: `"${step.name}" failed: ${res.failureDetail} Earlier steps are done; retry to finish.`,
+        },
+      ],
+      res.at,
+    );
+    return;
+  }
+  const systems = [...new Set(getWorkflow(state, req.type as WorkflowId).steps.filter((s) => req.completedSteps.includes(s.id)).map((s) => s.system))];
+  addTimeline(req, "actions_executed", res.at, `${req.completedSteps.length} action(s) run across ${systems.length} system(s).`);
+  req.status = "completed";
+  req.outcome = req.humanTouched ? "hr_approved" : req.type === "leave" || req.type === "document" ? "auto_approved" : "auto_completed";
+  req.completedAt = res.at;
+  addTimeline(req, "completed", res.at, req.humanTouched ? "Completed after HR decision." : "Completed with no human action.");
+  audit(state, { at: res.at, actor: SYSTEM_ACTOR, action: "Request completed", detail: `Outcome: ${req.outcome.replace("_", " ")}.`, requestId: req.id });
+}
+
+// ---------------------------------------------------------- suggestions for HR
+
+function pastOverrideNote(state: AppState, req: HRRequest, ruleId: string): string {
+  const similar = state.requests.filter(
+    (r) => r.id !== req.id && r.hrDecision && r.exceptionRuleIds.includes(ruleId as never),
+  );
+  if (similar.length < 2) return "";
+  const approved = similar.filter((r) => r.hrDecision!.decision === "approve").length;
+  return ` HR approved ${approved} of ${similar.length} past cases blocked by this rule.`;
+}
+
+export function suggestAction(state: AppState, req: HRRequest, failing: RuleResult[]): SuggestedAction {
+  const ids = failing.map((r) => r.ruleId);
+  const history = failing[0] ? pastOverrideNote(state, req, failing[0].ruleId) : "";
+
+  switch (req.payload.kind) {
+    case "leave": {
+      if (ids.includes("leave.teamClash")) {
+        return { action: "review", reason: `Team cover is thin on these dates — check with the manager or suggest other dates.${history}` };
+      }
+      const notice = failing.find((r) => r.ruleId === "leave.notice");
+      if (notice && (notice.value ?? 0) < 0) {
+        return { action: "review", reason: `Leave is backdated — confirm it was agreed with the manager.${history}` };
+      }
+      const balance = req.ruleCheck?.results.find((r) => r.ruleId === "leave.balance");
+      const spare = (balance?.value ?? 0) - req.payload.days;
+      if (ids.length === 1 && ids[0] === "leave.notice") {
+        return { action: "approve", reason: `Only the notice rule failed; balance is fine and the team is covered.${history}` };
+      }
+      if (ids.length === 1 && ids[0] === "leave.maxDays" && spare >= 2) {
+        return { action: "approve", reason: `Long leave, but balance covers it with ${spare} days to spare and the team is covered.${history}` };
+      }
+      return { action: "review", reason: `More than one rule failed — check the details before deciding.${history}` };
+    }
+    case "document":
+      if (ids.includes("document.eligibility")) {
+        return { action: "review", reason: "Confirm why the document is needed (visa, bank, new job) before issuing." };
+      }
+      return { action: "approve", reason: "Employee is eligible; it only stopped because auto-issue is off." };
+    case "joiner":
+    case "mover": {
+      if (ids.includes("connector.failed")) break;
+      const band = failing.find((r) => r.ruleId.endsWith("salaryBand"));
+      if (band) {
+        return { action: "review", reason: "Salary is outside the band — needs compensation sign-off before approving." };
+      }
+      return { action: "review", reason: "Check the new reporting line with both managers." };
+    }
+    case "leaver":
+      if (ids.includes("connector.failed")) break;
+      return { action: "review", reason: "Agree a notice buy-out or move the last day, then approve." };
+    case "query": {
+      const c = req.payload.classification;
+      if (c.workflow === "leaver") return { action: "review", reason: "Looks like a resignation — talk to the employee, then start the Leaver workflow." };
+      if (c.workflow === "mover") return { action: "review", reason: "Looks like a transfer or promotion request — loop in the manager, then start the Mover workflow." };
+      if (c.workflow === "joiner") return { action: "review", reason: "About onboarding — check with Talent Acquisition." };
+      return { action: "review", reason: "Read the message and reply, or raise the right request on the employee's behalf." };
+    }
+  }
+  return { action: "approve", reason: "Rules already passed; a system call failed. Approve to retry the remaining steps." };
+}
+
+// --------------------------------------------------------------- commands
+
+export interface LeaveInput {
+  employeeId: string;
+  leaveType: LeaveType;
+  startDate: string;
+  endDate: string;
+  reason?: string;
+}
+
+/** Event: leave.requested */
+export function submitLeave(prev: AppState, input: LeaveInput, ctx: EngineContext, sourceRequestId?: string): CommandResult {
+  const state = clone(prev);
+  const requestId = submitLeaveInto(state, input, ctx, sourceRequestId);
+  return { state, requestId };
+}
+
+function submitLeaveInto(state: AppState, input: LeaveInput, ctx: EngineContext, sourceRequestId?: string): string {
+  const employee = requireEmployee(state, input.employeeId);
+  const days =
+    isValidISODate(input.startDate) && isValidISODate(input.endDate)
+      ? workingDaysBetween(input.startDate, input.endDate, state.holidays)
+      : 0;
+  const payload: LeavePayload = {
+    kind: "leave",
+    leaveType: input.leaveType,
+    startDate: input.startDate,
+    endDate: input.endDate,
+    days,
+    reason: input.reason?.trim() ?? "",
+  };
+  const req = createRequest(state, "leave", employee.id, payload, ctx, sourceRequestId);
+  applyRuleCheck(state, req, evaluateLeave(state, employee, payload, ctx.now, req.id), ctx);
+  return req.id;
+}
+
+export interface DocumentInput {
+  employeeId: string;
+  documentType: DocumentType;
+  purpose?: string;
+}
+
+/** Event: document.requested */
+export function submitDocument(prev: AppState, input: DocumentInput, ctx: EngineContext, sourceRequestId?: string): CommandResult {
+  const state = clone(prev);
+  const requestId = submitDocumentInto(state, input, ctx, sourceRequestId);
+  return { state, requestId };
+}
+
+function submitDocumentInto(state: AppState, input: DocumentInput, ctx: EngineContext, sourceRequestId?: string): string {
+  const employee = requireEmployee(state, input.employeeId);
+  const payload = { kind: "document" as const, documentType: input.documentType, purpose: input.purpose?.trim() ?? "" };
+  const req = createRequest(state, "document", employee.id, payload, ctx, sourceRequestId);
+  applyRuleCheck(state, req, evaluateDocument(state, employee, payload, ctx.now), ctx);
+  return req.id;
+}
+
+export type JoinerInput = Omit<JoinerPayload, "kind">;
+
+/** Next free employee id, e.g. "e31". */
+export function nextEmployeeId(state: AppState): string {
+  const taken = new Set(state.employees.map((e) => e.id));
+  for (const r of state.requests) if (r.type === "joiner") taken.add(r.employeeId);
+  let n = 1;
+  for (const id of taken) n = Math.max(n, Number(id.replace(/\D/g, "")) + 1);
+  return `e${String(n).padStart(2, "0")}`;
+}
+
+/** Event: employee.joined */
+export function startJoiner(prev: AppState, input: JoinerInput, ctx: EngineContext): CommandResult {
+  const state = clone(prev);
+  const dept = state.departments.find((d) => d.id === input.departmentId);
+  if (!dept) throw new Error(`Unknown department: ${input.departmentId}`);
+  if (!getEmployee(state, input.managerId)) throw new Error(`Unknown manager: ${input.managerId}`);
+  const payload: JoinerPayload = { kind: "joiner", ...input, companyId: dept.companyId };
+  const req = createRequest(state, "joiner", nextEmployeeId(state), payload, ctx);
+  applyRuleCheck(state, req, evaluateJoiner(state, payload, ctx.now), ctx);
+  return { state, requestId: req.id };
+}
+
+export interface MoverInput {
+  employeeId: string;
+  moveType: "transfer" | "promotion";
+  newTitle?: string;
+  newDepartmentId?: string;
+  newManagerId?: string;
+  newBandId?: string;
+  newSalary?: number;
+  newJobFamily?: JobFamily;
+  effectiveDate: string;
+}
+
+/** Event: employee.moved */
+export function startMover(prev: AppState, input: MoverInput, ctx: EngineContext): CommandResult {
+  const state = clone(prev);
+  const employee = requireEmployee(state, input.employeeId);
+  const { employeeId, ...rest } = input;
+  const payload: MoverPayload = {
+    kind: "mover",
+    ...rest,
+    previous: {
+      title: employee.title,
+      departmentId: employee.departmentId,
+      managerId: employee.managerId,
+      bandId: employee.bandId,
+      salary: employee.salary,
+      jobFamily: employee.jobFamily,
+    },
+  };
+  const req = createRequest(state, "mover", employeeId, payload, ctx);
+  applyRuleCheck(state, req, evaluateMover(state, employee, payload, ctx.now), ctx);
+  return { state, requestId: req.id };
+}
+
+export interface LeaverInput {
+  employeeId: string;
+  lastDay: string;
+  reason: LeaverPayload["reason"];
+}
+
+/** Event: employee.left */
+export function startLeaver(prev: AppState, input: LeaverInput, ctx: EngineContext): CommandResult {
+  const state = clone(prev);
+  const employee = requireEmployee(state, input.employeeId);
+  const payload: LeaverPayload = { kind: "leaver", lastDay: input.lastDay, reason: input.reason };
+  const req = createRequest(state, "leaver", employee.id, payload, ctx);
+  applyRuleCheck(state, req, evaluateLeaver(state, employee, payload, ctx.now), ctx);
+  return { state, requestId: req.id };
+}
+
+export interface QueryInput {
+  employeeId: string;
+  text: string;
+}
+
+/**
+ * Free-text query → AI assist classifies it. Confident + complete leave/document requests are routed to that
+ * workflow automatically (the new request still goes through the normal rules); everything else goes to HR.
+ */
+export function submitQuery(prev: AppState, input: QueryInput, ctx: EngineContext): CommandResult & { routedRequestId?: string } {
+  const state = clone(prev);
+  const employee = requireEmployee(state, input.employeeId);
+  const classification = classifyQuery(input.text, dateOf(ctx.now), state.holidays);
+  const payload: QueryPayload = { kind: "query", text: input.text.trim(), classification };
+  const req = createRequest(state, "query", employee.id, payload, ctx);
+  const threshold = state.config.ai.confidenceThreshold;
+  const at = addMs(ctx.now, RULES_CHECK_MS);
+
+  audit(state, {
+    at,
+    actor: AI_ACTOR,
+    action: `Classified as ${classification.workflow} (${Math.round(classification.confidence * 100)}%)`,
+    detail: classification.explanation,
+    requestId: req.id,
+    ruleId: "ai.confidence",
+  });
+
+  const problems: string[] = [];
+  if (classification.confidence < threshold) {
+    problems.push(
+      `AI confidence ${Math.round(classification.confidence * 100)}% is below the ${Math.round(threshold * 100)}% threshold.`,
+    );
+  } else if (classification.workflow === "leave" && !classification.startDate) {
+    problems.push("Looks like a leave request, but no dates were found in the message.");
+  } else if (classification.workflow === "document" && !classification.documentType) {
+    problems.push("Looks like a document request, but it is unclear which document.");
+  } else if (classification.workflow !== "leave" && classification.workflow !== "document") {
+    problems.push(`Looks like a ${classification.workflow} request — only HR can start that workflow.`);
+  }
+
+  const result: RuleResult = {
+    ruleId: "ai.confidence",
+    label: RULE_LABELS["ai.confidence"],
+    outcome: problems.length ? "exception" : "pass",
+    message: problems.length ? problems.join(" ") : `Confident (${Math.round(classification.confidence * 100)}%) with all details found.`,
+    expected: `≥ ${Math.round(threshold * 100)}%`,
+    actual: `${Math.round(classification.confidence * 100)}%`,
+    value: classification.confidence,
+    threshold,
+  };
+  req.ruleCheck = {
+    decision: problems.length ? "exception" : "approve",
+    results: [result],
+    configSnapshot: { ...state.config.leave, autoIssue: state.config.documents.autoIssue },
+    checkedAt: at,
+  };
+  addTimeline(req, "rules_checked", at, `AI assist: ${classification.workflow}, ${Math.round(classification.confidence * 100)}% confident.`);
+
+  if (problems.length) {
+    sendToHR(state, req, [result], at, AI_ACTOR);
+    return { state, requestId: req.id };
+  }
+
+  const childCtx: EngineContext = { ...ctx, now: at };
+  const routedRequestId =
+    classification.workflow === "leave"
+      ? submitLeaveInto(
+          state,
+          {
+            employeeId: employee.id,
+            leaveType: classification.leaveType ?? "annual",
+            startDate: classification.startDate!,
+            endDate: classification.endDate ?? classification.startDate!,
+            reason: input.text.trim(),
+          },
+          childCtx,
+          req.id,
+        )
+      : submitDocumentInto(
+          state,
+          { employeeId: employee.id, documentType: classification.documentType!, purpose: input.text.trim() },
+          childCtx,
+          req.id,
+        );
+
+  addTimeline(req, "auto_completed", at, `Routed to ${routedRequestId} automatically.`);
+  req.status = "completed";
+  req.outcome = "auto_completed";
+  req.completedAt = at;
+  addTimeline(req, "completed", at, `Handled by ${routedRequestId}.`);
+  return { state, requestId: req.id, routedRequestId };
+}
+
+export interface HRDecisionInput {
+  requestId: string;
+  decision: "approve" | "reject";
+  comment: string;
+}
+
+/** HR resolves an exception. Approving overrides the failed rule(s); the engine then runs the actions. */
+export function decideException(prev: AppState, input: HRDecisionInput, ctx: EngineContext): AppState {
+  const state = clone(prev);
+  const req = requireRequest(state, input.requestId);
+  if (req.status !== "pending_hr") throw new Error(`${req.id} is not waiting for HR (status: ${req.status}).`);
+  const comment = input.comment.trim();
+
+  if (input.decision === "approve" && req.payload.kind === "leave") {
+    const balance = state.balances[req.employeeId]?.[req.payload.leaveType] ?? 0;
+    const pending = pendingLeaveDays(state, req.employeeId, req.payload.leaveType, req.id);
+    if (balance - pending < req.payload.days) {
+      throw new Error(`Cannot approve: balance is now ${balance - pending} days, request needs ${req.payload.days}.`);
+    }
+  }
+
+  const isRetry = req.exceptionRuleIds.includes("connector.failed");
+  req.humanTouched = true;
+  req.hrDecision = { decision: input.decision, comment, by: ctx.actor.name, at: ctx.now };
+  const overridden = req.exceptionRuleIds.map((id) => RULE_LABELS[id]).join(", ");
+  addTimeline(
+    req,
+    "hr_decided",
+    ctx.now,
+    `${input.decision === "approve" ? (isRetry ? "Retry approved" : "Approved") : "Rejected"} by ${ctx.actor.name}${comment ? `: "${comment}"` : "."}`,
+  );
+  audit(state, {
+    at: ctx.now,
+    actor: ctx.actor,
+    action: input.decision === "approve" ? (isRetry ? "HR retried failed step" : "HR approved (override)") : "HR rejected",
+    detail: `${input.decision === "approve" && !isRetry ? `Overrode: ${overridden}. ` : ""}${comment ? `Comment: "${comment}"` : "No comment."}`,
+    requestId: req.id,
+    ruleId: req.exceptionRuleIds[0],
+  });
+
+  if (input.decision === "reject") {
+    req.status = "rejected";
+    req.outcome = "hr_rejected";
+    req.completedAt = ctx.now;
+    addTimeline(req, "rejected", ctx.now, comment ? `Declined by HR: "${comment}"` : "Declined by HR.");
+    notify(state, req, ctx.now, employeeLabel(state, req).email, "Request declined by HR");
+    return state;
+  }
+
+  if (req.type === "query") {
+    req.status = "completed";
+    req.outcome = "hr_approved";
+    req.completedAt = ctx.now;
+    addTimeline(req, "completed", ctx.now, "Resolved by HR.");
+    notify(state, req, ctx.now, employeeLabel(state, req).email, "Reply from HR");
+    return state;
+  }
+
+  executeAndComplete(state, req, ctx, ctx.now, isRetry ? 0 : undefined);
+  return state;
+}
+
+/** Mark a follow-up task (laptop return, courses, settlement) as done. */
+export function completeTask(prev: AppState, taskId: string, ctx: EngineContext): AppState {
+  const state = clone(prev);
+  const task = state.tasks.find((t) => t.id === taskId);
+  if (!task) throw new Error(`Unknown task: ${taskId}`);
+  if (task.status === "done") return state;
+  task.status = "done";
+  task.doneAt = ctx.now;
+  audit(state, { at: ctx.now, actor: ctx.actor, action: "Task completed", detail: task.title, requestId: task.requestId });
+  return state;
+}
+
+// ------------------------------------------------------------------ admin
+
+export type RuleConfigPatch = {
+  leave?: Partial<RuleConfig["leave"]>;
+  documents?: Partial<RuleConfig["documents"]>;
+  ai?: Partial<RuleConfig["ai"]>;
+  learning?: Partial<RuleConfig["learning"]>;
+};
+
+const LIMITS: Record<string, [number, number]> = {
+  "leave.autoApproveMaxDays": [0, 30],
+  "leave.teamClashLimit": [0, 20],
+  "leave.minNoticeDays": [0, 90],
+  "ai.confidenceThreshold": [0, 1],
+  "learning.overrideThreshold": [2, 20],
+};
+
+/** Admin edits a rule setting. Every change is audited; rules are never changed without this call. */
+export function updateRuleConfig(prev: AppState, patch: RuleConfigPatch, ctx: EngineContext, why = ""): AppState {
+  const state = clone(prev);
+  for (const section of ["leave", "documents", "ai", "learning"] as const) {
+    const changes = patch[section];
+    if (!changes) continue;
+    const target = state.config[section] as Record<string, number | boolean>;
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === undefined || target[key] === value) continue;
+      const path = `${section}.${key}`;
+      if (typeof value === "number") {
+        const [min, max] = LIMITS[path] ?? [-Infinity, Infinity];
+        if (!Number.isFinite(value) || value < min || value > max) throw new Error(`${path} must be between ${min} and ${max}.`);
+      }
+      audit(state, {
+        at: ctx.now,
+        actor: ctx.actor,
+        action: "Rule changed",
+        detail: `${path}: ${target[key]} → ${value}${why ? ` (${why})` : ""}`,
+      });
+      target[key] = value;
+    }
+  }
+  return state;
+}
+
+/** Admin turns a workflow step on or off. Locked (core) steps cannot be turned off. */
+export function setStepEnabled(prev: AppState, workflowId: WorkflowId, stepId: string, enabled: boolean, ctx: EngineContext): AppState {
+  const state = clone(prev);
+  const step = getWorkflow(state, workflowId).steps.find((s) => s.id === stepId);
+  if (!step) throw new Error(`Unknown step ${workflowId}/${stepId}`);
+  if (step.locked && !enabled) throw new Error(`"${step.name}" is a core step and cannot be turned off.`);
+  state.config.steps[workflowId] = { ...state.config.steps[workflowId], [stepId]: enabled };
+  audit(state, {
+    at: ctx.now,
+    actor: ctx.actor,
+    action: enabled ? "Step turned on" : "Step turned off",
+    detail: `${getWorkflow(state, workflowId).name}: ${step.name}`,
+    system: step.system,
+  });
+  return state;
+}

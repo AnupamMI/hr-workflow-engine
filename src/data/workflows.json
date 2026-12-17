@@ -1,0 +1,79 @@
+[
+  {
+    "id": "leave",
+    "name": "Leave request",
+    "trigger": "leave.requested",
+    "description": "Checks balance, length, team clashes and notice. Auto-approves simple cases; the rest go to HR.",
+    "rules": ["leave.validDates", "leave.balance", "leave.maxDays", "leave.teamClash", "leave.notice"],
+    "steps": [
+      { "id": "deduct-balance", "name": "Update leave balance", "system": "hris", "action": "deductLeave", "locked": true },
+      { "id": "notify-employee", "name": "Email the employee", "system": "email", "action": "leaveDecision" },
+      { "id": "notify-manager", "name": "Email the manager", "system": "email", "action": "leaveManagerFyi" },
+      { "id": "sync-attendance", "name": "Sync leave to payroll attendance", "system": "payroll", "action": "syncAttendance" }
+    ]
+  },
+  {
+    "id": "document",
+    "name": "Document request",
+    "trigger": "document.requested",
+    "description": "Issues salary certificates and experience letters automatically when eligible.",
+    "rules": ["document.autoIssue", "document.eligibility"],
+    "steps": [
+      { "id": "generate-document", "name": "Generate document (PDF)", "system": "hris", "action": "generateDocument", "locked": true },
+      { "id": "email-document", "name": "Email document to employee", "system": "email", "action": "sendDocument" }
+    ]
+  },
+  {
+    "id": "joiner",
+    "name": "Joiner (onboarding)",
+    "trigger": "employee.joined",
+    "description": "Sets up a new hire across HR, IT, payroll and learning in one go.",
+    "rules": ["joiner.salaryBand"],
+    "steps": [
+      { "id": "create-employee", "name": "Create employee record", "system": "hris", "action": "createEmployee", "locked": true },
+      { "id": "create-account", "name": "Create IT account & email", "system": "it", "action": "createAccount" },
+      { "id": "assign-laptop", "name": "Assign laptop", "system": "it", "action": "assignLaptop" },
+      { "id": "add-payroll", "name": "Add to payroll", "system": "payroll", "action": "addEmployee" },
+      { "id": "assign-courses", "name": "Assign role-based courses", "system": "learning", "action": "assignCourses" },
+      { "id": "welcome-email", "name": "Send welcome email", "system": "email", "action": "welcome" }
+    ]
+  },
+  {
+    "id": "mover",
+    "name": "Mover (transfer / promotion)",
+    "trigger": "employee.moved",
+    "description": "Updates manager, department, access, payroll band and learning for a transfer or promotion.",
+    "rules": ["mover.managerValid", "mover.salaryBand"],
+    "steps": [
+      { "id": "update-employee", "name": "Update manager, department & title", "system": "hris", "action": "updateEmployee", "locked": true },
+      { "id": "update-access", "name": "Change system access", "system": "it", "action": "updateAccess" },
+      { "id": "update-payroll", "name": "Update payroll band & salary", "system": "payroll", "action": "updateBand" },
+      { "id": "assign-courses", "name": "Assign new courses", "system": "learning", "action": "assignCourses" },
+      { "id": "notify-move", "name": "Notify employee & managers", "system": "email", "action": "notifyMove" }
+    ]
+  },
+  {
+    "id": "leaver",
+    "name": "Leaver (offboarding)",
+    "trigger": "employee.left",
+    "description": "Revokes access, recovers the laptop, stops payroll, settles dues and issues the experience letter.",
+    "rules": ["leaver.noticeServed"],
+    "steps": [
+      { "id": "mark-leaver", "name": "Mark as leaver", "system": "hris", "action": "markLeaver", "locked": true },
+      { "id": "revoke-access", "name": "Revoke system access", "system": "it", "action": "revokeAccess" },
+      { "id": "laptop-return", "name": "Create laptop return task", "system": "it", "action": "laptopReturn" },
+      { "id": "stop-payroll", "name": "Stop payroll after last day", "system": "payroll", "action": "stopPayroll" },
+      { "id": "final-settlement", "name": "Create final settlement task", "system": "payroll", "action": "finalSettlement" },
+      { "id": "experience-letter", "name": "Issue experience letter", "system": "hris", "action": "experienceLetter" },
+      { "id": "farewell-email", "name": "Send exit email", "system": "email", "action": "farewell" }
+    ]
+  },
+  {
+    "id": "query",
+    "name": "Free-text HR query (AI assist)",
+    "trigger": "query.submitted",
+    "description": "AI assist classifies a free-text message and routes it to the right workflow; unclear messages go to HR.",
+    "rules": ["ai.confidence"],
+    "steps": []
+  }
+]
