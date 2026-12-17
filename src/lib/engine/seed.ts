@@ -7,6 +7,7 @@ import { leavePolicy } from "@/data/leavePolicy";
 import { DEFAULT_TEMPLATES } from "@/data/documentTemplates";
 import { initialPolicyBook } from "@/lib/policy/versions";
 import { emptyWorkforce, seedAttendanceInto } from "@/lib/workforce/attendance";
+import { emptyCompliance, seedComplianceInto } from "@/lib/compliance/calendar";
 import { emptyAgentOS } from "@/lib/agents/board";
 import { salaryBands } from "@/data/salaryBands";
 import { defaultFrustrationKeywords, defaultSensitiveTopics } from "@/data/bot";
@@ -49,6 +50,7 @@ export function createBaseState(now: ISODateTime): AppState {
     agentos: emptyAgentOS(),
     policyBook: initialPolicyBook(defaultConfig, now),
     workforce: emptyWorkforce(),
+    compliance: emptyCompliance(),
     itAccounts: emps.map((e, i) => ({
       employeeId: e.id,
       username: e.email.split("@")[0],
@@ -110,6 +112,7 @@ export function createSeedState(now: ISODateTime): AppState {
   state = submitLeave(state, { employeeId: "e23", leaveType: "annual", startDate: longStart, endDate: addWorkingDays(longStart, 5, h), reason: "Wedding in the family" }, ctxFor("e23", 1, "16:45:00")).state;
 
   seedAttendanceInto(state, now);
+  seedComplianceInto(state, now);
   state.seededAt = now;
   return state;
 }

@@ -12,6 +12,7 @@ import { DocumentDialog } from "../documents/Letter";
 import { HoverPop, PopRow } from "../motion";
 import { toast } from "../Toaster";
 import { Badge, Button, ButtonLink, Card, EmptyState, PageHeader } from "../ui";
+import { AcknowledgeCard } from "../compliance/CompliancePage";
 
 export function EmployeeDashboard() {
   const { state, me, ctx } = useCurrent();
@@ -55,6 +56,8 @@ export function EmployeeDashboard() {
           </>
         }
       />
+
+      <AcknowledgeCard />
 
       {waitingForMe.length > 0 && (
         <Card title={`Waiting for you · ${waitingForMe.length}`} className="mb-6 ring-2 ring-amber-200">

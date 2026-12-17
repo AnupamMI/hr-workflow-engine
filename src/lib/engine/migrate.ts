@@ -10,6 +10,7 @@ import { issueDocumentInto } from "./documents";
 import { emptyAgentOS } from "@/lib/agents/board";
 import { initialPolicyBook } from "@/lib/policy/versions";
 import { emptyWorkforce, seedAttendanceInto } from "@/lib/workforce/attendance";
+import { seedComplianceInto } from "@/lib/compliance/calendar";
 import type { AppState, DocumentType } from "./types";
 
 const id = z.string().min(1);
@@ -83,6 +84,13 @@ export const appStateSchema = z.looseObject({
       offers: z.array(z.looseObject({ id, employeeId: z.string(), status: z.string() })).default([]),
       temps: z.array(z.looseObject({ id })).default([]),
       expenses: z.array(z.looseObject({ id, employeeId: z.string(), status: z.string() })).default([]),
+    })
+    .optional(),
+  compliance: z
+    .looseObject({
+      done: z.array(z.looseObject({ itemId: z.string() })),
+      acks: z.array(z.looseObject({ employeeId: z.string(), version: z.string() })),
+      certificates: z.array(z.looseObject({ id, employeeId: z.string(), expires: z.string() })),
     })
     .optional(),
   itAccounts: z.array(z.looseObject({ employeeId: z.string() })),
@@ -181,6 +189,7 @@ export function loadState(raw: string | null, now: string): LoadResult {
     state.workforce = emptyWorkforce();
     seedAttendanceInto(state, now);
   }
+  if (!state.compliance) seedComplianceInto(state, now);
   return from === SCHEMA_VERSION ? { status: "ok", state } : { status: "migrated", state, from };
 }
 

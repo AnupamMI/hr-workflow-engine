@@ -1,6 +1,8 @@
 // Chief (#12, orchestrator), Workflow (#7, wraps the engine), Ops liaison (read-only feed), Auditor (checks every action).
 import { OPS_FEED_LABEL, OPS_FORECAST, type OpsForecastRow } from "@/data/agentos/ops";
 import type { AppState } from "@/lib/engine/types";
+import { dateOf } from "@/lib/engine/dates";
+import { complianceCalendar, missingAcknowledgements } from "@/lib/compliance/calendar";
 import { RISK_RULES, requestOfIncident } from "../consensus";
 import type { Agent, AgentEvent, AgentOutput, Ballot, Evidence, ToolCall } from "../types";
 import { SIGN_OFF_LABELS, SIGN_OFF_ROLES, signOffStatus, type SignOffDecision } from "../pipeline";
@@ -15,10 +17,26 @@ export const workflowAgent: Agent = {
   avatar: "⚙️",
   color: "#257de0",
   brief: "#7",
-  role: "Wraps the workflow engine: submits requests, watches overdue steps and reports them with evidence.",
-  subscribes: ["workflow.leave_request", "task.overdue", "sla.escalated"],
-  allowedTools: ["engine.submitLeave", "engine.submitDocument", "notify"],
+  role: "Wraps the workflow engine: submits requests, watches overdue steps and reports them with evidence. Runs the compliance calendar: reminders before due dates, a task for the owner when something is overdue.",
+  subscribes: ["workflow.leave_request", "task.overdue", "sla.escalated", "compliance.check"],
+  allowedTools: ["engine.submitLeave", "engine.submitDocument", "notify", "createTask"],
   handle(e, ctx) {
+    if (e.type === "compliance.check") {
+      const state = ctx.state as AppState;
+      const items = complianceCalendar(state, ctx.now);
+      const actions: ToolCall[] = [];
+      for (const i of items.filter((x) => x.kind !== "acknowledgement")) {
+        if (i.status === "due_soon")
+          actions.push({ tool: "notify", args: { to: i.owner, kind: "task", title: `Due ${i.due}: ${i.title}`, body: i.why }, reason: "Reminder before the due date", idempotencyKey: `comp:remind:${i.id}` });
+        if (i.status === "overdue")
+          actions.push({ tool: "createTask", args: { assignee: i.owner, title: `Overdue since ${i.due}: ${i.title}`, dueDate: dateOf(ctx.now) }, reason: "Escalation: past the due date", idempotencyKey: `comp:task:${i.id}` });
+      }
+      const ack = items.filter((x) => x.kind === "acknowledgement" && (x.status === "due_soon" || x.status === "overdue"));
+      if (ack.length)
+        for (const id of missingAcknowledgements(state))
+          actions.push({ tool: "notify", args: { to: id, kind: "task", title: "Please acknowledge the current HR policy", body: "Open your dashboard and press Acknowledge. It takes a minute." }, reason: "Acknowledgement due", idempotencyKey: `comp:ack:${id}:${ack[0]!.id}` });
+      return { actions: actions.slice(0, 12), messages: [{ to: "chief", type: "inform", subject: `Compliance check: ${items.filter((x) => x.status === "overdue").length} overdue, ${items.filter((x) => x.status === "due_soon").length} due soon`, evidence: [{ label: "Actions", value: String(Math.min(12, actions.length)) }], confidence: 1 }] };
+    }
     if (e.type === "workflow.leave_request") {
       const p = e.payload;
       return {

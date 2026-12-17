@@ -375,7 +375,7 @@ Built = in this demo and tested. Designed = specified, not built yet. Roadmap = 
 | REST API with idempotency and a k6 load test (measured) (`/api-docs`) | Built |
 | Optional LLM phrasing (none | groq | local), masked | Built |
 | Manager Monday brief: who's off, approvals waiting, team pulse (hidden below 5 responses), budget, 1:1 topics with evidence, one-click actions; Scenario 7 (`/brief`) | Built |
-| Compliance calendar + audit pack in one click | Designed |
+| Compliance calendar (synthetic filings, certificate expiries, policy acknowledgements) with agent reminders and overdue tasks; audit pack in one click (HTML or PDF; decisions, policy versions, exceptions without reasons, hash-chain check) (`/compliance`) | Built |
 | Policy gap detector (clusters unanswered questions → draft clause) | Designed |
 | Self-healing workflows (never bypass red zones) | Designed |
 | Describe a process → tested workflow | Designed |

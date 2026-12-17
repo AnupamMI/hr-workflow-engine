@@ -600,6 +600,8 @@ export interface AppState {
   policyBook: import("@/lib/policy/types").PolicyBook;
   /** Attendance, corrections, staffing offers, expenses (src/lib/workforce). */
   workforce: import("@/lib/workforce/types").WorkforceState;
+  /** Compliance calendar: filings done, policy acknowledgements, certificates (src/lib/compliance). */
+  compliance: import("@/lib/compliance/calendar").ComplianceState;
   itAccounts: ITAccount[];
   payroll: PayrollRecord[];
   dismissedSuggestions: string[];
