@@ -34,7 +34,7 @@ Switch roles in the header (on a phone, open the menu). Each role has its own no
 
 ```mermaid
 flowchart TD
-    A([Employee submits leave]) --> S[Submitted]
+    A([Employee submits a query]) --> S[Submitted]
     S --> R{Auto check}
     R -- needs a person --> P[Pending Approval<br/>owner: manager]
     R -- all rules pass --> AP[Approved]
