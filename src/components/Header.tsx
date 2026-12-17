@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { computeMetrics } from "@/lib/engine";
 import { getState, passTime, resetDemo, setSession, simulate, useAppState, useSession, type Role } from "@/lib/store/store";
 import { ClientArea } from "./ClientArea";
@@ -28,43 +28,50 @@ export const NAV: Record<Role, Array<{ href: string; label: string }>> = {
 export function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <Link href="/" className="group flex items-center gap-2.5">
-          <span aria-hidden className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 text-sm font-bold text-white">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+        <Link href="/" className="flex min-w-0 items-center gap-2.5">
+          <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-indigo-600 text-sm font-bold text-white">
             HR
           </span>
-          <span className="leading-tight">
-            <span className="block text-sm font-semibold text-slate-900">No-touch HR Workflow Engine</span>
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate text-sm font-semibold text-slate-900">No-touch HR Workflow Engine</span>
             <span className="hidden text-xs text-slate-500 sm:block">Rules automate, AI assists, humans decide.</span>
           </span>
         </Link>
-        <ClientArea fallback={<div className="h-9 w-64 animate-pulse rounded-lg bg-slate-100" />}>
-          <DemoControls />
+        <ClientArea fallback={<div className="h-9 w-20 animate-pulse rounded-lg bg-slate-100 md:w-96" />}>
+          <div className="hidden md:block">
+            <DesktopControls />
+          </div>
+          <MobileMenu />
         </ClientArea>
       </div>
-      <ClientArea fallback={<div className="mx-auto h-11 max-w-6xl px-4" />}>
-        <NavBar />
+      <ClientArea fallback={<div className="hidden h-11 md:block" />}>
+        <div className="hidden md:block">
+          <DesktopNav />
+        </div>
       </ClientArea>
     </header>
   );
 }
 
-function DemoControls() {
-  const session = useSession();
+/** Demo-wide actions, shared by the desktop bar and the mobile menu. */
+function useDemoActions(onDone?: () => void) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
   const switchRole = (role: Role) => {
     setSession({ role });
+    onDone?.();
     router.push("/");
   };
 
-  const onSimulate = () => {
+  const runSimulation = () => {
     setBusy(true);
     const before = computeMetrics(getState());
     const n = simulate(20);
     const after = computeMetrics(getState());
     setBusy(false);
+    onDone?.();
     toast({
       tone: "success",
       title: `Simulated ${n} events`,
@@ -72,9 +79,10 @@ function DemoControls() {
     });
   };
 
-  const onPassTime = () => {
+  const passTwelveHours = () => {
     const moved = passTime(12);
     const offsetH = Math.round(getState().clockOffsetMs / 3_600_000);
+    onDone?.();
     toast({
       tone: moved ? "warning" : "info",
       title: `12 hours passed (demo clock +${offsetH} h)`,
@@ -82,99 +90,175 @@ function DemoControls() {
     });
   };
 
-  const onReset = () => {
+  const reset = () => {
     if (!window.confirm("Reset all demo data? Requests, logs and rule changes will be cleared.")) return;
     resetDemo();
+    onDone?.();
     toast({ tone: "info", title: "Demo data reset", body: "Back to the starting data." });
     router.push("/");
   };
 
+  return { busy, switchRole, runSimulation, passTwelveHours, reset };
+}
+
+function RoleSwitch({ onSwitch, wide = false }: { onSwitch: (r: Role) => void; wide?: boolean }) {
+  const session = useSession();
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div role="radiogroup" aria-label="Role" className="inline-flex rounded-lg bg-slate-100 p-0.5">
-        {ROLES.map((r) => (
-          <button
-            key={r.id}
-            type="button"
-            role="radio"
-            aria-checked={session.role === r.id}
-            onClick={() => switchRole(r.id)}
-            className={cx(
-              "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-              session.role === r.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900",
-            )}
-          >
-            {r.label}
-          </button>
+    <div role="radiogroup" aria-label="Role" className={cx("inline-flex rounded-lg bg-slate-100 p-0.5", wide && "flex w-full")}>
+      {ROLES.map((r) => (
+        <button
+          key={r.id}
+          type="button"
+          role="radio"
+          aria-checked={session.role === r.id}
+          onClick={() => onSwitch(r.id)}
+          className={cx(
+            "rounded-md px-3 text-sm font-medium transition-colors",
+            wide ? "flex-1 py-2.5" : "py-1.5",
+            session.role === r.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900",
+          )}
+        >
+          {r.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ActingAs({ id }: { id: string }) {
+  const session = useSession();
+  const state = useAppState();
+  if (session.role === "hr") {
+    return (
+      <p className="text-sm text-slate-600">
+        Acting as <span className="font-medium text-slate-900">{state.employees.find((e) => e.id === session.hrId)?.name}</span> (HR)
+      </p>
+    );
+  }
+  if (session.role === "admin") return <p className="text-sm text-slate-600">Acting as Admin</p>;
+  return (
+    <div className="flex items-center gap-2 text-sm text-slate-600">
+      <label htmlFor={id} className="whitespace-nowrap">Acting as</label>
+      <select id={id} className={cx(inputClass, "min-w-0 py-1.5 md:w-auto")} value={session.employeeId} onChange={(e) => setSession({ employeeId: e.target.value })}>
+        {state.companies.map((c) => (
+          <optgroup key={c.id} label={c.name}>
+            {state.employees
+              .filter((e) => e.companyId === c.id && e.status !== "left")
+              .map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name} — {e.title}
+                </option>
+              ))}
+          </optgroup>
         ))}
-      </div>
-      <Button variant="secondary" size="sm" onClick={onSimulate} disabled={busy} title="Generate 20 random, realistic requests">
+      </select>
+    </div>
+  );
+}
+
+function useNavLinks() {
+  const session = useSession();
+  const pathname = usePathname();
+  return NAV[session.role].map((l) => ({ ...l, active: l.href === "/" ? pathname === "/" : pathname.startsWith(l.href) }));
+}
+
+function DesktopControls() {
+  const a = useDemoActions();
+  return (
+    <div className="flex items-center gap-2">
+      <RoleSwitch onSwitch={a.switchRole} />
+      <Button variant="secondary" size="sm" onClick={a.runSimulation} disabled={a.busy} title="Generate 20 random, realistic requests">
         Simulate events
       </Button>
-      <Button variant="secondary" size="sm" onClick={onPassTime} title="Move the demo clock forward 12 hours; overdue cases escalate">
+      <Button variant="secondary" size="sm" onClick={a.passTwelveHours} title="Move the demo clock forward 12 hours; overdue cases escalate">
         Simulate time passing
       </Button>
-      <Button variant="ghost" size="sm" onClick={onReset} title="Clear everything and start again">
+      <Button variant="ghost" size="sm" onClick={a.reset} title="Clear everything and start again">
         Reset demo data
       </Button>
     </div>
   );
 }
 
-function NavBar() {
-  const session = useSession();
-  const state = useAppState();
-  const pathname = usePathname();
-  const links = NAV[session.role];
-
+function DesktopNav() {
+  const links = useNavLinks();
   return (
     <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pb-2">
-      <nav aria-label="Main" className="-mx-1 flex gap-1 overflow-x-auto">
-        {links.map((l) => {
-          const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
-          return (
-            <Link
-              key={l.href}
-              href={l.href}
-              aria-current={active ? "page" : undefined}
-              className={cx(
-                "whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium",
-                active ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
-              )}
-            >
-              {l.label}
-            </Link>
-          );
-        })}
-      </nav>
-      {session.role === "employee" && (
-        <label className="flex items-center gap-2 text-sm text-slate-600">
-          <span className="whitespace-nowrap">Acting as</span>
-          <select
-            className={cx(inputClass, "w-auto py-1.5")}
-            value={session.employeeId}
-            onChange={(e) => setSession({ employeeId: e.target.value })}
+      <nav aria-label="Main" className="flex flex-wrap gap-1">
+        {links.map((l) => (
+          <Link
+            key={l.href}
+            href={l.href}
+            aria-current={l.active ? "page" : undefined}
+            className={cx(
+              "whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium",
+              l.active ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+            )}
           >
-            {state.companies.map((c) => (
-              <optgroup key={c.id} label={c.name}>
-                {state.employees
-                  .filter((e) => e.companyId === c.id && e.status !== "left")
-                  .map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.name} — {e.title}
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-          </select>
-        </label>
+            {l.label}
+          </Link>
+        ))}
+      </nav>
+      <ActingAs id="acting-as-desktop" />
+    </div>
+  );
+}
+
+/** Phones: one "Menu" button opens a panel with every link and control, each a full-width tap target. */
+function MobileMenu() {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  const a = useDemoActions(close);
+  const links = useNavLinks();
+  const panelId = useId();
+  const current = links.find((l) => l.active);
+
+  return (
+    <div className="md:hidden">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((o) => !o)}
+        className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50"
+      >
+        <span aria-hidden className="text-base leading-none">{open ? "✕" : "☰"}</span>
+        {open ? "Close" : (current?.label ?? "Menu")}
+      </button>
+      {open && (
+        <div id={panelId} className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-slate-200 bg-white px-4 pb-5 pt-3 shadow-lg">
+          <nav aria-label="Main">
+            <ul className="space-y-1">
+              {links.map((l) => (
+                <li key={l.href}>
+                  <Link
+                    href={l.href}
+                    onClick={close}
+                    aria-current={l.active ? "page" : undefined}
+                    className={cx(
+                      "block rounded-lg px-3 py-3 text-base font-medium",
+                      l.active ? "bg-indigo-50 text-indigo-700" : "text-slate-800 hover:bg-slate-100",
+                    )}
+                  >
+                    {l.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="mt-4 space-y-3 border-t border-slate-200 pt-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">View as</p>
+            <RoleSwitch onSwitch={a.switchRole} wide />
+            <ActingAs id="acting-as-mobile" />
+          </div>
+          <div className="mt-4 grid gap-2 border-t border-slate-200 pt-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Demo</p>
+            <Button variant="secondary" onClick={a.runSimulation} disabled={a.busy}>Simulate events</Button>
+            <Button variant="secondary" onClick={a.passTwelveHours}>Simulate time passing (+12 h)</Button>
+            <Button variant="danger" onClick={a.reset}>Reset demo data</Button>
+          </div>
+        </div>
       )}
-      {session.role === "hr" && (
-        <p className="text-sm text-slate-600">
-          Acting as <span className="font-medium text-slate-900">{state.employees.find((e) => e.id === session.hrId)?.name}</span> (HR)
-        </p>
-      )}
-      {session.role === "admin" && <p className="text-sm text-slate-600">Acting as Admin</p>}
     </div>
   );
 }

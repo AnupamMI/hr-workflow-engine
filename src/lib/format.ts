@@ -1,5 +1,5 @@
 // Plain-language labels and formatters for the UI.
-import { humanDate, type AppState, type HRRequest, type RequestStatus, type RequestType, type TimelineStage } from "@/lib/engine";
+import { TIME_ZONE, humanDate, type AppState, type HRRequest, type RequestStatus, type RequestType, type TimelineStage } from "@/lib/engine";
 
 export const TYPE_LABELS: Record<RequestType, string> = {
   leave: "Leave",
@@ -71,9 +71,9 @@ export function dateRange(start: string, end: string): string {
   return `${sameYear ? shortDate(start) : humanDate(start)} – ${humanDate(end)}`;
 }
 
-/** "17 Dec, 3:45 pm" in the viewer's time zone. Only call in the browser. */
+/** "17 Dec, 3:45 pm" in India time (the same zone the rules use). */
 export function dateTime(ts: string): string {
-  return new Date(ts).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  return new Date(ts).toLocaleString("en-IN", { timeZone: TIME_ZONE, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 }
 
 /** "just now", "5 min ago", "3 h ago", "2 d ago". */
@@ -83,10 +83,4 @@ export function timeAgo(ts: string, now = Date.now()): string {
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   return `${Math.floor(s / 86400)} d ago`;
-}
-
-/** Today's date (YYYY-MM-DD) in the viewer's time zone. */
-export function localToday(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }

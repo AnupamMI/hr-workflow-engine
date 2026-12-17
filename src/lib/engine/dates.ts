@@ -17,9 +17,14 @@ export function isValidISODate(iso: string): boolean {
   return formatDate(parseDate(iso)) === iso;
 }
 
-/** Calendar date part of a timestamp. */
+/** All HR dates (today, notice days, last days) are counted in India time. */
+export const TIME_ZONE = "Asia/Kolkata";
+/** India Standard Time is UTC+05:30 all year (no daylight saving), so a fixed offset is exact. */
+const IST_OFFSET_MS = 330 * 60 * 1000;
+
+/** Calendar date of a timestamp in India (Asia/Kolkata), e.g. 2026-12-17T19:30Z → "2026-12-18". */
 export function dateOf(ts: ISODateTime): ISODate {
-  return ts.slice(0, 10);
+  return new Date(new Date(ts).getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
 }
 
 export function addDays(iso: ISODate, n: number): ISODate {
