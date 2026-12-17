@@ -80,15 +80,15 @@ export function ApiTryIt() {
     },
     { label: "Invalid input", hint: "expect 400", go: () => run("Invalid input", "POST", "/api/requests", { ...leave(), leaveType: "holiday", endDate: "soon" }) },
     {
-      label: "Webhook, wrong key",
+      label: "Event, wrong key",
       hint: "expect 401",
-      go: () => run("Webhook, wrong key", "POST", "/api/webhooks/inbound", { event: "document.requested", data: { employeeId: "e04", documentType: "salary_certificate" } }, { "x-api-key": "wrong" }),
+      go: () => run("Event, wrong key", "POST", "/api/events", { event: "document.requested", data: { employeeId: "e04", documentType: "salary_certificate" } }, { "x-api-key": "wrong" }),
     },
     {
-      label: "Webhook, demo key",
+      label: "Event, demo key",
       hint: "expect 202",
       go: () =>
-        run("Webhook, demo key", "POST", "/api/webhooks/inbound", { event: "document.requested", data: { employeeId: "e04", documentType: "salary_certificate" } }, { "x-api-key": DEMO_WEBHOOK_KEY }),
+        run("Event, demo key", "POST", "/api/events", { event: "document.requested", data: { employeeId: "e04", documentType: "salary_certificate" } }, { "x-api-key": DEMO_WEBHOOK_KEY }),
     },
   ];
 

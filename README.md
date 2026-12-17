@@ -145,16 +145,36 @@ Employee → **Documents**: one click fills a letter from the employee's record,
 
 ## Stateless API
 
-A small REST API over the same engine. The server keeps nothing: each call starts from the seeded demo data, or from the `state` you send back from an earlier call. Nothing is logged. The **API** page (`/api-docs`, Admin menu) has Try-it buttons.
+A small REST API over the same engine. The server keeps no HR data (only Idempotency-Key replies, in memory for 15 minutes): each call starts from the seeded demo data, or from the `state` you send back from an earlier call. Nothing is logged. The **API** page (`/api-docs`, Admin menu) has Try-it buttons.
 
 | Endpoint | What it does | Codes |
 |---|---|---|
 | `GET /api/health` | Is the API up? | 200 |
-| `POST /api/requests` | Submit a leave (`type: "leave"`) or document (`type: "document"`) request; the rules decide at once | 201, 400 |
-| `POST /api/requests/decision` | The step owner approves or rejects (`comment` required to reject); send the `state` from the earlier call | 200, 400, 404 |
-| `POST /api/webhooks/inbound` | Another system pushes `leave.requested` or `document.requested`; needs header `x-api-key` | 202, 400, 401 |
+| `POST /api/requests` | Submit a leave (`type: "leave"`) or document (`type: "document"`) request; the rules decide at once | 201, 400, 409, 422 |
+| `POST /api/requests/decision` | The step owner approves or rejects (`comment` required to reject); send the `state` from the earlier call | 200, 400, 404, 409, 422 |
+| `POST /api/events` | Another system pushes `leave.requested`, `document.requested` or `expense.submitted`; needs header `x-api-key` | 202, 400, 401, 409, 422 |
+| `POST /api/webhooks/inbound` | Earlier name of `/api/events`, kept for old callers | 202, 400, 401 |
 
-The webhook key is a demo value (`demo-webhook-key`); set `HR_DEMO_WEBHOOK_KEY` to change it. Invalid input returns 400 with one entry per wrong field.
+The event key is a demo value (`demo-webhook-key`); set `HR_DEMO_WEBHOOK_KEY` to change it. Input is checked with zod: a wrong body returns 400 with one entry per wrong field.
+
+**Idempotency-Key** (optional header on any POST): a retry with the same key and body returns the first response (header `idempotent-replayed: true`) instead of creating a second request. The same key with a different body returns 422; a retry while the first call is still running returns 409. Server errors are not cached, so they can be retried. Prototype: keys live in the server's memory for 15 minutes (size-capped, never logged). Production: Redis shared by every instance.
+
+### Load test (k6)
+
+`load/k6-api.js` ramps from 5 to 100 requests/second over 30 s, then holds 100 requests/second for 2 minutes. The mix is 60% leave requests, 20% document events, 10% expense events and 10% health checks. Every POST has its own Idempotency-Key, and no call sends `state`, so the server builds the synthetic demo data on every call (the heaviest path).
+
+```bash
+npm run build && npm run start      # production server
+k6 run load/k6-api.js               # BASE=http://host:port to point elsewhere
+```
+
+Measured on 2026-12-18 on one laptop: AMD Ryzen 5 5600H, 16 GB RAM, Windows 11, Node 24.17, `next start` (one process), k6 v2.4.0 on the same machine. Raw numbers are in `load/k6-summary.json`.
+
+| Requests (150 s incl. ramp) | p50 | p95 | p99 | max | Error rate | Dropped |
+|---|---|---|---|---|---|---|
+| 13,574 | 8.9 ms | 40.3 ms | 333 ms | 443 ms | 0% | 0 |
+
+The ramp and the hold together average 90.5 requests/second. This is one run on one machine, with the client and server on the same laptop: it shows the engine is not the bottleneck at 100 requests/second; it is not a production capacity figure.
 
 ```bash
 curl -X POST localhost:3000/api/requests -H "content-type: application/json" \
@@ -178,7 +198,7 @@ A layer of 18 rule-based agents runs on top of the workflow engine. They read en
 | Ops-aware staffing (`/workforce`): forecast (SIMULATED feed) vs staffed → gap → shift offers checked for skill, ≥ 11 h rest, ≤ 48 h/week, leave and roster; the employee accepts or declines; "sale mode" leave rule for short warehouses (emergencies still pass); temps from a SIMULATED agency with onboarding tasks | Built |
 | Finance (`/pay`, `/workforce`): headcount budget burn per department (SYNTHETIC budgets); new hires and overtime over budget go to Finance; reimbursements ≤ ₹2,000 and ≤ 30 days old approved by rules, otherwise manager then Finance (receipt file name only); payroll pre-flight with month-on-month differences and flags; "why did my pay change" with amounts hidden until asked | Built |
 | Multi-company policy inheritance (`/policy`): every company inherits the AceVector group rules; a company may override four leave/document settings; overrides are versioned with the group rules, golden-checked per company, and roll back together | Built |
-| API + load test | Designed (next phase) |
+| API: `/api/requests`, `/api/requests/decision`, `/api/events` (x-api-key), `/api/health`; zod validation; Idempotency-Key; k6 load test with measured results | Built |
 
 **Hiring fairness.** Face, expression, emotion, voice tone and accent are never used in any score. Scores come only from what the candidate says or writes, checked against a rubric that is shown on screen (0–4, with the quoted sentence for each point). Communication is scored only when the job description lists it. The optional identity check needs consent, is SIMULATED (it compares one-time codes, not faces), and is never part of a score. The agents recommend; HR decides, and the candidate can ask for a human review.
 
