@@ -1,7 +1,7 @@
 // AgentOS documentation blocks for /how-it-works and /about. Content lives in data/agentosDocs.ts.
 import { MermaidDiagram } from "@/components/MermaidDiagram";
 import { Badge, Card } from "@/components/ui";
-import { ARCH_MERMAID, ER_AGENTS_MERMAID, ER_CORE_MERMAID, FEATURES, LAYERS, PROD_TABLE, RAILS, SCALE, SCHEMAS, VOTING, scaleAverage, type Status } from "@/data/agentosDocs";
+import { ARCH_MERMAID, DESIGNED, ER_AGENTS_MERMAID, ER_CORE_MERMAID, FEATURES, LAYERS, PROD_TABLE, RAILS, SCALE, SCHEMAS, VOTING, scaleAverage, type Status } from "@/data/agentosDocs";
 
 const List = ({ items }: { items: string[] }) => (
   <ul className="list-disc space-y-1.5 pl-5 text-sm text-slate-700">
@@ -111,6 +111,19 @@ export function AgentOSAbout() {
               ))}
             </tbody>
           </table>
+        </div>
+      </Card>
+      <Card title="Designed, not built yet">
+        <div className="space-y-3" data-testid="designed">
+          {DESIGNED.map((d) => (
+            <div key={d.name} className="text-sm">
+              <p className="flex items-center gap-2 font-medium text-slate-900">
+                {d.name} <Badge tone="amber">Designed</Badge>
+              </p>
+              <p className="text-slate-700">{d.text}</p>
+              <p className="text-xs text-slate-500">Reuses: {d.reuses}</p>
+            </div>
+          ))}
         </div>
       </Card>
       <Card title="What is built, designed or on the roadmap">

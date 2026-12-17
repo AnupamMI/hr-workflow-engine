@@ -150,6 +150,35 @@ export const PROD_TABLE: Array<{ part: string; prototype: string; production: st
   { part: "Idempotency keys", prototype: "Server memory, 15 minutes", production: "Redis (SET NX EX), shared by every instance" },
 ];
 
+/** Designed, not built: how each would work, using parts that are already built. No numbers are claimed. */
+export const DESIGNED: Array<{ name: string; text: string; reuses: string }> = [
+  {
+    name: "Day-1 Ready score",
+    text: "For each joiner, a checklist score from 0 to 100 a week before the start date: laptop and accounts created, documents verified, buddy and manager 1:1 booked, first-week tasks assigned, policy acknowledged. Each item is a yes/no rule with a fixed weight shown next to it; the score is the sum, never a prediction. Below the threshold, the Onboarding agent makes tasks for the owner of each missing item and the review card names what is missing.",
+    reuses: "Joiner workflow and connectors, Onboarding agent, task list, compliance acknowledgements.",
+  },
+  {
+    name: "Exit autopilot",
+    text: "When a resignation is accepted, the leaver workflow runs the rest: last working day from the notice rules, knowledge-handover tasks for the manager, asset return, access removal on the last day, final-settlement inputs to payroll pre-flight (leave encashment, recoveries), the experience and relieving letters, and an optional exit survey whose themes join the team pulse (team level only). Anything unusual, such as a notice buy-out or a dispute, goes to a person.",
+    reuses: "Leaver workflow, document letters, payroll pre-flight, Pulse agent.",
+  },
+  {
+    name: "Payroll dispute resolver",
+    text: "An employee taps “This is wrong” on a payslip line. The agents rebuild that line from its inputs (attendance days, approved corrections, overtime offers, approved expenses, the policy version) and show the difference. If an input was wrong, such as a correction approved after the cut-off, they propose the fix for Payroll to approve; if the line is right, the employee sees why, with the evidence. Pay changes are a red zone, so a person always signs off.",
+    reuses: "Why did my pay change, payslip lines, attendance corrections, red-zone rule, review cards.",
+  },
+  {
+    name: "Internal gig marketplace",
+    text: "Managers post short internal gigs (a few hours a week for a few weeks) with the skills needed. People opt in; matching uses the same visible skill rules as shift offers and the hours and rest limits, and the employee's manager approves the time. Gigs count toward learning goals. No ranking of people: everyone eligible sees the gig and can apply.",
+    reuses: "Shift-offer checks (skills, hours, rest), Learning agent, manager approvals.",
+  },
+  {
+    name: "Team health radar (team level only)",
+    text: "One view per team: pulse themes, overtime hours, leave not taken, overdue approvals, and open attendance flags, each as a team total compared with the team's own previous month. Teams smaller than the minimum sample show nothing. It never shows or ranks individuals, and it suggests team actions (relief cover, priority review), not judgements about people.",
+    reuses: "Pulse themes with the minimum sample, staffing overtime, Monday brief rules, budget burn.",
+  },
+];
+
 export type Status = "Built" | "Designed" | "Roadmap";
 export const FEATURES: Array<{ feature: string; status: Status; where?: string }> = [
   { feature: "Workflow engine: leave, documents, joiners, leavers, SLAs, reminders, audit log", status: "Built", where: "/" },
@@ -171,5 +200,10 @@ export const FEATURES: Array<{ feature: string; status: Status; where?: string }
   { feature: "Describe a process → tested workflow", status: "Designed" },
   { feature: "Agent red-team report card", status: "Designed" },
   { feature: "“Why?” trace on every number", status: "Designed" },
+  { feature: "Day-1 Ready score (see Designed features)", status: "Designed" },
+  { feature: "Exit autopilot", status: "Designed" },
+  { feature: "Payroll dispute resolver", status: "Designed" },
+  { feature: "Internal gig marketplace", status: "Designed" },
+  { feature: "Team health radar (team level only)", status: "Designed" },
   { feature: "Real telephony, WhatsApp, SSO, Postgres, Temporal (see the production table)", status: "Roadmap" },
 ];

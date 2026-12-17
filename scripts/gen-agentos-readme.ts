@@ -50,6 +50,10 @@ For comparison, measured: the demo API on one laptop process held 100 requests/s
 |---|---|---|
 ${D.PROD_TABLE.map((r) => `| ${r.part} | ${r.prototype} | ${r.production} |`).join("\n")}
 
+### Designed features (not built)
+
+${D.DESIGNED.map((d) => `**${d.name}.** ${d.text} *Reuses: ${d.reuses}*`).join("\n\n")}
+
 ### Built / Designed / Roadmap
 
 Built = in this demo and tested. Designed = specified, not built yet. Roadmap = later.

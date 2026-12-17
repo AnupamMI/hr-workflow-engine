@@ -356,6 +356,18 @@ For comparison, measured: the demo API on one laptop process held 100 requests/s
 | Messaging | In-app bell + SIMULATED email | WhatsApp Business API + email |
 | Idempotency keys | Server memory, 15 minutes | Redis (SET NX EX), shared by every instance |
 
+### Designed features (not built)
+
+**Day-1 Ready score.** For each joiner, a checklist score from 0 to 100 a week before the start date: laptop and accounts created, documents verified, buddy and manager 1:1 booked, first-week tasks assigned, policy acknowledged. Each item is a yes/no rule with a fixed weight shown next to it; the score is the sum, never a prediction. Below the threshold, the Onboarding agent makes tasks for the owner of each missing item and the review card names what is missing. *Reuses: Joiner workflow and connectors, Onboarding agent, task list, compliance acknowledgements.*
+
+**Exit autopilot.** When a resignation is accepted, the leaver workflow runs the rest: last working day from the notice rules, knowledge-handover tasks for the manager, asset return, access removal on the last day, final-settlement inputs to payroll pre-flight (leave encashment, recoveries), the experience and relieving letters, and an optional exit survey whose themes join the team pulse (team level only). Anything unusual, such as a notice buy-out or a dispute, goes to a person. *Reuses: Leaver workflow, document letters, payroll pre-flight, Pulse agent.*
+
+**Payroll dispute resolver.** An employee taps “This is wrong” on a payslip line. The agents rebuild that line from its inputs (attendance days, approved corrections, overtime offers, approved expenses, the policy version) and show the difference. If an input was wrong, such as a correction approved after the cut-off, they propose the fix for Payroll to approve; if the line is right, the employee sees why, with the evidence. Pay changes are a red zone, so a person always signs off. *Reuses: Why did my pay change, payslip lines, attendance corrections, red-zone rule, review cards.*
+
+**Internal gig marketplace.** Managers post short internal gigs (a few hours a week for a few weeks) with the skills needed. People opt in; matching uses the same visible skill rules as shift offers and the hours and rest limits, and the employee's manager approves the time. Gigs count toward learning goals. No ranking of people: everyone eligible sees the gig and can apply. *Reuses: Shift-offer checks (skills, hours, rest), Learning agent, manager approvals.*
+
+**Team health radar (team level only).** One view per team: pulse themes, overtime hours, leave not taken, overdue approvals, and open attendance flags, each as a team total compared with the team's own previous month. Teams smaller than the minimum sample show nothing. It never shows or ranks individuals, and it suggests team actions (relief cover, priority review), not judgements about people. *Reuses: Pulse themes with the minimum sample, staffing overtime, Monday brief rules, budget burn.*
+
 ### Built / Designed / Roadmap
 
 Built = in this demo and tested. Designed = specified, not built yet. Roadmap = later.
@@ -381,6 +393,11 @@ Built = in this demo and tested. Designed = specified, not built yet. Roadmap = 
 | Describe a process → tested workflow | Designed |
 | Agent red-team report card | Designed |
 | “Why?” trace on every number | Designed |
+| Day-1 Ready score (see Designed features) | Designed |
+| Exit autopilot | Designed |
+| Payroll dispute resolver | Designed |
+| Internal gig marketplace | Designed |
+| Team health radar (team level only) | Designed |
 | Real telephony, WhatsApp, SSO, Postgres, Temporal (see the production table) | Roadmap |
 
 <!-- agentos-docs:end -->
