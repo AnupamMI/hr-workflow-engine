@@ -49,7 +49,10 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 export function isActiveLeave(r: HRRequest): boolean {
   if (r.type !== "leave") return false;
   if (r.status === "pending_hr" || r.status === "in_progress") return true;
-  return r.status === "completed" && (r.outcome === "auto_approved" || r.outcome === "hr_approved");
+  return (
+    r.status === "completed" &&
+    (r.outcome === "auto_approved" || r.outcome === "hr_approved" || r.outcome === "precedent_approved" || r.outcome === "provisional_approved")
+  );
 }
 
 /** Leave days already requested but not yet decided. */

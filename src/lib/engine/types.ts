@@ -9,6 +9,8 @@ export interface Company {
   id: string;
   name: string;
   city: string;
+  /** HR business partner who owns exceptions for this company. */
+  hrPartnerId: string;
 }
 
 export interface Department {
@@ -90,11 +92,29 @@ export interface WorkflowStep {
   locked?: boolean;
 }
 
+/**
+ * low: rules decide; precedent may auto-approve exceptions.
+ * medium: rules decide; exceptions always go to a person.
+ * high: a person must approve every request, even when all rules pass.
+ */
+export type RiskTier = "low" | "medium" | "high";
+
+/** Conditions that raise a single request to a higher tier (e.g. a salary change is always high). */
+export type RiskCondition = "salary_change" | "termination" | "disciplinary";
+
+export interface RiskOverride {
+  condition: RiskCondition;
+  tier: RiskTier;
+  label: string;
+}
+
 export interface WorkflowDefinition {
   id: WorkflowId;
   name: string;
   trigger: EventType;
   description: string;
+  risk: RiskTier;
+  riskOverrides?: RiskOverride[];
   rules: RuleId[];
   steps: WorkflowStep[];
 }
@@ -114,6 +134,7 @@ export type RuleId =
   | "mover.managerValid"
   | "leaver.noticeServed"
   | "ai.confidence"
+  | "risk.humanRequired"
   | "connector.failed";
 
 export interface RuleConfig {
@@ -130,6 +151,23 @@ export interface RuleConfig {
   };
   learning: {
     overrideThreshold: number;
+  };
+  /** Hours an approver has before a case escalates to the next person. */
+  sla: {
+    normalHours: number;
+    urgentHours: number;
+  };
+  /** Auto-approve low-risk exceptions that HR has consistently approved before. Never auto-rejects. */
+  precedent: {
+    enabled: boolean;
+    minCases: number;
+    minApprovalRate: number;
+    /** Leave requests within this many days of each other count as similar. */
+    daysTolerance: number;
+  };
+  /** Urgent sick/emergency leave that hits an exception is approved provisionally and reviewed by HR later. */
+  provisional: {
+    enabled: boolean;
   };
   /** workflowId -> stepId -> enabled. Missing means enabled. */
   steps: Record<string, Record<string, boolean>>;
@@ -171,14 +209,22 @@ export type Outcome =
   | "auto_approved"
   | "auto_rejected"
   | "auto_completed"
+  | "precedent_approved"
+  | "provisional_approved"
   | "hr_approved"
-  | "hr_rejected";
+  | "hr_rejected"
+  | "hr_reversed";
 
 export type TimelineStage =
   | "submitted"
   | "rules_checked"
   | "auto_completed"
   | "sent_to_hr"
+  | "escalated"
+  | "precedent_approved"
+  | "provisional_approved"
+  | "hr_reviewed"
+  | "reversed"
   | "hr_decided"
   | "actions_executed"
   | "completed"
@@ -199,6 +245,8 @@ export interface LeavePayload {
   endDate: ISODate;
   days: number;
   reason: string;
+  /** Employee marked this as an emergency (urgent, may be approved provisionally). */
+  emergency?: boolean;
 }
 
 export interface DocumentPayload {
@@ -246,7 +294,7 @@ export interface MoverPayload {
 export interface LeaverPayload {
   kind: "leaver";
   lastDay: ISODate;
-  reason: "resignation" | "termination" | "retirement" | "contract_end";
+  reason: "resignation" | "termination" | "disciplinary" | "retirement" | "contract_end";
 }
 
 export interface QueryPayload {
@@ -266,6 +314,37 @@ export type RequestPayload =
 export interface SuggestedAction {
   action: "approve" | "reject" | "review";
   reason: string;
+}
+
+export type Priority = "normal" | "urgent";
+
+export type ApproverRole = "hr_partner" | "backup" | "manager" | "senior_manager";
+
+export interface Approver {
+  id: string;
+  name: string;
+  role: ApproverRole;
+}
+
+export interface Escalation {
+  at: ISODateTime;
+  from: Approver | null;
+  to: Approver;
+  reason: "sla_breach" | "approver_unavailable";
+  note: string;
+}
+
+export interface PrecedentMatch {
+  requestIds: string[];
+  approved: number;
+  total: number;
+}
+
+export interface ProvisionalReview {
+  status: "pending" | "confirmed" | "reversed";
+  reviewedBy?: string;
+  reviewedAt?: ISODateTime;
+  comment?: string;
 }
 
 export interface HRDecision {
@@ -301,11 +380,26 @@ export interface HRRequest {
   completedSteps: string[];
   /** Origin request when created from an AI-classified query. */
   sourceRequestId?: string;
+  riskTier: RiskTier;
+  /** Why the tier is higher than the workflow default, if it is. */
+  riskReason?: string;
+  priority: Priority;
+  /** Who should act on it now (set while waiting for a person). */
+  assignee?: Approver;
+  /** When the current approver's time runs out. */
+  slaDueAt?: ISODateTime;
+  /** Set when the SLA ran out and there was nobody further up the chain. */
+  slaBreachedAt?: ISODateTime;
+  escalations: Escalation[];
+  /** Set when auto-approved on the strength of similar past HR decisions. */
+  precedent?: PrecedentMatch;
+  /** Set when approved provisionally (urgent leave); HR reviews it afterwards. */
+  provisional?: ProvisionalReview;
 }
 
 // ------------------------------------------------------------------- logs
 
-export type ActorType = "employee" | "hr" | "admin" | "system" | "ai";
+export type ActorType = "employee" | "manager" | "hr" | "admin" | "system" | "ai";
 
 export interface Actor {
   type: ActorType;
@@ -431,6 +525,16 @@ export interface AppState {
   itAccounts: ITAccount[];
   payroll: PayrollRecord[];
   dismissedSuggestions: string[];
+  /** HR staff marked as away, with who covers for them. */
+  hrAvailability: Record<string, HRAvailability>;
+  /** "Simulate time passing" moves the demo clock forward by this much. */
+  clockOffsetMs: number;
+}
+
+export interface HRAvailability {
+  onLeave: boolean;
+  backupId: string | null;
+  since?: ISODateTime;
 }
 
 /** Execution context passed to every engine command. */

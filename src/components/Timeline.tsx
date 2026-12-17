@@ -36,7 +36,7 @@ export function Timeline({ request }: { request: HRRequest }) {
       {next.map((stage) => (
         <li key={stage} className="relative">
           <span className="absolute -left-[26px] top-1 h-3 w-3 rounded-full border-2 border-dashed border-slate-300 bg-white ring-4 ring-white" />
-          <p className="text-sm text-slate-400">{stage === "hr_decided" ? "Waiting for HR" : STAGE_LABELS[stage]}</p>
+          <p className="text-sm text-slate-400">{stage === "hr_decided" ? "Waiting for a decision" : STAGE_LABELS[stage]}</p>
         </li>
       ))}
     </ol>

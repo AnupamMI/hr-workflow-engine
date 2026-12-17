@@ -18,5 +18,18 @@ export const defaultConfig: RuleConfig = {
   learning: {
     overrideThreshold: 3,
   },
+  sla: {
+    normalHours: 24,
+    urgentHours: 4,
+  },
+  precedent: {
+    enabled: true,
+    minCases: 5,
+    minApprovalRate: 0.8,
+    daysTolerance: 1,
+  },
+  provisional: {
+    enabled: true,
+  },
   steps: {},
 };

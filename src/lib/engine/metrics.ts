@@ -16,6 +16,18 @@ export interface Metrics {
   avgCompletionMs: { auto: number | null; manual: number | null };
   byType: Array<{ type: RequestType; total: number; noTouch: number; toHR: number }>;
   outcomes: Record<string, number>;
+  escalations: {
+    /** Times a case moved because the SLA ran out. */
+    slaBreaches: number;
+    /** Times a case moved because the approver was away (delegation). */
+    reroutes: number;
+    /** Distinct requests that moved at least once. */
+    requestsEscalated: number;
+    /** Open cases still past their SLA with nobody further to escalate to. */
+    overdueNow: number;
+  };
+  precedent: { approved: number };
+  provisional: { total: number; pendingReview: number; confirmed: number; reversed: number };
 }
 
 /** A query that AI assist routed to another workflow is just a router: count the routed request instead. */
@@ -72,6 +84,19 @@ export function computeMetrics(state: AppState): Metrics {
       })
       .filter((t) => t.total > 0),
     outcomes,
+    escalations: {
+      slaBreaches: reqs.reduce((n, r) => n + r.escalations.filter((e) => e.reason === "sla_breach").length, 0),
+      reroutes: reqs.reduce((n, r) => n + r.escalations.filter((e) => e.reason === "approver_unavailable").length, 0),
+      requestsEscalated: reqs.filter((r) => r.escalations.length > 0).length,
+      overdueNow: reqs.filter((r) => r.slaBreachedAt && (r.status === "pending_hr" || r.provisional?.status === "pending")).length,
+    },
+    precedent: { approved: reqs.filter((r) => r.precedent).length },
+    provisional: {
+      total: reqs.filter((r) => r.provisional).length,
+      pendingReview: reqs.filter((r) => r.provisional?.status === "pending").length,
+      confirmed: reqs.filter((r) => r.provisional?.status === "confirmed").length,
+      reversed: reqs.filter((r) => r.provisional?.status === "reversed").length,
+    },
   };
 }
 

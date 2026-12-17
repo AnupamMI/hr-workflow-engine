@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { computeMetrics } from "@/lib/engine";
-import { getState, resetDemo, setSession, simulate, useAppState, useSession, type Role } from "@/lib/store/store";
+import { getState, passTime, resetDemo, setSession, simulate, useAppState, useSession, type Role } from "@/lib/store/store";
 import { ClientArea } from "./ClientArea";
 import { toast } from "./Toaster";
 import { Button, cx, inputClass } from "./ui";
@@ -72,6 +72,16 @@ function DemoControls() {
     });
   };
 
+  const onPassTime = () => {
+    const moved = passTime(12);
+    const offsetH = Math.round(getState().clockOffsetMs / 3_600_000);
+    toast({
+      tone: moved ? "warning" : "info",
+      title: `12 hours passed (demo clock +${offsetH} h)`,
+      body: moved ? `${moved} overdue case(s) escalated to the next approver.` : "Nothing was overdue, so nothing escalated.",
+    });
+  };
+
   const onReset = () => {
     if (!window.confirm("Reset all demo data? Requests, logs and rule changes will be cleared.")) return;
     resetDemo();
@@ -100,6 +110,9 @@ function DemoControls() {
       </div>
       <Button variant="secondary" size="sm" onClick={onSimulate} disabled={busy} title="Generate 20 random, realistic requests">
         Simulate events
+      </Button>
+      <Button variant="secondary" size="sm" onClick={onPassTime} title="Move the demo clock forward 12 hours; overdue cases escalate">
+        Simulate time passing
       </Button>
       <Button variant="ghost" size="sm" onClick={onReset} title="Clear everything and start again">
         Reset demo data

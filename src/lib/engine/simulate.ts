@@ -1,8 +1,10 @@
 // "Simulate events": generates realistic requests spread over the past week, runs them through the engine,
 // and lets a simulated HR person resolve most of the resulting exceptions. Seeded, so results are reproducible.
 import { addDays, addMs, addWorkingDays, dateOf, diffMs, humanDate, nextWorkingDay } from "./dates";
+import { escalateOverdue } from "./routing";
 import {
   decideException,
+  reviewProvisional,
   startJoiner,
   startLeaver,
   startMover,
@@ -26,6 +28,7 @@ export function mulberry32(seed: number): () => number {
 }
 
 const HOUR = 3600 * 1000;
+const SYSTEM: Actor = { type: "system", id: "simulator", name: "Simulator" };
 
 const FIRST = ["Aarav", "Diya", "Kabir", "Isha", "Reyansh", "Anika", "Vivaan", "Saanvi", "Arnav", "Myra", "Yash", "Zoya", "Dhruv", "Tara", "Neel", "Kiara"];
 const LAST = ["Bose", "Chatterjee", "Dutta", "Grewal", "Hegde", "Jain", "Kohli", "Lal", "Mishra", "Naidu", "Oberoi", "Patil", "Rastogi", "Sethi", "Tiwari", "Wadhwa"];
@@ -124,11 +127,14 @@ export function simulateEvents(initial: AppState, opts: SimulateOptions): Simula
       if (roll < 0.5) {
         const e = pick(active());
         const leaveType: LeaveType = pick(["annual", "annual", "annual", "sick", "sick", "casual"]);
+        const emergency = leaveType !== "sick" && chance(0.1);
         let start: string;
         if (leaveType === "sick") start = nextWorkingDay(addDays(today, -int(0, 1)), h);
+        else if (emergency) start = nextWorkingDay(today, h);
         else start = nextWorkingDay(addDays(today, chance(0.6) ? int(8, 30) : int(1, 6)), h);
-        const len = leaveType === "sick" ? int(1, 2) : chance(0.7) ? int(1, 3) : int(4, 7);
-        res = submitLeave(state, { employeeId: e.id, leaveType, startDate: start, endDate: addWorkingDays(start, len, h), reason: pick(["Family function", "Travel", "Rest", "Personal work", "Wedding", ""]) }, ctxFor(employeeActor(e)));
+        const len = leaveType === "sick" ? int(1, chance(0.3) ? 5 : 2) : chance(0.7) ? int(1, 3) : int(4, 7);
+        const reason = emergency ? pick(["Family emergency", "Medical emergency at home", "Urgent travel"]) : pick(["Family function", "Travel", "Rest", "Personal work", "Wedding", ""]);
+        res = submitLeave(state, { employeeId: e.id, leaveType, startDate: start, endDate: addWorkingDays(start, len, h), reason, emergency }, ctxFor(employeeActor(e)));
       } else if (roll < 0.65) {
         const e = pick(active());
         res = submitDocument(state, { employeeId: e.id, documentType: chance(0.8) ? "salary_certificate" : "experience_letter", purpose: pick(["Visa application", "Home loan", "Rental agreement", "Higher studies"]) }, ctxFor(employeeActor(e)));
@@ -192,24 +198,37 @@ export function simulateEvents(initial: AppState, opts: SimulateOptions): Simula
     requestIds.push(res.requestId);
   }
 
-  // Simulated HR works through the queue: decisions happen 1–30 hours after submission, if that is in the past.
-  const pending = state.requests
-    .filter((r) => requestIds.includes(r.id) && r.status === "pending_hr")
-    .map((r) => ({ id: r.id, at: addMs(r.submittedAt, int(1, 30) * HOUR), rule: r.exceptionRuleIds[0] }))
+  // Simulated people work through their queues: decisions happen 1–30 hours after submission, if that is in
+  // the past. Before each decision, anything overdue by then escalates, so whoever holds the case decides it.
+  const work = state.requests
+    .filter((r) => requestIds.includes(r.id) && (r.status === "pending_hr" || r.provisional?.status === "pending"))
+    .map((r) => ({ id: r.id, at: addMs(r.submittedAt, int(1, 30) * HOUR), rule: r.exceptionRuleIds[0], review: r.status !== "pending_hr" && r.provisional?.status === "pending" }))
     .filter((p) => diffMs(p.at, now) > 0 && chance(hrResolveRate))
     .sort((a, b) => a.at.localeCompare(b.at));
 
-  for (const p of pending) {
-    const approve = chance(APPROVE_ODDS[p.rule] ?? 0.6);
-    const decision = approve ? "approve" : "reject";
-    const ctx: EngineContext = { now: p.at, actor: hrActor("e27"), failureRate: 0, random: rng };
+  for (const p of work) {
+    state = escalateOverdue(state, { now: p.at, actor: SYSTEM }).state;
+    const req = state.requests.find((r) => r.id === p.id)!;
+    const assignee = req.assignee ? state.employees.find((e) => e.id === req.assignee!.id) : undefined;
+    const actor: Actor = assignee
+      ? { type: assignee.isHR ? "hr" : "manager", id: assignee.id, name: assignee.name }
+      : hrActor("e27");
+    const ctx: EngineContext = { now: p.at, actor, failureRate: 0, random: rng };
+    if (p.review) {
+      const confirm = chance(0.85);
+      state = reviewProvisional(state, { requestId: p.id, decision: confirm ? "confirm" : "reverse", comment: confirm ? "" : "Not an emergency — please apply normally." }, ctx);
+      continue;
+    }
+    const decision = chance(APPROVE_ODDS[p.rule] ?? 0.6) ? "approve" : "reject";
     try {
       state = decideException(state, { requestId: p.id, decision, comment: pick(HR_COMMENTS[decision]) }, ctx);
     } catch {
-      // e.g. balance no longer covers it — HR declines instead.
+      // e.g. balance no longer covers it — decline instead.
       state = decideException(state, { requestId: p.id, decision: "reject", comment: "Balance no longer covers this." }, ctx);
     }
   }
 
+  // Whatever is still waiting and past its SLA by now moves up the chain.
+  state = escalateOverdue(state, { now, actor: SYSTEM }).state;
   return { state, requestIds };
 }

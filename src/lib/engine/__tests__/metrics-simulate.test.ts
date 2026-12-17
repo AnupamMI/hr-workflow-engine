@@ -79,6 +79,14 @@ describe("simulateEvents", () => {
       expect(r.status).not.toBe("in_progress");
       if (r.status === "completed" || r.status === "rejected") expect(r.completedAt).toBeDefined();
       if (r.status === "pending_hr") expect(r.exceptionReasons.length).toBeGreaterThan(0);
+      if (r.status === "pending_hr" || r.provisional?.status === "pending") {
+        expect(r.assignee, `${r.id} has an approver`).toBeDefined();
+        expect(r.slaDueAt ?? r.slaBreachedAt, `${r.id} has an SLA`).toBeDefined();
+        expect(r.assignee!.id).not.toBe(r.employeeId);
+        if (r.slaDueAt) expect(r.slaDueAt > NOW).toBe(true); // anything overdue has been escalated
+      }
+      if (r.riskTier === "high" && r.status === "completed") expect(r.humanTouched).toBe(true);
+      if (r.precedent) expect(r.riskTier).toBe("low");
       if (r.hrDecision) expect(r.hrDecision.at <= NOW).toBe(true);
     }
     for (const [id, bal] of Object.entries(state.balances)) {

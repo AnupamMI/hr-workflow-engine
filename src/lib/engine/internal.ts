@@ -112,6 +112,7 @@ export const RULE_LABELS: Record<RuleId, string> = {
   "mover.managerValid": "Valid new manager",
   "leaver.noticeServed": "Notice period served",
   "ai.confidence": "AI confidence",
+  "risk.humanRequired": "High risk: person must approve",
   "connector.failed": "Connector failure (simulated)",
 };
 

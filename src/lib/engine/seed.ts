@@ -11,7 +11,7 @@ import { submitDocument, submitLeave } from "./engine";
 import { clone } from "./internal";
 import type { Actor, AppState, EngineContext, Employee, ISODateTime } from "./types";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export function employeeActor(e: Pick<Employee, "id" | "name">): Actor {
   return { type: "employee", id: e.id, name: e.name };
@@ -48,6 +48,8 @@ export function createBaseState(now: ISODateTime): AppState {
     })),
     payroll: emps.map((e) => ({ employeeId: e.id, bandId: e.bandId, salary: e.salary, active: true })),
     dismissedSuggestions: [],
+    hrAvailability: {},
+    clockOffsetMs: 0,
   };
 }
 

@@ -1,9 +1,10 @@
 import type { Company, Department } from "@/lib/engine/types";
 
+// hrPartnerId: Deepak Sinha (e27) covers Snapdeal, Varun Thakur (e29) Unicommerce, Shalini Kapoor (e26) Stellaro.
 export const companies: Company[] = [
-  { id: "snapdeal", name: "Snapdeal", city: "New Delhi" },
-  { id: "unicommerce", name: "Unicommerce", city: "Gurugram" },
-  { id: "stellaro", name: "Stellaro", city: "Bengaluru" },
+  { id: "snapdeal", name: "Snapdeal", city: "New Delhi", hrPartnerId: "e27" },
+  { id: "unicommerce", name: "Unicommerce", city: "Gurugram", hrPartnerId: "e29" },
+  { id: "stellaro", name: "Stellaro", city: "Bengaluru", hrPartnerId: "e26" },
 ];
 
 export const departments: Department[] = [

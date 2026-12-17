@@ -95,16 +95,31 @@ describe("employee.joined (Joiner)", () => {
 });
 
 describe("employee.moved (Mover)", () => {
-  it("promotion updates HR record, payroll band and keeps courses deduplicated", () => {
+  it("a salary change is high-risk: it waits for a person even though every rule passes", () => {
     const { state, requestId } = startMover(base(), { employeeId: "e04", moveType: "promotion", newTitle: "Senior Software Engineer", newBandId: "B3", newSalary: 1_700_000, effectiveDate: "2027-01-01" }, asHR());
-    expect(req(state, requestId).outcome).toBe("auto_completed");
+    const r = req(state, requestId);
+    expect(r).toMatchObject({ status: "pending_hr", riskTier: "high", riskReason: "Salary or band change", exceptionRuleIds: ["risk.humanRequired"] });
+    expect(state.employees.find((e) => e.id === "e04")!.bandId).toBe("B2");
+  });
+
+  it("a transfer without a pay change stays medium-risk and runs on its own", () => {
+    const { state, requestId } = startMover(base(), { employeeId: "e04", moveType: "transfer", newDepartmentId: "sd-cat", newManagerId: "e06", effectiveDate: "2027-01-01" }, asHR());
+    expect(req(state, requestId)).toMatchObject({ riskTier: "medium", outcome: "auto_completed" });
+  });
+
+  it("promotion, once approved, updates HR record and payroll band", () => {
+    const started = startMover(base(), { employeeId: "e04", moveType: "promotion", newTitle: "Senior Software Engineer", newBandId: "B3", newSalary: 1_700_000, effectiveDate: "2027-01-01" }, asHR());
+    const requestId = started.requestId;
+    const state = decideException(started.state, { requestId, decision: "approve", comment: "Comp approved" }, asHR());
+    expect(req(state, requestId).outcome).toBe("hr_approved");
     expect(state.employees.find((e) => e.id === "e04")).toMatchObject({ title: "Senior Software Engineer", bandId: "B3", salary: 1_700_000 });
     expect(state.payroll.find((p) => p.employeeId === "e04")).toMatchObject({ bandId: "B3", salary: 1_700_000 });
     expect(req(state, requestId).payload).toMatchObject({ previous: { bandId: "B2", salary: 1_250_000 } });
   });
 
   it("promotion into a manager band assigns the new-manager course and access group", () => {
-    const { state } = startMover(base(), { employeeId: "e03", moveType: "promotion", newBandId: "B4", newSalary: 2_600_000, effectiveDate: "2027-01-01" }, asHR());
+    const started = startMover(base(), { employeeId: "e03", moveType: "promotion", newBandId: "B4", newSalary: 2_600_000, effectiveDate: "2027-01-01" }, asHR());
+    const state = decideException(started.state, { requestId: started.requestId, decision: "approve", comment: "" }, asHR());
     expect(state.courses.some((c) => c.employeeId === "e03" && c.courseId === "c-new-manager")).toBe(true);
     expect(state.itAccounts.find((a) => a.employeeId === "e03")!.accessGroups).toContain("people-managers");
   });
@@ -127,7 +142,7 @@ describe("employee.moved (Mover)", () => {
     const a = startMover(base(), { employeeId: "e04", moveType: "transfer", newDepartmentId: "sd-cat", newManagerId: "e11", effectiveDate: "2027-01-01" }, asHR());
     expect(req(a.state, a.requestId).exceptionRuleIds).toEqual(["mover.managerValid"]);
     const b = startMover(base(), { employeeId: "e04", moveType: "promotion", newBandId: "B3", newSalary: 3_000_000, effectiveDate: "2027-01-01" }, asHR());
-    expect(req(b.state, b.requestId).exceptionRuleIds).toEqual(["mover.salaryBand"]);
+    expect(req(b.state, b.requestId).exceptionRuleIds).toEqual(["mover.salaryBand", "risk.humanRequired"]);
   });
 });
 

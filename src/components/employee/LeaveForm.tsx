@@ -37,18 +37,19 @@ export function LeaveForm() {
   const [startDate, setStartDate] = useState(initial.start);
   const [endDate, setEndDate] = useState(initial.end);
   const [reason, setReason] = useState("");
+  const [emergency, setEmergency] = useState(false);
 
   const available = availableBalances(state, me.id);
   const datesValid = isValidISODate(startDate) && isValidISODate(endDate);
   const days = datesValid ? workingDaysBetween(startDate, endDate, holidays) : 0;
-  const payload: LeavePayload = { kind: "leave", leaveType, startDate, endDate, days, reason };
+  const payload: LeavePayload = { kind: "leave", leaveType, startDate, endDate, days, reason, emergency };
   const preview = datesValid ? evaluateLeave(state, me, payload, nowISO()) : null;
   const teamOff = datesValid && endDate >= startDate ? teamCalendar(state, me.id, startDate, endDate) : [];
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     try {
-      const { requestId } = dispatch((s) => submitLeave(s, { employeeId: me.id, leaveType, startDate, endDate, reason }, ctx()));
+      const { requestId } = dispatch((s) => submitLeave(s, { employeeId: me.id, leaveType, startDate, endDate, reason, emergency }, ctx()));
       announceOutcome(getState(), requestId);
       router.push(`/requests?id=${requestId}`);
     } catch (err) {
@@ -101,6 +102,13 @@ export function LeaveForm() {
             <Field label="Reason (optional)" htmlFor="reason">
               <textarea id="reason" rows={2} className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Family function" />
             </Field>
+            <label className="flex items-start gap-2 text-sm text-slate-700">
+              <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={emergency} onChange={(e) => setEmergency(e.target.checked)} />
+              <span>
+                <span className="font-medium text-slate-900">This is an emergency.</span> If a rule would hold it up, it is approved
+                provisionally right away and HR reviews it afterwards.
+              </span>
+            </label>
             <div className="flex flex-wrap gap-2 pt-1">
               <Button type="submit" disabled={!datesValid}>Submit request</Button>
               <QuickFill

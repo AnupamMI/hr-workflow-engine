@@ -33,6 +33,10 @@ function AdminHome() {
     { label: "Exception rate", value: `${Math.round(m.exceptionRate * 100)}%` },
     { label: "Avg time · auto", value: formatDuration(m.avgCompletionMs.auto) },
     { label: "Avg time · with HR", value: formatDuration(m.avgCompletionMs.manual) },
+    { label: "Escalations (SLA missed)", value: String(m.escalations.slaBreaches) },
+    { label: "Re-routed (approver away)", value: String(m.escalations.reroutes) },
+    { label: "Approved by precedent", value: String(m.precedent.approved) },
+    { label: "Provisional approvals", value: `${m.provisional.total} (${m.provisional.pendingReview} to review)` },
   ];
   return (
     <>

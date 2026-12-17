@@ -2,7 +2,7 @@
 // Browser-side demo store: the engine state and the session (role + who you are) live in localStorage.
 // Components read them with useSyncExternalStore; every change goes through an engine command.
 import { useSyncExternalStore } from "react";
-import { SCHEMA_VERSION, createSeedState, simulateEvents, type Actor, type AppState } from "@/lib/engine";
+import { SCHEMA_VERSION, advanceClock, createSeedState, simulateEvents, type Actor, type AppState } from "@/lib/engine";
 
 const STATE_KEY = "hr-demo:state";
 const SESSION_KEY = "hr-demo:session";
@@ -78,11 +78,12 @@ function createStore<T>(key: string, init: () => T, isValid: (v: unknown) => v i
   return { get, set, subscribe };
 }
 
-const nowISO = () => new Date().toISOString();
+/** Real wall-clock time (used only to seed). */
+const realNowISO = () => new Date().toISOString();
 
 const stateStore = createStore<AppState>(
   STATE_KEY,
-  () => createSeedState(nowISO()),
+  () => createSeedState(realNowISO()),
   (v): v is AppState => typeof v === "object" && v !== null && (v as AppState).schemaVersion === SCHEMA_VERSION,
 );
 
@@ -125,7 +126,22 @@ export function dispatch<R extends { state: AppState } | AppState>(command: (sta
 }
 
 export function resetDemo(): void {
-  stateStore.set(createSeedState(nowISO()));
+  stateStore.set(createSeedState(realNowISO()));
+}
+
+/** The demo's "now": real time plus however far "Simulate time passing" has moved the clock. */
+export function nowISO(): string {
+  return new Date(Date.now() + stateStore.get().clockOffsetMs).toISOString();
+}
+
+/** Move the demo clock forward; overdue cases escalate. Returns how many moved. */
+export function passTime(hours: number): number {
+  const { state, escalated } = advanceClock(stateStore.get(), hours, {
+    now: nowISO(),
+    actor: currentActor(stateStore.get(), sessionStore.get()),
+  });
+  stateStore.set(state);
+  return escalated;
 }
 
 export function simulate(count = 20): number {
@@ -142,4 +158,3 @@ export function currentActor(state: AppState, session: Session): Actor {
   return { type: session.role, id, name: e?.name ?? id };
 }
 
-export { nowISO };
