@@ -35,7 +35,7 @@ export function AdminLog() {
 
   return (
     <>
-      <PageHeader title="Activity log" subtitle={`Who did what, when, and how the status changed. ${statusChanges} status changes, ${state.audit.length} entries in all.`} />
+      <PageHeader title="Activity log" subtitle={`${statusChanges} status changes · ${state.audit.length} entries`} />
       <Card>
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <label htmlFor="log-search" className="sr-only">Search</label>

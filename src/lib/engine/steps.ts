@@ -73,7 +73,7 @@ export function requestSteps(state: AppState, req: HRRequest, now?: ISODateTime)
   const failed = check?.results.filter((r) => r.outcome !== "pass") ?? [];
   steps.push({
     key: "rules",
-    name: "Rules check (automatic)",
+    name: "Auto check",
     owner: "System",
     ownerRole: "automatic",
     state: check ? "done" : "current",

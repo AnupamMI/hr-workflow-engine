@@ -85,7 +85,7 @@ export function LeaveForm() {
 
   return (
     <>
-      <PageHeader title="Apply for leave" subtitle={`Applying as ${me.name}. The rules check your request the moment you submit.`} />
+      <PageHeader title="Apply for leave" subtitle={`As ${me.name}`} />
       <TryDemo className="mb-4 rounded-xl border border-dashed border-indigo-200 bg-indigo-50/40 p-3" />
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-3">

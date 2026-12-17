@@ -3,7 +3,7 @@
 
 export const WORKFLOW_MERMAID = `flowchart TD
     A([Employee submits leave]) --> S[Submitted]
-    S --> R{Rules check<br/>automatic}
+    S --> R{Auto check}
     R -- needs a person --> P[Pending Approval<br/>owner: manager]
     R -- all rules pass --> AP[Approved]
     R -- a hard rule fails --> RJ[Rejected]

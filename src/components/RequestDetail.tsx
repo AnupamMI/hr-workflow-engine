@@ -100,7 +100,7 @@ export function RequestDetail() {
         <div className="space-y-4 lg:col-span-3">
           {r.payload.kind === "query" && r.payload.conversationId && <HandlerChat ticket={r} />}
           {r.ruleCheck && (
-            <Card title="Rules checked">
+            <Card title="Auto check">
               <RuleResults check={r.ruleCheck} />
             </Card>
           )}

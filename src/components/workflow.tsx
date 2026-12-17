@@ -159,7 +159,7 @@ export function canAct(actor: Actor, r: HRRequest): boolean {
   return actor.type === "hr" || r.assignee?.id === actor.id;
 }
 
-/** Approve / Reject (comment required to reject), or "Record & complete" for HR. */
+/** Approve / Reject (comment required to reject), or "Finish" (record the leave) for HR. */
 export function DecisionPanel({ request: r, compact = false, onDone }: { request: HRRequest; compact?: boolean; onDone?: (status: RequestStatus) => void }) {
   const { actor, ctx } = useCurrent();
   const [rejecting, setRejecting] = useState(false);
@@ -187,7 +187,7 @@ export function DecisionPanel({ request: r, compact = false, onDone }: { request
     return (
       <div className={cx(!compact && "rounded-xl border border-indigo-200 bg-white p-4")}>
         {!compact && <p className="mb-2 text-sm text-slate-700">Your task: record the approved leave — this updates the balance and notifies the employee and manager.</p>}
-        <Button onClick={record}>Record &amp; complete{onBehalf && compact ? "" : onBehalf}</Button>
+        <Button onClick={record}>Finish</Button>
       </div>
     );
   }

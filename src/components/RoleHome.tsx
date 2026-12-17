@@ -65,7 +65,7 @@ function ManagerHome() {
   const decided = state.requests.filter((r) => r.hrDecision && r.hrDecision.by === actor.name).slice().reverse().slice(0, 10);
   return (
     <>
-      <PageHeader title="My approvals" subtitle={`${actor.name} · leave from your team that the rules could not approve on their own. Rejecting needs a comment.`} />
+      <PageHeader title="My approvals" subtitle={actor.name} help="Leave from your team that the auto check could not approve. Rejecting needs a comment." />
       <Card title={`Waiting for you · ${mine.length}`} className="mb-4">
         <TaskList state={state} requests={mine} empty="Nothing waiting for you. Switch to Employee and use “Try: approval” to send one here." />
       </Card>
@@ -85,12 +85,12 @@ function HRHome() {
   const { state, actor } = useCurrent();
   const mine = queueFor(state, actor.id);
   const waiting = state.requests.filter(awaitingPerson).sort((a, b) => (a.slaDueAt ?? "~").localeCompare(b.slaDueAt ?? "~"));
-  const toRecord = mine.filter((r) => r.stage === "record").length;
   return (
     <>
       <PageHeader
         title="My tasks"
-        subtitle={`${actor.name} · ${toRecord} approved leave to record (update balance + notify), ${mine.length - toRecord} approvals. HR can also act on anyone's behalf.`}
+        subtitle={actor.name}
+        help="Approved leave to record (Finish updates the balance and notifies everyone), plus approvals. HR can act on anyone's behalf."
       />
       <Card title={`Assigned to you · ${mine.length}`} className="mb-4">
         <TaskList state={state} requests={mine} empty="Nothing assigned to you right now." />
@@ -118,7 +118,7 @@ function AdminHome() {
   ];
   return (
     <>
-      <PageHeader title="Overview" subtitle={`${m.total} requests so far · ${m.pendingHR} Pending Approval · ${m.awaitingRecord} Approved, waiting for HR to record`} />
+      <PageHeader title="Overview" subtitle={`${m.total} requests · ${m.pendingHR} pending approval · ${m.awaitingRecord} to record`} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {tiles.map((t) => (
           <div key={t.label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">

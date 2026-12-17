@@ -30,11 +30,8 @@ export function AdminBot() {
     <>
       <PageHeader
         title="Help bot"
-        subtitle={
-          <span className="inline-flex flex-wrap items-center gap-2">
-            Answers from the policy text below. Sensitive topics always go to a person. <SimulatedTag>AI assist — demo</SimulatedTag>
-          </span>
-        }
+        subtitle={<SimulatedTag>AI assist — demo</SimulatedTag>}
+        help="Answers from the policy text below. Sensitive topics always go to a person."
       />
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Tile label="Containment rate" value={m.conversations ? `${pct}%` : "—"} detail={`${m.contained} of ${m.conversations} chats solved by the bot`} />

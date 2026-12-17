@@ -35,7 +35,7 @@ Switch roles in the header (on a phone, open the menu). Each role has its own no
 ```mermaid
 flowchart TD
     A([Employee submits leave]) --> S[Submitted]
-    S --> R{Rules check<br/>automatic}
+    S --> R{Auto check}
     R -- needs a person --> P[Pending Approval<br/>owner: manager]
     R -- all rules pass --> AP[Approved]
     R -- a hard rule fails --> RJ[Rejected]
@@ -50,7 +50,7 @@ Leave workflow steps. Each step shows its **owner** and **due date**. The curren
 **"Next task: &lt;owner&gt;, due &lt;date&gt;"**.
 
 1. **Submitted.** Owner: the employee.
-2. **Rules check.** Owner: the system; it runs immediately. It checks balance, notice period, length, team clash, overlap and holidays.
+2. **Auto check.** Owner: the system; it runs immediately. It checks balance, notice period, length, team clash, overlap and holidays.
 3. **Manager approval** (Pending Approval). Owner: the employee's manager; due within the SLA. This step is skipped when the rules approve the request on their own.
 4. **HR records it.** Owner: the HR partner of the employee's company; due within the SLA. HR updates the leave balance and notifies the employee and the manager. The request is then Completed.
 
@@ -98,7 +98,7 @@ Reminder logic:
 **Approval** (about 30 seconds):
 1. As **Employee** (Kavya), press **✓ Try: approval** on the dashboard or the leave form. This submits a leave longer than the auto-approve limit, and Priya (her manager) approves it.
 2. On the request page, the status is **Approved** and the highlight reads *Next task: Deepak Sinha, due …*.
-3. Switch to **HR** → My tasks → **Record & complete**. The status becomes **Completed**, the balance drops, and Kavya's bell shows each change.
+3. Switch to **HR** → My tasks → **Finish**. The status becomes **Completed**, the balance drops, and Kavya's bell shows each change.
 
 **Rejection:**
 1. As **Employee**, press **✕ Try: rejection**. Priya rejects it with a comment.

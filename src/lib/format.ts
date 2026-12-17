@@ -20,7 +20,7 @@ export const STATUS_LABELS: Record<RequestStatus, string> = {
 
 export const STAGE_LABELS: Record<TimelineStage, string> = {
   submitted: "Submitted",
-  rules_checked: "Rules checked",
+  rules_checked: "Auto check",
   auto_completed: "Approved by the rules",
   sent_to_hr: "Sent for approval",
   escalated: "Escalated",

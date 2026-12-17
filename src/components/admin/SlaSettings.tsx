@@ -8,7 +8,7 @@ import { dispatch } from "@/lib/store/store";
 import { z } from "zod";
 import { validate, type FieldErrors } from "@/lib/validation";
 import { toast } from "../Toaster";
-import { Button, Card, Field, cx, fieldA11y, inputClass, invalidClass } from "../ui";
+import { Button, Card, Field, Tip, cx, fieldA11y, inputClass, invalidClass } from "../ui";
 
 const slaSchema = z.object({
   normalHours: z.coerce.number({ message: "Enter a number of hours." }).int("Whole hours only.").min(1, "At least 1 hour.").max(168, "At most 168 hours (7 days)."),
@@ -39,7 +39,7 @@ export function SlaSettings() {
   };
 
   return (
-    <Card title="Step SLA (due dates)" className="mt-4">
+    <Card title={<span className="flex items-center gap-1.5">Step SLA (due dates) <Tip>A step is due this many hours after it starts. Once overdue, the owner gets a reminder each time the clock moves; after a further full SLA it escalates.</Tip></span>} className="mt-4">
       <form onSubmit={save} noValidate className="grid items-start gap-4 sm:grid-cols-[1fr_1fr_auto]">
         <Field label="Normal steps (hours)" htmlFor="sla-normal" error={errors.normalHours}>
           <input id="sla-normal" type="number" inputMode="numeric" min={1} max={168} className={cx(inputClass, errors.normalHours && invalidClass)} {...fieldA11y("sla-normal", errors.normalHours)} value={normal} onChange={(e) => setNormal(e.target.value)} />
@@ -49,9 +49,6 @@ export function SlaSettings() {
         </Field>
         <Button type="submit" className="sm:mt-7">Save</Button>
       </form>
-      <p className="mt-2 text-xs text-slate-500">
-        A step is due this many hours after it starts. Once overdue, the owner gets a reminder each time the clock moves; after a further full SLA it escalates to the next person.
-      </p>
     </Card>
   );
 }

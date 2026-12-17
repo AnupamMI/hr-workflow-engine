@@ -7,12 +7,38 @@ export function cx(...classes: Array<string | false | null | undefined>): string
   return classes.filter(Boolean).join(" ");
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+/** Small "?" that shows a short explanation on hover, focus or tap. */
+export function Tip({ children, id, className }: { children: ReactNode; id?: string; className?: string }) {
+  return (
+    <span className={cx("group relative inline-flex align-middle", className)}>
+      <button
+        type="button"
+        aria-label="More info"
+        aria-describedby={id}
+        className="grid h-4 w-4 place-items-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-600 hover:bg-slate-300 focus-visible:outline-2 focus-visible:outline-indigo-600"
+      >
+        ?
+      </button>
+      <span
+        id={id}
+        role="tooltip"
+        className="pointer-events-none invisible absolute left-1/2 top-full z-50 mt-1.5 w-60 -translate-x-1/2 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-normal leading-snug text-white opacity-0 shadow-lg transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+      >
+        {children}
+      </span>
+    </span>
+  );
+}
+
+export function PageHeader({ title, subtitle, actions, help }: { title: string; subtitle?: ReactNode; actions?: ReactNode; help?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-slate-600">{subtitle}</p>}
+      <div className="min-w-0">
+        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-slate-900">
+          {title}
+          {help && <Tip>{help}</Tip>}
+        </h1>
+        {subtitle && <p className="mt-1 truncate text-sm text-slate-600">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -108,15 +134,13 @@ export function EmptyState({ children }: { children: ReactNode }) {
 export function Field({ label, hint, children, htmlFor, error }: { label: string; hint?: ReactNode; children: ReactNode; htmlFor?: string; error?: string }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="block text-sm font-medium text-slate-800">
-        {label}
-      </label>
+      <div className="flex items-center gap-1.5">
+        <label htmlFor={htmlFor} className="block text-sm font-medium text-slate-800">
+          {label}
+        </label>
+        {hint && <Tip id={htmlFor ? `${htmlFor}-hint` : undefined}>{hint}</Tip>}
+      </div>
       {children}
-      {hint && (
-        <p id={htmlFor ? `${htmlFor}-hint` : undefined} className="text-xs text-slate-500">
-          {hint}
-        </p>
-      )}
       {error && <FieldError id={htmlFor ? `${htmlFor}-error` : undefined}>{error}</FieldError>}
     </div>
   );

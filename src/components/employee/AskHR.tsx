@@ -60,7 +60,7 @@ export function AskHR() {
 
   return (
     <>
-      <PageHeader title="Ask HR" subtitle="Write in your own words. AI assist works out what you need and starts the right workflow." />
+      <PageHeader title="Ask HR" subtitle="Ask in your own words." />
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <form onSubmit={onSubmit} noValidate className="space-y-3" aria-busy={busy}>

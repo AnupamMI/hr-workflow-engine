@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "How it works · No-touch HR" };
 export default function Page() {
   return (
     <>
-      <PageHeader title="How it works" subtitle="The leave workflow: who owns each step, what each status means, and how reminders work." />
+      <PageHeader title="How it works" subtitle="Who owns each step, and what each status means." />
       <div className="space-y-4">
         <Card title="Workflow">
           <MermaidDiagram source={WORKFLOW_MERMAID} label="Leave workflow: Submitted, rules check, Pending Approval with the manager, Approved or Rejected, HR records it, Completed." />
@@ -17,7 +17,7 @@ export default function Page() {
         <Card title="Steps">
           <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-700">
             <li><b>Submitted</b> by the employee — owner: employee.</li>
-            <li><b>Rules check</b> — owner: system, immediately. Balance, notice, length, team clash, overlap, holidays.</li>
+            <li><b>Auto check</b> — owner: system, immediately. Balance, notice, length, team clash, overlap, holidays.</li>
             <li><b>Manager approval</b> (Pending Approval) — owner: the employee&apos;s manager, due within the SLA. Skipped when the rules approve on their own.</li>
             <li><b>HR records it</b> — owner: the company&apos;s HR partner, due within the SLA. Updates the balance and notifies the employee and manager → Completed.</li>
           </ol>
@@ -65,7 +65,7 @@ export default function Page() {
         <Card title="Try it">
           <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-700">
             <li>As <b>Employee</b> (Kavya), press <b>Try: approval</b> — Priya (manager) approves; the next task is HR recording it.</li>
-            <li>Switch to <b>HR</b> (Deepak) → My tasks → <b>Record &amp; complete</b>. Status becomes Completed.</li>
+            <li>Switch to <b>HR</b> (Deepak) → My tasks → <b>Finish</b>. Status becomes Completed.</li>
             <li>Back as Employee, press <b>Try: rejection</b> — Priya rejects with a comment; see it in the activity log.</li>
             <li>Or do it by hand: apply for 5+ days of leave, switch to <b>Manager</b> → My approvals → Approve / Reject (a comment is required to reject).</li>
             <li>Press <b>Simulate time passing</b> on a pending request to see overdue reminders arrive in the bell.</li>
