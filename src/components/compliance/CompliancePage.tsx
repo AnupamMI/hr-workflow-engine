@@ -83,7 +83,7 @@ export function CompliancePage() {
           }
         >
           <p className="mb-3 text-xs text-slate-500">
-            The Workflow agent reminds the owner 7 days before a due date and makes a task for them when it is overdue (Office feed shows each step). {COMPLIANCE_NOTE} <SimulatedTag>synthetic</SimulatedTag>
+            The Policy agent reminds the owner 7 days before a due date and makes a task for them when it is overdue (Office feed shows each step). {COMPLIANCE_NOTE} <SimulatedTag>synthetic</SimulatedTag>
           </p>
           <ul className="divide-y divide-slate-100" data-testid="comp-calendar">
             {[...open, ...(showDone ? done : [])].map((i) => (

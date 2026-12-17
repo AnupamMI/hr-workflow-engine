@@ -92,7 +92,7 @@ export function approverChain(state: AppState, req: HRRequest): Approver[] {
   return chain;
 }
 
-function nextAvailable(state: AppState, chain: Approver[], afterIndex: number, today: ISODate): Approver | undefined {
+export function nextAvailable(state: AppState, chain: Approver[], afterIndex: number, today: ISODate): Approver | undefined {
   return chain.slice(afterIndex + 1).find((a) => !isUnavailable(state, a.id, today));
 }
 
@@ -110,7 +110,7 @@ function fallbackHR(state: AppState, req: HRRequest, today: ISODate): Approver |
   return e ? { id: e.id, name: e.name, role: "hr_partner" } : undefined;
 }
 
-function recordEscalation(state: AppState, req: HRRequest, esc: Escalation): void {
+export function recordEscalation(state: AppState, req: HRRequest, esc: Escalation): void {
   req.escalations.push(esc);
   addTimeline(req, "escalated", esc.at, esc.note);
   audit(state, {

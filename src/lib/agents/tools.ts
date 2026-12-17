@@ -4,6 +4,7 @@ import { audit, nextId } from "@/lib/engine/internal";
 import { pushNotification } from "@/lib/engine/lifecycle";
 import type { Actor, AppState, ISODateTime, NotificationKind } from "@/lib/engine/types";
 import { startJoiner, submitDocument, submitLeave, type DocumentInput, type JoinerInput, type LeaveInput } from "@/lib/engine/engine";
+import { heal, type ProblemKind } from "@/lib/engine/heal";
 import { AGENT_ACTOR_PREFIX } from "./adapter";
 import { nextAgentId as nextAgentIdFor } from "./board";
 import type { Agent } from "./types";
@@ -154,3 +155,26 @@ registerTool("engine.submitDocument", (state, args, ctx) => {
   const r = submitDocument(state, args as unknown as DocumentInput, { now: ctx.now, actor: ctx.actor });
   return { state: { ...r.state, agentos: state.agentos }, result: `Requested document ${r.requestId}` };
 });
+
+/** Self-healing repair (src/lib/engine/heal.ts). The result is the one-sentence explanation shown in the Office. */
+registerTool("engine.heal", (state, args, ctx) => {
+  const r = heal(state, str(args.requestId, "requestId"), str(args.kind, "kind") as ProblemKind, ctx.now, ctx.actor);
+  return { state: r.state, result: r.explanation };
+});
+
+/** SIMULATED HRIS feed: record that someone has left (status + last day). Never edits anything else. */
+registerTool("hris.applySync", (state, args, ctx) =>
+  mutate(state, (s) => {
+    const id = str(args.employeeId, "employeeId");
+    const lastDay = str(args.lastDay, "lastDay");
+    const e = s.employees.find((x) => x.id === id);
+    if (!e) throw new Error(`Unknown employee ${id}`);
+    if (lastDay > ctx.now.slice(0, 10)) throw new Error("A future last day is a resignation, not a leaver record.");
+    if (e.status === "left") return `${e.name} already recorded as left`;
+    e.status = "left";
+    e.lastDay = lastDay;
+    audit(s, { at: ctx.now, actor: ctx.actor, action: "HRIS sync (SIMULATED)", detail: `${e.name}: left, last day ${lastDay}` });
+    return `HRIS (SIMULATED): ${e.name} left on ${lastDay}`;
+  }),
+);
+

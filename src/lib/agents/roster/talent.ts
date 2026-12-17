@@ -272,9 +272,13 @@ export const orgAgent: Agent = {
   color: "#6a4ce2",
   brief: "#5",
   role: "Org tree and skill coverage; finds the top 2 gaps with a transparent rule and proposes hire or upskill.",
-  subscribes: ["org.review"],
-  allowedTools: ["saveArtifact"],
+  subscribes: ["org.review", "hris.sync"],
+  allowedTools: ["saveArtifact", "hris.applySync"],
   handle(e, ctx) {
+    if (e.type === "hris.sync") {
+      const left = Array.isArray(e.payload.left) ? (e.payload.left as Array<{ employeeId?: unknown; lastDay?: unknown }>) : [];
+      return { actions: left.slice(0, 5).map((l, i) => ({ tool: "hris.applySync", args: { employeeId: l.employeeId, lastDay: l.lastDay }, reason: "SIMULATED HRIS feed: record a leaver", idempotencyKey: `hris:${e.id}:${i}` })) };
+    }
     const state = ctx.state as AppState;
     const cov = skillCoverage(state);
     return {

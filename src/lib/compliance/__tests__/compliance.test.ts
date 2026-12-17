@@ -37,7 +37,7 @@ describe("compliance calendar", () => {
     expect(() => acknowledgePolicy(s, asEmployee(s, "e04"))).toThrow(/Already/);
   });
 
-  it("the Workflow agent sends reminders and turns overdue items into tasks, once", () => {
+  it("the Policy agent sends reminders and turns overdue items into tasks, once", () => {
     const ev = { type: "compliance.check", incidentId: "INC-COMP", payload: {}, actor: { type: "external" as const, id: "t", name: "t" } };
     let s = raise(s0(), { ...ev, idempotencyKey: "c1" }, NOW);
     const tasks = s.tasks.filter((t) => t.title.startsWith("Overdue since"));

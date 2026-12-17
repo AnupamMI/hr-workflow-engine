@@ -140,6 +140,29 @@ export const SCENARIOS: Scenario[] = [
     humanStep: "HR opens Policy → Gaps, fills in the [brackets] of a draft clause and approves it; the Help bot answers it from the new version.",
     shows: ["human sign-off"],
   },
+  {
+    id: 9,
+    title: "Broken workflow heals itself",
+    summary:
+      "Meera asks for a week off; it waits for her manager Siddharth. The SIMULATED HRIS feed then reports that Siddharth left 3 days ago, so the step is stuck with someone who can't act. The hourly health check finds it and reassigns it up the chain to Karan (manager's manager), notifies both, and explains the repair in one line. Red-zone cases (termination, pay change, confidential) are never changed automatically.",
+    steps: [
+      {
+        label: "Meera Pillai asks for 5 days off (waits for Siddharth Joshi)",
+        event: {
+          type: "workflow.leave_request",
+          incidentId: "INC-HEAL-LEAVE",
+          payload: (now, state) => {
+            const d = nextWorkday(now, state);
+            return { employeeId: "e14", leaveType: "annual", startDate: d, endDate: nextWorkingDay(addDays(d, 6), state.holidays), reason: "Family visit" };
+          },
+        },
+      },
+      { label: "HRIS feed (SIMULATED): Siddharth Joshi left 3 days ago", event: { type: "hris.sync", incidentId: "INC-HEAL", payload: (now) => ({ left: [{ employeeId: "e13", lastDay: addDays(dateOf(now), -3) }] }) } },
+      { label: "Hourly workflow health check", event: { type: "workflow.health_check", incidentId: "INC-HEAL", payload: {} } },
+    ],
+    humanStep: "Karan sees Meera's request in My approvals with the reason it moved to him, and decides.",
+    shows: ["agents resolve"],
+  },
 ];
 
 export function scenarioById(id: number): Scenario | undefined {

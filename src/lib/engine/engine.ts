@@ -687,7 +687,7 @@ export function decideException(prev: AppState, input: HRDecisionInput, ctx: Eng
     // Approved already; a system call failed. Retry the remaining actions.
     req.stage = undefined;
     setStatus(state, req, "approved", { at: ctx.now, actor: ctx.actor, stage: "hr_decided", note, action: "Retry approved", ...(comment ? { comment } : {}) });
-    executeAndComplete(state, req, ctx, ctx.now, 0);
+    executeAndComplete(state, req, ctx, ctx.now, ctx.failureRate ?? 0); // a retry normally succeeds (demo); tests can make it fail
     return state;
   }
 

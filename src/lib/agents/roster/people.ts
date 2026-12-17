@@ -10,6 +10,8 @@ import type { Agent, Evidence, ToolCall } from "../types";
 import { opsGaps } from "./core";
 import { GAP_MIN_QUESTIONS } from "@/data/agentos/gaps";
 import { detectGaps, recordGapQuestionInto } from "@/lib/policy/gaps";
+import { complianceCalendar, missingAcknowledgements } from "@/lib/compliance/calendar";
+import { dateOf } from "@/lib/engine/dates";
 import { mutate, registerTool } from "../tools";
 import { managersWithTeams, mondayBrief } from "@/lib/brief/monday";
 import { addDaysISO, departmentHead, findEmployeeByName, hasAny, str } from "./shared";
@@ -60,10 +62,26 @@ export const policyAgent: Agent = {
   avatar: "📜",
   color: "#6a4ce2",
   brief: "#6",
-  role: "Answers from policy with citations; refuses unknowns; red zones always go to a person.",
-  subscribes: ["policy.question", "agent.message", "request.status_changed", "policy.gap_review"],
-  allowedTools: ["saveArtifact", "notify"],
+  role: "Answers from policy with citations; refuses unknowns; red zones always go to a person. Runs the compliance calendar (reminders, overdue tasks) and the weekly policy gap review.",
+  subscribes: ["policy.question", "agent.message", "request.status_changed", "policy.gap_review", "compliance.check"],
+  allowedTools: ["saveArtifact", "notify", "createTask"],
   handle(e, ctx) {
+    if (e.type === "compliance.check") {
+      const state = ctx.state as AppState;
+      const items = complianceCalendar(state, ctx.now);
+      const actions: ToolCall[] = [];
+      for (const i of items.filter((x) => x.kind !== "acknowledgement")) {
+        if (i.status === "due_soon")
+          actions.push({ tool: "notify", args: { to: i.owner, kind: "task", title: `Due ${i.due}: ${i.title}`, body: i.why }, reason: "Reminder before the due date", idempotencyKey: `comp:remind:${i.id}` });
+        if (i.status === "overdue")
+          actions.push({ tool: "createTask", args: { assignee: i.owner, title: `Overdue since ${i.due}: ${i.title}`, dueDate: dateOf(ctx.now) }, reason: "Escalation: past the due date", idempotencyKey: `comp:task:${i.id}` });
+      }
+      const ack = items.filter((x) => x.kind === "acknowledgement" && (x.status === "due_soon" || x.status === "overdue"));
+      if (ack.length)
+        for (const id of missingAcknowledgements(state))
+          actions.push({ tool: "notify", args: { to: id, kind: "task", title: "Please acknowledge the current HR policy", body: "Open your dashboard and press Acknowledge. It takes a minute." }, reason: "Acknowledgement due", idempotencyKey: `comp:ack:${id}:${ack[0]!.id}` });
+      return { actions: actions.slice(0, 12), messages: [{ to: "chief", type: "inform", subject: `Compliance check: ${items.filter((x) => x.status === "overdue").length} overdue, ${items.filter((x) => x.status === "due_soon").length} due soon`, evidence: [{ label: "Actions", value: String(Math.min(12, actions.length)) }], confidence: 1 }] };
+    }
     if (e.type === "policy.gap_review") {
       // Weekly: cluster questions nobody could answer (TF-IDF); 3+ similar questions = a policy gap with a draft clause.
       const state = ctx.state as AppState;
