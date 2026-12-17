@@ -4,6 +4,7 @@ import { OPS_FORECAST, SHIFT_ROSTER, type OpsForecastRow } from "@/data/agentos/
 import { CONTRACT_WEEKLY_HOURS, MIN_REST_HOURS, PICKER_SKILL, SHIFTS, SITES, STAFF_POOL, WEEKLY_HOURS_CAP } from "@/data/workforce";
 import { addDays } from "@/lib/engine/dates";
 import { audit, getEmployee, nextId } from "@/lib/engine/internal";
+import { budgetCheck, inr, overtimeCost } from "./finance";
 import type { AppState, EngineContext, ISODate, ISODateTime, RuleResult } from "@/lib/engine/types";
 import { assignmentFor, onLeave, shiftStartUTC } from "./attendance";
 
@@ -16,6 +17,8 @@ export interface ShiftOffer {
   hours: number;
   /** Hours of this shift above the contracted week (paid as overtime). */
   otHours: number;
+  /** Overtime cost (INR) at the overtime rate; counted against the department budget once accepted. */
+  otCost?: number;
   status: "offered" | "accepted" | "declined";
   by: string;
   at: ISODateTime;
@@ -95,8 +98,14 @@ export function makeOffer(prev: AppState, input: { employeeId: string; warehouse
   if (!isHR(ctx)) throw new Error("Only HR or Admin can offer shifts.");
   const { eligible, checks, otHours } = offerChecks(prev, input.employeeId, input.date, input.shiftId, input.warehouse);
   if (!eligible) throw new Error(`Can't offer: ${checks.filter((c) => !c.ok).map((c) => c.detail).join("; ")}.`);
+  const emp = getEmployee(prev, input.employeeId)!;
+  const otCost = otHours ? overtimeCost(prev.payroll.find((p) => p.employeeId === emp.id)?.salary ?? emp.salary, otHours) : 0;
+  if (otCost) {
+    const b = budgetCheck(prev, emp.departmentId, otCost);
+    if (!b.ok && ctx.actor.type !== "admin") throw new Error(`Overtime (${inr(otCost)}) would take the department ${inr(b.over)} over its budget: Finance (Admin) must make this offer.`);
+  }
   const state = structuredClone(prev);
-  const offer: ShiftOffer = { id: `OFF-${++state.workforce.seq}`, ...input, hours: shiftOf(input.shiftId).hours, otHours, status: "offered", by: ctx.actor.name, at: ctx.now };
+  const offer: ShiftOffer = { id: `OFF-${++state.workforce.seq}`, ...input, hours: shiftOf(input.shiftId).hours, otHours, ...(otCost ? { otCost } : {}), status: "offered", by: ctx.actor.name, at: ctx.now };
   state.workforce.offers.push(offer);
   audit(state, { at: ctx.now, actor: ctx.actor, action: "Shift offered", detail: `${offer.id}: ${getEmployee(state, input.employeeId)?.name} · ${input.warehouse} ${input.shiftId} ${input.date}${otHours ? ` · ${otHours} h overtime` : ""}` });
   return state;

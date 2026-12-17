@@ -4,6 +4,7 @@ import { dateOf, diffDays, humanDate, isValidISODate, rangesOverlap, workingDays
 import { RULE_LABELS, formatINR, getEmployee } from "./internal";
 import { applyExceptions } from "@/lib/policy/exceptions";
 import { saleModeRule } from "@/lib/workforce/staffing";
+import { joinerBudgetRule } from "@/lib/workforce/finance";
 import type {
   AppState,
   Decision,
@@ -294,8 +295,9 @@ function bandResult(state: AppState, ruleId: RuleId, bandId: string, salary: num
   );
 }
 
-export function evaluateJoiner(state: AppState, payload: JoinerPayload, now: ISODateTime): RuleCheck {
-  return check(state, [bandResult(state, "joiner.salaryBand", payload.bandId, payload.salary)], now);
+export function evaluateJoiner(state: AppState, payload: JoinerPayload, now: ISODateTime, excludeRequestId?: string): RuleCheck {
+  const budget = joinerBudgetRule(state, payload.departmentId, payload.salary, excludeRequestId);
+  return check(state, [bandResult(state, "joiner.salaryBand", payload.bandId, payload.salary), ...(budget ? [budget] : [])], now);
 }
 
 /** True if `candidateId` is `employeeId` or reports (directly or indirectly) to them. */

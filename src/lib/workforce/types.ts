@@ -43,4 +43,5 @@ export interface WorkforceState {
   temps: import("./staffing").TempRequest[];
   /** On while a sale is short-staffed: warehouse leave in the window needs a person. */
   saleMode?: import("./staffing").SaleMode;
+  expenses: import("./finance").Expense[];
 }

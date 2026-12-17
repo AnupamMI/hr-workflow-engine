@@ -82,6 +82,7 @@ export const appStateSchema = z.looseObject({
       seq: z.number(),
       offers: z.array(z.looseObject({ id, employeeId: z.string(), status: z.string() })).default([]),
       temps: z.array(z.looseObject({ id })).default([]),
+      expenses: z.array(z.looseObject({ id, employeeId: z.string(), status: z.string() })).default([]),
     })
     .optional(),
   itAccounts: z.array(z.looseObject({ employeeId: z.string() })),

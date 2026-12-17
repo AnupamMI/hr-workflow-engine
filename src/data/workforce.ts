@@ -90,3 +90,30 @@ export const STAFF_POOL: Array<{ employeeId: string; skills: string[]; hoursThis
 ];
 /** Skill a picker shift needs. */
 export const PICKER_SKILL = "picking";
+
+/** SYNTHETIC annual headcount budgets per department (INR). Customer Success is deliberately tight for the demo. */
+export const HEADCOUNT_BUDGETS: Record<string, number> = {
+  "sd-eng": 16_000_000,
+  "sd-cat": 8_000_000,
+  "uc-prod": 18_000_000,
+  "uc-cs": 6_275_000,
+  "st-fin": 13_500_000,
+  "st-hr": 8_500_000,
+};
+/** Overtime is paid at twice the ordinary rate (Factories Act, 1948 s.59). */
+export const OT_MULTIPLIER = 2;
+/** Hourly rate = annual salary ÷ 12 ÷ 26 working days ÷ 8 hours (common Indian payroll basis; demo assumption). */
+export const PAY_DAYS_PER_MONTH = 26;
+/** Loss of pay for a day = monthly salary ÷ 30 (calendar-day basis; demo assumption). */
+export const LOP_DIVISOR = 30;
+
+export const EXPENSE_CATEGORIES = ["travel", "meals", "internet", "supplies", "other"] as const;
+/** Reimbursements up to this amount… */
+export const EXPENSE_AUTO_LIMIT = 2_000;
+/** …and spent within this many days are approved by the rules. Anything else: manager, then Finance. */
+export const EXPENSE_AUTO_MAX_AGE_DAYS = 30;
+/** Older than this can't be claimed. */
+export const EXPENSE_MAX_AGE_DAYS = 180;
+export const EXPENSE_MAX_AMOUNT = 100_000;
+/** Net pay changing by more than this share of the base month is flagged in payroll pre-flight. */
+export const PAY_CHANGE_FLAG = 0.1;

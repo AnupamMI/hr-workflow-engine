@@ -8,7 +8,7 @@ import { isActiveLeave } from "@/lib/engine/rules";
 import type { AppState, EngineContext, Employee, ISODate, ISODateTime } from "@/lib/engine/types";
 import type { AttendanceRecord, Regularisation, RegularisationKind, WorkforceState } from "./types";
 
-export const emptyWorkforce = (): WorkforceState => ({ attendance: [], regularisations: [], seq: 0, offers: [], temps: [] });
+export const emptyWorkforce = (): WorkforceState => ({ attendance: [], regularisations: [], seq: 0, offers: [], temps: [], expenses: [] });
 
 const IST_OFFSET_MIN = 330;
 
@@ -136,16 +136,24 @@ export interface AttendanceAnomaly {
 const corrected = (state: AppState, employeeId: string, date: ISODate, kind: RegularisationKind) =>
   state.workforce.regularisations.some((r) => r.employeeId === employeeId && r.date === date && r.kind === kind && r.status === "approved");
 
+/** The first day attendance was recorded. Days before it are never counted as missing (nothing was tracked). */
+export function trackedFrom(state: AppState): ISODate | undefined {
+  let first: ISODate | undefined;
+  for (const r of state.workforce.attendance) if (!first || r.date < first) first = r.date;
+  return first;
+}
+
 /** Anything to sort out before payroll for working days in [from, to] (to is exclusive of today's open day). */
 export function attendanceAnomalies(state: AppState, from: ISODate, to: ISODate): AttendanceAnomaly[] {
   const out: AttendanceAnomaly[] = [];
+  const start = trackedFrom(state);
   for (const e of state.employees) {
     if (e.status === "left") continue;
     const { remote } = assignmentFor(e);
     const recs = state.workforce.attendance.filter((r) => r.employeeId === e.id && r.date >= from && r.date <= to);
     const missing: ISODate[] = [];
     if (!remote) {
-      for (let d = from; d <= to; d = addDays(d, 1)) {
+      for (let d = start && start > from ? start : from; start && d <= to; d = addDays(d, 1)) {
         if (!isWorkingDay(d, state.holidays) || d < e.joinDate) continue;
         if (!recs.some((r) => r.date === d) && !onLeave(state, e.id, d) && !corrected(state, e.id, d, "missing")) missing.push(d);
       }

@@ -477,7 +477,7 @@ export function startJoiner(prev: AppState, input: JoinerInput, ctx: EngineConte
   if (!getEmployee(state, input.managerId)) throw new Error(`Unknown manager: ${input.managerId}`);
   const payload: JoinerPayload = { kind: "joiner", ...input, companyId: dept.companyId };
   const req = createRequest(state, "joiner", nextEmployeeId(state), payload, ctx);
-  applyRuleCheck(state, req, evaluateJoiner(state, payload, ctx.now), ctx);
+  applyRuleCheck(state, req, evaluateJoiner(state, payload, ctx.now, req.id), ctx);
   return { state, requestId: req.id };
 }
 

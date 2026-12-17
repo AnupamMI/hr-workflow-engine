@@ -133,6 +133,7 @@ export type RuleId =
   | "document.eligibility"
   | "document.duplicate"
   | "joiner.salaryBand"
+  | "joiner.budget"
   | "mover.salaryBand"
   | "mover.managerValid"
   | "leaver.noticeServed"

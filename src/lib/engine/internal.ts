@@ -111,6 +111,7 @@ export const RULE_LABELS: Record<RuleId, string> = {
   "document.autoIssue": "Document auto-issue",
   "document.eligibility": "Document eligibility",
   "joiner.salaryBand": "Salary within band",
+  "joiner.budget": "Within headcount budget",
   "mover.salaryBand": "Salary within band",
   "mover.managerValid": "Valid new manager",
   "leaver.noticeServed": "Notice period served",

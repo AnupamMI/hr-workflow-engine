@@ -135,4 +135,9 @@ Resume point: _first unchecked phase above_. Notes for the next session go in "L
   - `requestTemps`: asks a SIMULATED agency for exactly what is still short and creates 3 HR tasks (agency confirmation, safety induction, badges) due 2 days before.
   - Tests: `staffing.test.ts` (8).
   - Next: 7c finance (budget burn, overtime/offers vs budget, reimbursements, payroll pre-flight, "why did my pay change").
+- 2026-12-18 Phase 7c LOGIC done, UI NOT YET (stopped here: usage limit). `src/lib/workforce/finance.ts` + `finance.test.ts` (9).
+  - Budget: `HEADCOUNT_BUDGETS` (synthetic; uc-cs deliberately tight, ₹5,000 left), `budgetBurn` = active payroll + joiners in progress + accepted overtime; `joiner.budget` rule in `evaluateJoiner` (over → a person); `makeOffer` refuses overtime over budget unless Admin (Finance). OT = annual ÷ 12 ÷ 26 ÷ 8 × 2 (Factories Act s.59).
+  - Expenses: `submitExpense` (≤ ₹2,000 and ≤ 30 days and not a duplicate → approved by rules; else manager → Finance/Admin via `decideExpense`; receipt = file name only).
+  - Payroll: `payslip`, `payrollPreflight` (loss of pay, >10% change, part month, open attendance flags), `whyPayChanged`. Fixed: missing days only count from the first tracked attendance day (`trackedFrom`).
+  - NEXT (resume here): UI — `/pay` page (Employee: claim expense, my claims, "why did my pay change" with amounts masked until "Show amounts"; Manager: expenses to approve), Finance card on `/workforce` (budget burn per department, expenses waiting for Finance, payroll pre-flight table), nav, browser driver (note: HR offering Farhan e17 overtime now fails by design — update drv/staffing.mjs), README row, then commit "phase 7c UI". Then 7d multi-company inheritance, then Phases 8, 9, Extra A, Extra B.
 
