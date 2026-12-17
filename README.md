@@ -181,7 +181,7 @@ curl -X POST localhost:3000/api/requests -H "content-type: application/json" \
   -d '{"type":"leave","employeeId":"e04","leaveType":"annual","startDate":"2027-01-18","endDate":"2027-01-26"}'
 ```
 
-## AgentOS (branch `agentos`, in progress)
+## AgentOS (branch `agentos`)
 
 A layer of 18 rule-based agents runs on top of the workflow engine. They read engine events from a hash-chained event board and act only through permission-checked tools. Decisions are deterministic: versioned rules and visible scores. Plan and progress: [`docs/AGENTOS_PLAN.md`](docs/AGENTOS_PLAN.md).
 
@@ -204,9 +204,186 @@ A layer of 18 rule-based agents runs on top of the workflow engine. They read en
 
 The same **Evidence → Rubric → Verify → Report → Human sign-off** pipeline is reused for performance reviews (the manager signs off; no rating is proposed) and joiner document checks (HR signs off; ID numbers are kept as the last 4 digits).
 
+### Architecture: three layers
+
+- **1 · Experience.** Pages for each role (Employee, Manager, HR, Admin), the Help bot with voice, the Agent Office, and the REST API. They read state and call engine commands; they never change data directly.
+- **2 · Agents.** 18 rule-based agents on a hash-chained event board. Each listens to event types, acts only through tools its role allows, and votes on risky incidents. They recommend and route; they never override a rule or a person.
+- **3 · Engine.** Deterministic workflow engine: versioned policy rules, golden scenarios, statuses, SLAs, tasks, attendance, staffing and finance checks, and an append-only audit log. Every command is (state, input, who, when) → new state.
+
+```mermaid
+flowchart TB
+  subgraph X["1 · Experience"]
+    UI["Role pages<br/>Employee · Manager · HR · Admin"]
+    BOT["Help bot + voice<br/>(browser speech)"]
+    OFF["Agent Office<br/>scenarios · votes · replay"]
+    API["REST API<br/>zod · x-api-key · Idempotency-Key"]
+  end
+  subgraph A["2 · Agents"]
+    BOARD[("Event board<br/>hash-chained")]
+    AG["18 agents<br/>rule tables, least privilege"]
+    VOTE["Consensus<br/>weighted risk vs 0.7"]
+    RAIL["Safety rails<br/>caps · loops · red zones"]
+  end
+  subgraph E["3 · Engine"]
+    RULES["Policy rules<br/>versions · golden · overrides"]
+    WF["Workflow<br/>statuses · SLAs · tasks"]
+    WFM["Attendance · staffing · finance"]
+    AUD[("Audit log<br/>metadata only")]
+  end
+  LLM["Optional LLM<br/>phrasing only, masked"]
+  UI --> WF
+  BOT --> WF
+  API --> WF
+  OFF --> BOARD
+  WF --> RULES
+  WF --> WFM
+  WF --> AUD
+  WF -- events --> BOARD
+  BOARD --> AG
+  AG --> VOTE
+  AG -- tools --> WF
+  RAIL -.guards.- AG
+  VOTE -- "≥ threshold" --> UI
+  AG -.-> LLM
+```
+
+### Voting
+
+- The Chief opens a vote when two or more agents are involved or a risk tag appears (red zone, below minimum staffing, repeat contact, SLA missed, …).
+- Each voter gives a risk from 0 to 1 and a reason, taken from its own rule table shown in the Office. A voter with no rule for the tags abstains.
+- Weights are fixed by the system, not by agents: Policy 1.5, Auditor 1.5, Workflow 1.2, everyone else 1.
+- Weighted average risk ≥ the threshold (Admin setting, default 0.7) → escalate to a person with a review card. Below it → agents continue.
+- No quorum (default 2 votes) or a split wider than 0.6 → a person decides. Votes not cast by the deadline (default 15 minutes) count as abstain.
+- Red-zone topics (termination, pay change, harassment, legal) always go to a person, whatever the score.
+
+### Safety rails
+
+- Least privilege: each agent may call only the tools its role allows; anything else is blocked and logged.
+- Idempotent actions: every event has an idempotency key; publishing it twice does nothing.
+- Caps per incident: at most 20 messages and 5 hops, then a person is called in.
+- Loop detection: a repeated message between the same agents is suppressed and flagged.
+- Policy pinning: an incident is decided under the policy version in force when it started.
+- Tamper evidence: the event board is hash-chained; replay checks every link.
+- LLM optional and phrasing-only: provider none by default; personal data masked first; a reply with a dropped placeholder or a new number is thrown away.
+
+### Data model
+
+```mermaid
+erDiagram
+  COMPANY ||--o{ DEPARTMENT : has
+  COMPANY ||--o{ POLICY_OVERRIDE : sets
+  DEPARTMENT ||--o{ EMPLOYEE : employs
+  EMPLOYEE ||--o{ EMPLOYEE : manages
+  EMPLOYEE ||--o{ HR_REQUEST : submits
+  EMPLOYEE ||--o{ POLICY_EXCEPTION : "may have"
+  HR_REQUEST ||--o{ TASK : "next step"
+  HR_REQUEST }o--|| POLICY_VERSION : "checked under"
+  POLICY_VERSION ||--o{ POLICY_OVERRIDE : includes
+  HR_REQUEST ||--o{ AUDIT_ENTRY : "logged in"
+  HR_REQUEST {
+    string id
+    string status
+    string policyVersion
+  }
+  POLICY_VERSION {
+    string id
+    json rules
+    json overrides
+  }
+```
+
+```mermaid
+erDiagram
+  HR_REQUEST ||--o{ AGENT_EVENT : raises
+  AGENT_EVENT }o--|| INCIDENT : "belongs to"
+  INCIDENT ||--o{ BALLOT : "may open"
+  BALLOT ||--o{ VOTE : collects
+  INCIDENT ||--o{ ESCALATION_CARD : "may need"
+  EMPLOYEE ||--o{ ATTENDANCE : "checks in"
+  EMPLOYEE ||--o{ SHIFT_OFFER : receives
+  EMPLOYEE ||--o{ EXPENSE : claims
+  AGENT_EVENT {
+    string idempotencyKey
+    string prevHash
+    string hash
+  }
+  VOTE {
+    string agentId
+    number risk
+    number weight
+  }
+```
+
+| Record | Main fields |
+|---|---|
+| `HRRequest` | id, type (leave | document | joiner | leaver | …), employeeId, status, payload, ruleCheck {decision, results[], policyVersion}, exceptionReasons, history, humanTouched |
+| `AgentEvent` | id, type, incidentId, idempotencyKey, actor, payload, policyVersion, ts, prevHash, hash |
+| `AgentMessage` | id, incidentId, from, to, type (inform | request | propose | vote | escalate), subject, hop |
+| `Ballot / Vote` | riskTags, voters, votes {agentId, risk 0–1, weight, reason, evidence}, deadline, outcome (continue | escalate | person: split or no quorum) |
+| `PolicyVersion` | id (v1, v2, …), rules, company overrides, note, by, at, golden {passed, total}, rollbackOf |
+| `PolicyException` | employeeId, ruleId, from, until (≤ 90 days), approvedBy, revokedAt (reason kept out of the audit log) |
+| `Attendance / ShiftOffer / Expense` | rounded distance to site (never coordinates), status; offer checks + overtime cost; expense checks + approval steps |
+| `AuditEntry` | id, at, actor, action, detail (metadata only: no message text, reasons, ID numbers or phone numbers) |
+
+### Scale maths (assumptions, not measurements)
+
+```
+1,00,000 employees × 5 events/day = 5,00,000 events/day
+5,00,000 ÷ 86,400 s       = 5.8 events/s ≈ 6 events/s average
+peak = 10 × 5.8             = 58 events/s ≈ 60 events/s peak
+```
+
+- 5 engine events per employee per day on average: check-in, check-out, and about three more (a request, a decision step, a task, a reminder, a bot question).
+- Events are spread over 24 hours (shifts and warehouses run around the clock).
+- Peak = 10 × average: the morning check-in rush and payroll or sale days.
+
+For comparison, measured: the demo API on one laptop process held 100 requests/second for 2 minutes with p95 40 ms and 0% errors (see *Load test* above). Production adds headroom by running several instances behind a queue (below).
+
+### Prototype vs production
+
+| Part | This demo | Production design |
+|---|---|---|
+| Database | Browser localStorage (one person's copy) | PostgreSQL (row-level security per company) |
+| Event board | In-memory array, hash-chained | Kafka or Redis Streams (hash chain kept per incident) |
+| Long workflows, SLAs, retries | Engine commands + timers in the page | Temporal (durable timers, retries, versioned workflows) |
+| Sign-in and roles | Role switcher (demo) | Keycloak (SSO, OIDC, role and company claims) |
+| Tracing and metrics | Audit log + Office metrics | OpenTelemetry → Grafana / Tempo |
+| LLM phrasing | Off (template text); groq or local optional | Self-hosted vLLM (data stays in the company) |
+| Personal data masking | Regex + known names before any LLM call | Microsoft Presidio (named-entity detection, Indian ID recognisers) |
+| Phone calls and voice | SIMULATED call widget; browser speech | Exotel or Twilio + self-hosted Whisper |
+| Messaging | In-app bell + SIMULATED email | WhatsApp Business API + email |
+| Idempotency keys | Server memory, 15 minutes | Redis (SET NX EX), shared by every instance |
+
+### Built / Designed / Roadmap
+
+Built = in this demo and tested. Designed = specified, not built yet. Roadmap = later.
+
+| Feature | Status |
+|---|---|
+| Workflow engine: leave, documents, joiners, leavers, SLAs, reminders, audit log (`/`) | Built |
+| Event board, 18 agents, safety rails (`/office`) | Built |
+| Consensus votes, escalation review cards, SIMULATED call widget (`/office`) | Built |
+| Hiring pipeline with rubric scores and HR sign-off (no face, expression or emotion in any score) (`/hiring`) | Built |
+| Voice: Talk to HR (en-IN, hi-IN), spoken call scripts, interview answers by voice | Built |
+| Policy as software: versions, golden scenarios, simulator, rollback, exception ledger (`/policy`) | Built |
+| Multi-company policy inheritance (group → company overrides) (`/policy`) | Built |
+| Attendance: geofenced check-in, corrections, flags before payroll (`/attendance`) | Built |
+| Ops-aware staffing: gaps, rule-checked shift offers, sale mode, temps (`/workforce`) | Built |
+| Finance: budget burn, reimbursements, payroll pre-flight, why did my pay change (`/pay`) | Built |
+| REST API with idempotency and a k6 load test (measured) (`/api-docs`) | Built |
+| Optional LLM phrasing (none | groq | local), masked | Built |
+| Manager Monday brief | Designed |
+| Compliance calendar + audit pack in one click | Designed |
+| Policy gap detector (clusters unanswered questions → draft clause) | Designed |
+| Self-healing workflows (never bypass red zones) | Designed |
+| Describe a process → tested workflow | Designed |
+| Agent red-team report card | Designed |
+| “Why?” trace on every number | Designed |
+| Real telephony, WhatsApp, SSO, Postgres, Temporal (see the production table) | Roadmap |
+
 ## About: tools, cost and data
 
-**Cost: ₹0.** Every library the app uses is free and open source. There is no database, no paid API, no API key and no hosting bill.
+**Cost: ₹0.** Every library the app uses is free and open source. There is no database, no paid API, no required API key and no hosting bill. (The optional LLM phrasing can use a Groq key or a local model; it is off by default.)
 
 | Tool | Used for | Licence |
 |---|---|---|
@@ -216,15 +393,16 @@ The same **Evidence → Rubric → Verify → Report → Human sign-off** pipeli
 | Tailwind CSS 4 | Styling, frosted-glass look | MIT |
 | Motion (framer-motion) | Animations | MIT |
 | Zod 4 | Form, saved-data and API validation | MIT |
-| Mermaid | Workflow diagram | MIT |
+| Mermaid | Workflow, architecture and data-model diagrams | MIT |
 | pdf-lib | Sample letters as PDF, made in the browser | MIT |
 | Geist font | Typeface | SIL OFL 1.1 |
 | Vitest, ESLint | Tests and code checks (dev only) | MIT |
+| k6 | API load test (dev only; not shipped) | AGPL-3.0 |
 | Playwright (playwright-core) | Browser checks during development (not shipped) | Apache-2.0 |
 | Claude Code | AI coding assistant (Anthropic) used to write and test the code | Commercial tool |
 
 - **Synthetic data:** 30 made-up employees. All salaries, phone numbers and requests are fake; the three company names are only labels, and no real company data is used. The data stays in your browser.
-- **Help bot:** rule-based keyword matching over a small dummy FAQ, labelled "AI assist — demo". No language model or external AI service is called.
+- **Help bot:** rule-based keyword matching over a small dummy FAQ, labelled "AI assist — demo". No language model or external AI service is called. Voice uses the browser's own speech service (processed by the browser vendor).
 - **What is simulated:** see the section above. The app also has an **About** page (`/about`).
 - **References:**
   - Official brief #7 (statuses, step owners and due dates, manager approvals, notifications, reminders, activity log).

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AgentOSAbout } from "@/components/AgentOSDocs";
 import { Card, PageHeader, SimulatedTag } from "@/components/ui";
 import { BOT_NOTES, COST_NOTE, DATA_NOTES, DEV_TOOLS, REFERENCES, RUNTIME_TOOLS, type Tool } from "@/data/about";
 import { SIMULATED } from "@/data/howItWorks";
@@ -65,6 +66,7 @@ export default function Page() {
         <Card title="What is simulated">
           <List items={SIMULATED} />
         </Card>
+        <AgentOSAbout />
         <Card title="References">
           <List items={REFERENCES} />
         </Card>

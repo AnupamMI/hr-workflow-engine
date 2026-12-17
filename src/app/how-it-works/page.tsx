@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AgentOSHowItWorks } from "@/components/AgentOSDocs";
 import { MermaidDiagram } from "@/components/MermaidDiagram";
 import { Card, PageHeader } from "@/components/ui";
 import { REMINDER_RULES, SIMULATED, STATE_TABLE, WORKFLOW_MERMAID } from "@/data/howItWorks";
@@ -71,6 +72,8 @@ export default function Page() {
             <li>Press <b>Simulate time passing</b> on a pending request to see overdue reminders arrive in the bell.</li>
           </ol>
         </Card>
+
+        <AgentOSHowItWorks />
       </div>
     </>
   );
