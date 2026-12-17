@@ -17,7 +17,11 @@ describe("metrics", () => {
 
     const m = computeMetrics(s);
     expect(m).toMatchObject({ total: 4, closed: 3, open: 1, pendingHR: 1 });
-    expect(m.noTouchRate).toBeCloseTo(2 / 3);
+    // 2 auto-finished ÷ (3 finished + 1 waiting for HR)
+    expect(m.noTouchRate).toBeCloseTo(2 / 4);
+    expect(m.noTouch).toEqual({ count: 2, of: 4 });
+    expect(m.exceptions).toEqual({ count: 2, of: 4 });
+    expect(m.completedCount).toEqual({ auto: 2, manual: 1 });
     expect(m.exceptionRate).toBeCloseTo(2 / 4);
     expect(m.topExceptionReasons).toEqual([
       { ruleId: "leave.maxDays", label: "Auto-approve max days", count: 1 },
@@ -26,6 +30,28 @@ describe("metrics", () => {
     expect(m.avgCompletionMs.auto!).toBeLessThan(10_000);
     expect(m.avgCompletionMs.manual!).toBeGreaterThan(2 * 3600 * 1000);
     expect(m.byType).toEqual([{ type: "leave", total: 4, noTouch: 2, toHR: 2 }]);
+  });
+
+  it("counts a case waiting for HR as touched: 5 auto + 1 pending is 5 of 6, not 100%", () => {
+    let s = base();
+    for (const day of ["2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08"]) {
+      s = submitLeave(s, { employeeId: "e04", leaveType: "annual", startDate: day, endDate: day }, asEmployee(s, "e04")).state;
+    }
+    s = submitLeave(s, { employeeId: "e14", leaveType: "annual", startDate: "2026-12-21", endDate: "2026-12-21" }, asEmployee(s, "e14")).state;
+    const m = computeMetrics(s);
+    expect(m.pendingHR).toBe(1);
+    expect(m.noTouch).toEqual({ count: 5, of: 6 });
+    expect(m.noTouchRate).toBeCloseTo(5 / 6);
+    expect(m.exceptions).toEqual({ count: 1, of: 6 });
+    expect(m.noTouchRate + m.exceptionRate).toBeCloseTo(1);
+  });
+
+  it("leaves out requests still running on their own (not final, not with a person)", () => {
+    let s = base();
+    s = submitLeave(s, { employeeId: "e04", leaveType: "annual", startDate: "2027-01-04", endDate: "2027-01-04" }, asEmployee(s, "e04")).state;
+    s = { ...s, requests: s.requests.map((r) => ({ ...r, status: "in_progress" as const })) };
+    expect(computeMetrics(s).noTouch).toEqual({ count: 0, of: 0 });
+    expect(computeMetrics(s).noTouchRate).toBe(0);
   });
 
   it("formats durations in plain language", () => {

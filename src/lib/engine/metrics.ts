@@ -3,17 +3,30 @@ import { diffMs } from "./dates";
 import { RULE_LABELS } from "./internal";
 import type { AppState, HRRequest, RequestType, RuleId } from "./types";
 
+/** The numbers behind a rate, so every tile can say "5 of 6 requests". */
+export interface Ratio {
+  count: number;
+  of: number;
+}
+
 export interface Metrics {
   total: number;
   open: number;
   closed: number;
   pendingHR: number;
-  /** Share of closed requests finished with zero human action (0..1). */
+  /**
+   * Requests completed with zero human action ÷ requests that are finished OR waiting on a person.
+   * A case waiting for HR already counts as touched. Requests still running on their own are left out. (0..1)
+   */
   noTouchRate: number;
-  /** Share of all requests that needed HR (0..1). */
+  noTouch: Ratio;
+  /** Share of all requests that needed a person (0..1). */
   exceptionRate: number;
+  exceptions: Ratio;
   topExceptionReasons: Array<{ ruleId: RuleId; label: string; count: number }>;
   avgCompletionMs: { auto: number | null; manual: number | null };
+  /** How many finished requests each average is over. */
+  completedCount: { auto: number; manual: number };
   byType: Array<{ type: RequestType; total: number; noTouch: number; toHR: number }>;
   outcomes: Record<string, number>;
   escalations: {
@@ -45,7 +58,12 @@ const average = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / x
 export function computeMetrics(state: AppState): Metrics {
   const reqs = countedRequests(state);
   const closed = reqs.filter((r) => r.status === "completed" || r.status === "rejected");
+  const waitingOnPerson = reqs.filter((r) => r.status === "pending_hr");
+  const decidable = [...closed, ...waitingOnPerson];
   const noTouch = closed.filter((r) => !r.humanTouched);
+  const toHR = reqs.filter(wentToHR);
+  const autoDone = noTouch.filter((r) => r.completedAt);
+  const manualDone = closed.filter((r) => r.humanTouched && r.completedAt);
 
   const reasonCounts = new Map<RuleId, number>();
   for (const r of reqs.filter(wentToHR)) {
@@ -63,8 +81,10 @@ export function computeMetrics(state: AppState): Metrics {
     open: reqs.length - closed.length,
     closed: closed.length,
     pendingHR: reqs.filter((r) => r.status === "pending_hr").length,
-    noTouchRate: closed.length ? noTouch.length / closed.length : 0,
-    exceptionRate: reqs.length ? reqs.filter(wentToHR).length / reqs.length : 0,
+    noTouchRate: decidable.length ? noTouch.length / decidable.length : 0,
+    noTouch: { count: noTouch.length, of: decidable.length },
+    exceptionRate: reqs.length ? toHR.length / reqs.length : 0,
+    exceptions: { count: toHR.length, of: reqs.length },
     topExceptionReasons: [...reasonCounts.entries()]
       .map(([ruleId, count]) => ({ ruleId, label: RULE_LABELS[ruleId], count }))
       .sort((a, b) => b.count - a.count),
@@ -72,6 +92,7 @@ export function computeMetrics(state: AppState): Metrics {
       auto: average(durations(noTouch)),
       manual: average(durations(closed.filter((r) => r.humanTouched))),
     },
+    completedCount: { auto: autoDone.length, manual: manualDone.length },
     byType: types
       .map((type) => {
         const ofType = reqs.filter((r) => r.type === type);

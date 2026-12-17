@@ -75,7 +75,7 @@ function useDemoActions(onDone?: () => void) {
     toast({
       tone: "success",
       title: `Simulated ${n} events`,
-      body: `No-touch rate is now ${Math.round(after.noTouchRate * 100)}% (was ${Math.round(before.noTouchRate * 100)}%). ${after.pendingHR} case(s) waiting for HR.`,
+      body: `No-touch rate is now ${Math.round(after.noTouchRate * 100)}% (${after.noTouch.count} of ${after.noTouch.of}; was ${Math.round(before.noTouchRate * 100)}%). ${after.pendingHR} case(s) waiting for HR.`,
     });
   };
 

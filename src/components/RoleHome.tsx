@@ -28,15 +28,16 @@ function HRHome() {
 function AdminHome() {
   const { state } = useCurrent();
   const m = computeMetrics(state);
+  const req = (n: number) => `${n} request${n === 1 ? "" : "s"}`;
   const tiles = [
-    { label: "No-touch rate", value: `${Math.round(m.noTouchRate * 100)}%` },
-    { label: "Exception rate", value: `${Math.round(m.exceptionRate * 100)}%` },
-    { label: "Avg time · auto", value: formatDuration(m.avgCompletionMs.auto) },
-    { label: "Avg time · with HR", value: formatDuration(m.avgCompletionMs.manual) },
-    { label: "Escalations (SLA missed)", value: String(m.escalations.slaBreaches) },
-    { label: "Re-routed (approver away)", value: String(m.escalations.reroutes) },
-    { label: "Approved by precedent", value: String(m.precedent.approved) },
-    { label: "Provisional approvals", value: `${m.provisional.total} (${m.provisional.pendingReview} to review)` },
+    { label: "No-touch rate", value: `${Math.round(m.noTouchRate * 100)}%`, detail: `${m.noTouch.count} of ${req(m.noTouch.of)} with no person` },
+    { label: "Exception rate", value: `${Math.round(m.exceptionRate * 100)}%`, detail: `${m.exceptions.count} of ${req(m.exceptions.of)} needed a person` },
+    { label: "Avg time · auto", value: formatDuration(m.avgCompletionMs.auto), detail: `over ${req(m.completedCount.auto)}` },
+    { label: "Avg time · with HR", value: formatDuration(m.avgCompletionMs.manual), detail: `over ${req(m.completedCount.manual)}` },
+    { label: "Escalations (SLA missed)", value: String(m.escalations.slaBreaches), detail: `${m.escalations.requestsEscalated} of ${req(m.total)} moved at least once` },
+    { label: "Re-routed (approver away)", value: String(m.escalations.reroutes), detail: `${m.escalations.overdueNow} still overdue now` },
+    { label: "Approved by precedent", value: String(m.precedent.approved), detail: `of ${req(m.exceptions.count + m.precedent.approved)} that broke a rule` },
+    { label: "Provisional approvals", value: String(m.provisional.total), detail: `${m.provisional.pendingReview} of ${m.provisional.total} still to review` },
   ];
   return (
     <>
@@ -46,6 +47,7 @@ function AdminHome() {
           <div key={t.label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <p className="text-sm text-slate-500">{t.label}</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{t.value}</p>
+            <p className="mt-1 text-xs tabular-nums text-slate-500">{t.detail}</p>
           </div>
         ))}
       </div>
