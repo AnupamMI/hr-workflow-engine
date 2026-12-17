@@ -19,3 +19,15 @@ export const OPS_FORECAST: OpsForecastRow[] = [
   { warehouse: "Bengaluru WH-2", date: "2026-12-26", shift: "evening", forecastOrders: 4400, ordersPerPicker: 400, staffed: 11 },
   { warehouse: "Bengaluru WH-2", date: "2026-12-26", shift: "night", forecastOrders: 1600, ordersPerPicker: 400, staffed: 4 },
 ];
+
+/** A shift below this share of the forecast need is "below minimum staffing" (visible rule). */
+export const MIN_STAFFING_SHARE = 0.9;
+
+/**
+ * SYNTHETIC sale-window shift roster (demo assumption): during the sale, some Unicommerce staff cover warehouse
+ * shifts. Used only to tell whether someone's leave leaves their shift short.
+ */
+export const SHIFT_ROSTER: Record<string, { warehouse: string; shift: OpsForecastRow["shift"] }> = {
+  e18: { warehouse: "Gurugram WH-1", shift: "morning" },
+  e20: { warehouse: "Gurugram WH-1", shift: "night" },
+};

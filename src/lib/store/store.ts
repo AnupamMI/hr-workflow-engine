@@ -3,7 +3,7 @@
 // Components read them with useSyncExternalStore; every change goes through an engine command.
 import { useSyncExternalStore } from "react";
 import { agentTick, publishExternal } from "@/lib/agents/external";
-import { runScenario } from "@/lib/agents/scenarios";
+import { runScenario, runScenarioStep, scenarioById } from "@/lib/agents/scenarios";
 import { advanceClock, createSeedState, loadState, simulateEvents, type Actor, type AppState } from "@/lib/engine";
 
 const STATE_KEY = "hr-demo:state";
@@ -184,13 +184,27 @@ export function raiseAgentEvent(type: string, payload: Record<string, unknown>, 
   commit(publishExternal(s, { type, payload, incidentId, idempotencyKey: key, actor: { type: "human", id: actor.id, name: actor.name } }, nowISO()));
 }
 
-/** Run a whole scenario as a new case (its own incidents). Returns the run id. */
-export function runScenarioNow(id: number): string {
+/** The id for the next run of a scenario: the first run uses the plain incidents, later ones get their own (·r2…). */
+export function nextScenarioRunId(id: number): string {
   const s = stateStore.get();
   const runs = new Set(s.agentos.events.filter((e) => e.actor.id === `scenario-${id}`).map((e) => e.incidentId.split("·")[1] ?? "r1"));
-  const runId = `r${runs.size + 1}`;
-  commit(runScenario(s, id, nowISO(), runId === "r1" ? "run" : runId));
+  return runs.size === 0 ? "run" : `r${runs.size + 1}`;
+}
+
+/** Run a whole scenario as a new case. Returns the run id. */
+export function runScenarioNow(id: number): string {
+  const runId = nextScenarioRunId(id);
+  commit(runScenario(stateStore.get(), id, nowISO(), runId));
   return runId;
+}
+
+/** Run one step of a scenario (the Office plays them one at a time). Returns where the step's events start. */
+export function runScenarioStepNow(id: number, index: number, runId: string): number {
+  const s = stateStore.get();
+  const before = s.agentos.events.length;
+  const sc = scenarioById(id);
+  if (sc) commit(runScenarioStep(s, sc, index, nowISO(), runId));
+  return before;
 }
 
 export function resetDemo(): void {

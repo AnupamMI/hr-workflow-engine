@@ -5,7 +5,9 @@ import { bestFaq, renderFaq } from "@/lib/engine/bot";
 import { computeMetrics, countedRequests } from "@/lib/engine/metrics";
 import { STATUS_NAMES } from "@/lib/engine/lifecycle";
 import type { AppState } from "@/lib/engine/types";
+import { MIN_STAFFING_SHARE, SHIFT_ROSTER } from "@/data/agentos/ops";
 import type { Agent, Evidence, ToolCall } from "../types";
+import { opsGaps } from "./core";
 import { addDaysISO, departmentHead, findEmployeeByName, hasAny, str } from "./shared";
 
 // ------------------------------------------------------------------ Policy (#6)
@@ -39,6 +41,15 @@ export function answerPolicy(state: AppState, question: string, now: string): Po
   return { kind: "answer", sectionId: faq.id, section: faq.section, title: faq.title, text: renderFaq(faq, state, now), confidence };
 }
 
+/** The person's sale-window shift and whether it is below minimum staffing in the forecast. */
+export function shiftStatus(employeeId: string) {
+  const sh = SHIFT_ROSTER[employeeId];
+  const row = sh && opsGaps().find((r) => r.warehouse === sh.warehouse && r.shift === sh.shift);
+  if (!row) return undefined;
+  const share = row.staffed / row.needed;
+  return { warehouse: row.warehouse, shift: row.shift, staffed: row.staffed, needed: row.needed, share, short: share < MIN_STAFFING_SHARE };
+}
+
 export const policyAgent: Agent = {
   id: "policy",
   name: "Policy",
@@ -56,15 +67,22 @@ export const policyAgent: Agent = {
       const req = state.requests.find((r) => r.id === e.payload.requestId);
       if (!req?.provisional || req.provisional.status !== "pending" || e.payload.toStatus !== "approved") return {};
       const surge = state.agentos.artifacts.some((a) => a.kind === "ops" && ((a.data.rows as Array<{ gap: number }>) ?? []).some((r) => r.gap > 0));
+      // During the sale, check the person's own shift against the forecast (visible rule: below 90% = short).
+      const s = surge ? shiftStatus(req.employeeId) : undefined;
+      const tags = ["emergency_leave", ...(s ? [s.short ? "below_min_staffing" : "shift_covered"] : surge ? ["sale_surge"] : [])];
       return {
         messages: [
           {
             to: "chief",
             type: "inform",
             subject: `${req.id}: emergency leave approved provisionally (policy allows it)`,
-            evidence: [{ label: "Policy", value: "Urgent leave that hits an exception is approved provisionally and reviewed by HR." }, { label: "Request", ref: req.id }],
+            evidence: [
+              { label: "Policy", value: "Urgent leave that hits an exception is approved provisionally and reviewed by HR." },
+              { label: "Request", ref: req.id },
+              ...(s ? [{ label: `Shift: ${s.warehouse} ${s.shift}`, value: `${s.staffed} of ${s.needed} needed (${Math.round(s.share * 100)}%); below ${Math.round(MIN_STAFFING_SHARE * 100)}% = short` }] : []),
+            ],
             confidence: 0.9,
-            riskTags: ["emergency_leave", ...(surge ? ["sale_surge"] : [])],
+            riskTags: tags,
           },
         ],
       };

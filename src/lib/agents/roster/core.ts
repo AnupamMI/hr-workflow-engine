@@ -89,11 +89,12 @@ export const chiefAgent: Agent = {
   color: "#6a4ce2",
   brief: "#12",
   role: "Orchestrates: routes questions, turns surges into proposals, writes hiring recommendations (never decisions), and sends red zones and escalations to a person.",
-  subscribes: ["agent.message", "bot.escalated", "chief.ask", "pipeline.signoff", "candidate.review_requested", "vote.closed"],
+  subscribes: ["agent.message", "bot.escalated", "chief.ask", "pipeline.signoff", "candidate.review_requested", "vote.closed", "call.acknowledged", "call.later", "call.due", "escalation.resolved"],
   allowedTools: ["notify", "saveArtifact", "email", "log", "createTask", "openVote"],
   handle(e, ctx) {
     const state = ctx.state as AppState;
     if (e.type === "pipeline.signoff") return signOff(state, e);
+    if (["call.acknowledged", "call.later", "call.due", "escalation.resolved"].includes(e.type)) return onCall(state, e);
     if (e.type === "vote.closed") {
       const b = state.agentos.ballots.find((x) => x.id === e.payload.ballotId);
       if (!b) return {};
@@ -170,6 +171,7 @@ export const RECOMMENDED_ACTIONS: Array<[string, string]> = [
   ["repeat_contact", "HR partner calls the employee today and owns the issue to closure."],
   ["angry_employee", "HR partner replies personally within 4 working hours."],
   ["identity_unconfirmed", "Recruiter re-checks identity (with consent) before any offer."],
+  ["below_min_staffing", "Keep the provisional approval; the shift lead arranges cover today (overtime offer or temp)."],
   ["sla_missed", "The approver's manager decides today."],
   ["sale_surge", "Approve sale-mode leave rules and shift offers."],
   ["emergency_leave", "Keep the provisional approval; HR confirms after the emergency."],
@@ -202,12 +204,72 @@ export function humanFor(state: AppState, incidentId: string): string {
     const company = state.employees.find((e) => e.id === req.employeeId)?.companyId;
     return state.companies.find((c) => c.id === company)?.hrPartnerId ?? "admin";
   }
+  const ticket = state.agentos.artifacts.find((a) => a.kind === "ticket" && a.incidentId === incidentId);
+  const emp = ticket && state.employees.find((e) => e.id === ticket.data.employeeId);
+  if (emp) return state.companies.find((c) => c.id === emp.companyId)?.hrPartnerId ?? "admin";
   const cand = candidateById(incidentId.replace(/^INC-/, "").split("·")[0]!);
   if (cand) return hrPartnerFor(state, "JOB-1");
   return "admin";
 }
 
-/** Review card + notification + SIMULATED email + log (metadata only). The voice call is added in Phase 5. */
+export interface EscalationCall {
+  status: "ringing" | "acknowledged" | "snoozed";
+  /** Employee id of the person being called, or "admin". */
+  to: string;
+  attempts: number;
+  /** What the call says (spoken by the browser in Phase 5). No personal data beyond the subject. */
+  script: string;
+  ackBy?: string;
+  ackAt?: string;
+  snoozedUntil?: string;
+}
+
+export function callScript(subject: string, why: string, action: string): string {
+  return `AgentOS escalation. ${subject}. ${why} Recommended: ${action} Press Acknowledge to take it, or Later.`;
+}
+
+const CALL_ROLES = ["hr", "admin"];
+
+/** Acknowledge / Later / re-ring / handled, on an escalation card. Role-checked, logged as metadata. */
+function onCall(state: AppState, e: AgentEvent): AgentOutput {
+  const card = state.agentos.artifacts.find((a) => a.id === str(e, "cardId") && a.kind === "escalation");
+  if (!card) return {};
+  const call = card.data.call as EscalationCall;
+  const save = (data: Record<string, unknown>, status = card.status) => ({ tool: "saveArtifact", args: { id: card.id, kind: card.kind, title: card.title, status, data: { ...card.data, ...data } }, reason: "Update the card" });
+  if (e.type === "call.due") {
+    if (call.status !== "snoozed") return {};
+    return {
+      actions: [
+        save({ call: { ...call, status: "ringing", to: "admin", attempts: call.attempts + 1, snoozedUntil: undefined } }),
+        { tool: "notify", args: { to: "admin", kind: "escalated", title: `Re-escalated: ${String(card.data.subject)}`, body: "Nobody took the call before the SLA ran out." }, idempotencyKey: `chief:recall:${card.id}:${call.attempts}`, reason: "Re-escalate after SLA" },
+        { tool: "log", args: { action: "Escalation call re-escalated", detail: `${card.id}: attempt ${call.attempts + 1} → Admin.` }, idempotencyKey: `chief:recall-log:${card.id}:${call.attempts}`, reason: "Audit" },
+      ],
+    };
+  }
+  const role = str(e, "role");
+  if (!CALL_ROLES.includes(role)) {
+    return { actions: [{ tool: "log", args: { action: "Escalation action refused", detail: `${card.id}: role “${role}” may not ${e.type}.` }, reason: "Wrong role" }] };
+  }
+  const by = e.actor.name;
+  if (e.type === "call.acknowledged") {
+    return { actions: [save({ call: { ...call, status: "acknowledged", ackBy: by, ackAt: e.ts } }), { tool: "log", args: { action: "Escalation call acknowledged", detail: `${card.id} by ${by} (${role}).` }, reason: "Audit" }] };
+  }
+  if (e.type === "call.later") {
+    const until = new Date(new Date(e.ts).getTime() + state.config.sla.urgentHours * 3_600_000).toISOString();
+    return { actions: [save({ call: { ...call, status: "snoozed", snoozedUntil: until } }), { tool: "log", args: { action: "Escalation call snoozed", detail: `${card.id} by ${by}: rings again (to Admin) after ${state.config.sla.urgentHours} h if nobody takes it.` }, reason: "Audit" }] };
+  }
+  if (e.type === "escalation.resolved") {
+    return {
+      actions: [
+        save({ handledBy: by, handledAt: e.ts, call: call.status === "acknowledged" ? call : { ...call, status: "acknowledged", ackBy: by, ackAt: e.ts } }, "approved"),
+        { tool: "log", args: { action: "Escalation handled", detail: `${card.id} by ${by} (${role}).` }, reason: "Audit" },
+      ],
+    };
+  }
+  return {};
+}
+
+/** Review card + notification + SIMULATED email + log (metadata only) + a ringing call. */
 function escalationCard(
   state: AppState,
   c: { key: string; incidentId: string; subject: string; from: string; evidence: Evidence[]; reasonKind: string; why: string; recommendedAction: string; body?: string; ballot?: Ballot },
@@ -231,7 +293,7 @@ function escalationCard(
     assignedTo: to,
     ...(req ? { requestId: req.id } : {}),
     body: c.body ?? "",
-    call: { status: "pending" },
+    call: { status: "ringing", to, attempts: 1, script: callScript(c.subject, c.why, c.recommendedAction) } satisfies EscalationCall,
   };
   return [
     { tool: "saveArtifact", args: { id: `ESC-${c.key}`, kind: "escalation", title: `Needs a person: ${c.subject}`, status: "human_review", data }, idempotencyKey: `chief:card:${c.key}`, reason: c.why },

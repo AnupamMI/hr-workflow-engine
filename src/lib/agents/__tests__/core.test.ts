@@ -209,3 +209,17 @@ describe("migration", () => {
     expect(loadState(JSON.stringify(ticked), NOW).status).toBe("ok");
   });
 });
+
+describe("message delivery follows subscriptions", () => {
+  it("a direct message reaches an agent only if it listens for messages; it stays on record either way", async () => {
+    const { runAgents } = await import("../runtime");
+    const { publishExternal } = await import("../external");
+    const { base } = await import("@/lib/engine/__tests__/helpers");
+    let deaf = 0;
+    const sender = { id: "sender", name: "S", avatar: "", color: "", role: "", subscribes: ["t.go"], allowedTools: ["log"], handle: () => ({ messages: [{ to: "deaf", type: "inform" as const, subject: "hi", evidence: [], confidence: 1 }] }) };
+    const deafAgent = { id: "deaf", name: "D", avatar: "", color: "", role: "", subscribes: ["t.other"], allowedTools: ["log"], handle: () => ((deaf += 1), {}) };
+    const s = runAgents(publishExternal(base(), { type: "t.go", incidentId: "INC-D", payload: {}, idempotencyKey: "d1" }, "2026-12-17T10:00:00.000Z"), [sender, deafAgent], "2026-12-17T10:00:00.000Z");
+    expect(deaf).toBe(0);
+    expect(s.agentos.messages.map((m) => m.to)).toEqual(["deaf"]);
+  });
+});

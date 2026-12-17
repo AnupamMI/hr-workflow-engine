@@ -3,7 +3,7 @@
 import type { AppState, ISODateTime } from "@/lib/engine/types";
 import { syncFromEngine } from "./adapter";
 import { emptyAgentOS, nextAgentId, publish } from "./board";
-import { expireBallots } from "./consensus";
+import { expireBallots, recallSnoozedCalls } from "./consensus";
 import { agentActor, getTool } from "./tools";
 import { LIMITS, type Agent, type AgentEvent, type AgentMessage, type AgentOSState, type Flag } from "./types";
 
@@ -22,8 +22,9 @@ function recipients(os: AgentOSState, agents: Agent[], ev: AgentEvent): { agent:
   if (ev.type === "agent.message") {
     const m = os.messages.find((x) => x.id === ev.payload.messageId);
     if (!m) return [];
+    // An agent receives messages only if it listens for them; a reply to one that doesn't stays on record (feed).
     return agents
-      .filter((a) => a.id !== m.from && (m.to === a.id || (m.to === "*" && a.subscribes.includes("agent.message"))))
+      .filter((a) => a.id !== m.from && a.subscribes.includes("agent.message") && (m.to === a.id || m.to === "*"))
       .map((agent) => ({ agent, message: m }));
   }
   const from = typeof ev.payload.agentId === "string" ? ev.payload.agentId : undefined;
@@ -125,6 +126,7 @@ export function runAgents(prev: AppState, agents: Agent[], now: ISODateTime): Ap
   let state: AppState = { ...prev, agentos: os };
   syncFromEngine(state, os);
   expireBallots(os, now); // voters who missed the deadline abstain; the ballot is counted
+  recallSnoozedCalls(os, now); // "Later" calls ring again once the SLA has passed
   let n = 0;
   while (os.pending.length && n++ < MAX_DELIVERIES_PER_TICK) {
     const id = os.pending.shift()!;

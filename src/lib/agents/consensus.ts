@@ -24,6 +24,7 @@ export const RISK_RULES: Record<string, { rules: Rule[]; default?: Omit<Rule, "t
   policy: {
     rules: [
       { tag: "red_zone", risk: 1, reason: "Red zone (termination, pay change, harassment, legal): policy requires a person." },
+      { tag: "below_min_staffing", risk: 0.8, reason: "Sale-mode rule: a shift below minimum staffing needs a person to arrange cover." },
       { tag: "repeat_contact", risk: 0.7, reason: "Grievance rule: a third unresolved contact goes to HR." },
       { tag: "sla_missed", risk: 0.6, reason: "A policy SLA was missed." },
       { tag: "identity_unconfirmed", risk: 0.6, reason: "Hiring policy: unconfirmed identity needs a person before an offer." },
@@ -49,11 +50,16 @@ export const RISK_RULES: Record<string, { rules: Rule[]; default?: Omit<Rule, "t
   workflow: {
     rules: [
       { tag: "sla_missed", risk: 0.8, reason: "The step missed its SLA and the engine already escalated it." },
+      { tag: "below_min_staffing", risk: 0.7, reason: "No automatic backup for this shift in the roster." },
       { tag: "emergency_leave", risk: 0.5, reason: "Approved provisionally; HR review is pending in the engine." },
     ],
   },
   ops: {
-    rules: [{ tag: "sale_surge", risk: 0.7, reason: "Forecast shows short-staffed shifts during the sale." }],
+    rules: [
+      { tag: "below_min_staffing", risk: 0.9, reason: "This shift is already below minimum staffing; the leave takes one more person off it." },
+      { tag: "sale_surge", risk: 0.7, reason: "Forecast shows short-staffed shifts during the sale." },
+      { tag: "shift_covered", risk: 0.2, reason: "This person's shift is fully staffed in the forecast." },
+    ],
   },
   scheduler: { rules: [{ tag: "no_show", risk: 0.7, reason: "Candidate missed interviews." }] },
   identity: { rules: [{ tag: "identity_unconfirmed", risk: 0.6, reason: "The SIMULATED same-person check could not confirm." }] },
@@ -112,6 +118,22 @@ export function expireBallots(os: AgentOSState, now: ISODateTime): void {
       b.votes.push({ agentId: v, weight: weightOf(v), reason: "No answer before the deadline: abstained.", ts: now, abstained: "timeout" });
     }
     close(os, b, now);
+  }
+}
+
+/** Snoozed escalation calls whose time is up ring again (the Chief re-escalates to Admin). Runs every tick. */
+export function recallSnoozedCalls(os: AgentOSState, now: ISODateTime): void {
+  for (const a of os.artifacts) {
+    const call = a.kind === "escalation" ? (a.data.call as { status?: string; snoozedUntil?: string; attempts?: number } | undefined) : undefined;
+    if (call?.status !== "snoozed" || !call.snoozedUntil || call.snoozedUntil > now) continue;
+    publish(os, {
+      type: "call.due",
+      incidentId: a.incidentId,
+      idempotencyKey: `call.due:${a.id}:${call.attempts ?? 1}`,
+      actor: { type: "system", id: "calls", name: "Call timer" },
+      ts: now,
+      payload: { cardId: a.id },
+    });
   }
 }
 

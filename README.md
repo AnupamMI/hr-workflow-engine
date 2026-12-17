@@ -171,7 +171,8 @@ A layer of 18 rule-based agents runs on top of the workflow engine. They read en
 | 14 agents: Chief, Workflow, Policy, Recruiter, Onboarding, Learning, Pulse, Org, Performance, Helpdesk, Meetings, Analyst, Ops liaison (SIMULATED feed), Auditor | Built |
 | Hiring pipeline: Scheduler, Interviewer, Identity check (SIMULATED), Verifier → candidate report → HR sign-off (`/hiring`) | Built |
 | Consensus votes (risk 0–1, fixed weights, quorum, timeout → abstain) and escalation review cards with SIMULATED email; Admin threshold (default 0.7) and metrics | Built |
-| Office UI, voice, policy simulator, attendance/finance, load test | Designed (later phases) |
+| Agent Office (`/office`): 6 scenarios played step by step, vote bars against the threshold, review queue, escalation call widget (SIMULATED; Acknowledge / Later), threaded feed with filters, incident replay with hash-chain check. Scenarios 1 and 3 each show a vote the agents settle below the threshold and one that crosses it | Built |
+| Voice, policy simulator, attendance/finance, load test | Designed (later phases) |
 
 **Hiring fairness.** Face, expression, emotion, voice tone and accent are never used in any score. Scores come only from what the candidate says or writes, checked against a rubric that is shown on screen (0–4, with the quoted sentence for each point). Communication is scored only when the job description lists it. The optional identity check needs consent, is SIMULATED (it compares one-time codes, not faces), and is never part of a score. The agents recommend; HR decides, and the candidate can ask for a human review.
 

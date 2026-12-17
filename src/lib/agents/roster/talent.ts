@@ -66,7 +66,7 @@ export const recruiterAgent: Agent = {
   handle(e, ctx) {
     if (e.type === "agent.message") {
       if (ctx.message?.type !== "propose") return {};
-      return { messages: [{ to: ctx.message.from, type: "inform", subject: "Can open a requisition once HR approves the headcount", evidence: [{ label: "Proposal", value: ctx.message.subject }], confidence: 0.7 }] };
+      return { messages: [{ to: ctx.message.from, type: "inform", subject: `${ctx.message.subject}: can open a requisition once HR approves the headcount`, evidence: [{ label: "Proposal", value: ctx.message.subject }], confidence: 0.7 }] };
     }
     const { job, ranked } = rankCandidates(str(e, "jobId") || undefined);
     return {

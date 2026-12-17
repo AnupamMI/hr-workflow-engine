@@ -11,7 +11,7 @@ Rules: synthetic data only · every simulated integration labelled **SIMULATED**
 - [x] Phase 2 — 14 agents (Chief, Workflow, Policy, Recruiter, Onboarding, Learning, Pulse, Org, Performance, Helpdesk, Meetings, Analyst, Ops liaison, Auditor)
   - [x] 2b — hiring pipeline (added 2026-12-17): Scheduler (3 slots from synthetic calendars, book, SIMULATED email reminders, reschedule, no-show), Interview (5 questions from CLAIMED skills + adaptive follow-up, 0–4 rubric with quoted evidence; communication scored only if the JD lists it), optional consent-based identity check (SIMULATED; never face/expression/emotion in any score — say so in UI + README), Verifier (claimed vs evidence → mismatch flags), Chief recommendation with confidence (not a decision), candidate report page (Shortlist / Reject / Need more info; candidate can request human review; all logged), reusable "Evidence → Rubric → Verify → Report → Human sign-off" pipeline reused for performance reviews + onboarding document verification, Scenario 6 in /office
 - [x] Phase 3 — consensus votes + escalation (review card, SIMULATED email), metrics
-- [ ] Phase 4 — Agent Office UI `/office` with 5 scenarios
+- [x] Phase 4 — Agent Office UI `/office` with 5 scenarios
 - [ ] Phase 5 — voice (Web Speech API, escalation call widget)
 - [ ] Phase 6 — policy as software (versions, diff, golden scenarios, simulator, rollback, exception ledger)
 - [ ] Phase 7 — attendance, ops-aware staffing, finance, multi-company policy inheritance
@@ -67,7 +67,7 @@ Resume point: _first unchecked phase above_. Notes for the next session go in "L
 
 **Phase 3 — `src/lib/agents/consensus.ts`** (built): `openVote` / `castVote` tools, `RISK_RULES` per voter, `VOTE_WEIGHTS`, `tally` (quorum → split ≥ 0.6 → threshold), `expireBallots` at the start of each tick (timeout → abstain), `withVoting` wrapper (everyone but the Chief votes), `agentMetrics`. Chief: red zones → card without a vote; risk tags or 2+ agents on a proposal → vote; untagged `escalate` → card. Review card = artifact `ESC-*` kind `escalation` (votes, reasons, evidence, recommended action, score/threshold, provisional, `call: pending` for Phase 5) + notify HR partner/Admin + SIMULATED email + log. Settings in `state.agentos.settings`; Admin card `components/admin/AgentSettings.tsx` (`settings.ts`, Admin only, logged).
 
-**Phase 4 — `src/app/office/page.tsx` + `src/components/office/*`**: avatars, threaded feed, vote bars, review queue, replay scrubber, filters, 5 scenario scripts in `src/lib/agents/scenarios.ts`.
+**Phase 4 — `src/app/office/page.tsx` + `src/components/office/*`** (built): `Office.tsx` (scenario runner playing steps one at a time, avatars that light up, vote bars, review queue, threaded feed with agent/incident filters, replay slider + hash-chain check, metrics), `VoteBars.tsx` (risk bars, weights, threshold line, weighted score), `CallWidget.tsx` (ringing, masked number, script, Acknowledge / Later). Scenarios 1–6 in `src/lib/agents/scenarios.ts` (payloads built at run time; ids unique per run).
 
 **Phase 5 — `src/lib/voice.ts` + `components/office/Voice*.tsx`**: speech-to-text / text-to-speech wrappers with feature detection; escalation call widget reusing `calls.ts` masking.
 
@@ -95,3 +95,8 @@ Resume point: _first unchecked phase above_. Notes for the next session go in "L
   - Fixed: agent-written audit lines were read back by the adapter as engine events ("Escalated…" → `sla.escalated`): the adapter now ignores agent lines except status changes; the Chief logs "Handed to a person".
   - Policy agent now reports provisional approvals (tags `emergency_leave` + `sale_surge` when the Ops artifact shows gaps); Workflow reports SLA escalations as `inform` + `sla_missed` (a vote decides, not a page per escalation).
   - Next: Phase 4 (/office UI with scenarios 1–5 + 6, review queue, replay).
+- 2026-12-18 Phase 4 done. User asked that the demo show both paths: Scenario 1 = sale forecast (0.52, agents) + Tanvi's emergency leave on a fully staffed shift (0.34, agents, provisional kept) + Ritu's on a shift at 75% (0.79 → card + call to her HR partner, provisional kept). Scenario 3 = annoyed IT ticket (0.61, agents) + third-time payslip complaint (0.76 → card + call). Office tests (9) assert both paths.
+  - New rules: `SHIFT_ROSTER` (synthetic: e18 WH-1 morning, e20 WH-1 night) and `MIN_STAFFING_SHARE` 0.9 in `data/agentos/ops.ts`; tags `below_min_staffing` / `shift_covered`; Policy adds them to provisional-leave reports during a surge.
+  - Call lifecycle: card `call` {ringing → acknowledged | snoozed → (after urgent SLA) ringing to Admin}; events `call.acknowledged`, `call.later`, `call.due` (from `recallSnoozedCalls` each tick), `escalation.resolved`; HR/Admin only; logged as metadata. Phase 5 adds speech to the same widget.
+  - Fixed: direct messages were delivered to agents that don't listen for messages (Org/Helpdesk re-ran their handlers on replies). Now delivery follows subscriptions; replies stay on record.
+  - Next: Phase 5 (voice: Web Speech "Talk to HR", spoken call script).
