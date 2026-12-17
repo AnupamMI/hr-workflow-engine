@@ -1,8 +1,9 @@
 "use client";
-import { computeMetrics, exceptionQueue, formatDuration } from "@/lib/engine";
+import { computeMetrics, exceptionQueue, formatDuration, queueFor } from "@/lib/engine";
 import { useCurrent } from "@/lib/store/hooks";
 import { EmployeeDashboard } from "./employee/Dashboard";
 import { RequestList } from "./RequestList";
+import { AssignedList } from "./AssignedList";
 import { Card, PageHeader } from "./ui";
 
 export function RoleHome() {
@@ -13,12 +14,16 @@ export function RoleHome() {
 }
 
 function HRHome() {
-  const { state } = useCurrent();
+  const { state, actor } = useCurrent();
   const queue = exceptionQueue(state);
+  const mine = queueFor(state, actor.id);
   return (
     <>
       <PageHeader title="Exception queue" subtitle="Only the cases the rules could not decide. Everything else ran on its own." />
-      <Card title={`${queue.length} waiting`}>
+      <Card title={`Assigned to you (${actor.name}) · ${mine.length}`} className="mb-4">
+        <AssignedList state={state} requests={mine} empty="Nothing assigned to you right now." />
+      </Card>
+      <Card title={`Everything waiting · ${queue.length}`}>
         <RequestList state={state} requests={queue} showEmployee empty="Queue is empty — every request was handled by the rules." />
       </Card>
     </>

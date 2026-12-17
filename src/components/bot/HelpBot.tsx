@@ -1,0 +1,384 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import {
+  ALL_CHIPS,
+  CHIP_LABELS,
+  confirmChatAction,
+  openConversationFor,
+  sendChatMessage,
+  startConversation,
+  type ChatCard,
+  type ChatMessage,
+  type ChipId,
+  type Conversation,
+} from "@/lib/engine";
+import { DOCUMENT_LABELS, LEAVE_TYPE_LABELS, dateRange, dateTime, requestSummary, shortDate } from "@/lib/format";
+import { useCurrent } from "@/lib/store/hooks";
+import { dispatch } from "@/lib/store/store";
+import { toast } from "../Toaster";
+import { Badge, Button, SimulatedTag, StatusBadge, cx } from "../ui";
+
+/** How long the "typing…" dots show. Replies are computed instantly; this only makes the exchange readable. */
+const TYPING_MS = 450;
+
+/** Floating "Help" button + chat panel, on every Employee page. */
+export function HelpBot() {
+  const { session } = useCurrent();
+  const pathname = usePathname();
+  if (session.role !== "employee" || pathname.startsWith("/how")) return null;
+  return <HelpBotInner key={session.employeeId} />;
+}
+
+function HelpBotInner() {
+  const { state, me, ctx } = useCurrent();
+  const [open, setOpen] = useState(false);
+  const [convId, setConvId] = useState<string | null>(() => openConversationFor(state, me.id)?.id ?? null);
+  const conv = state.conversations.find((c) => c.id === convId);
+  const panelId = useId();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const unread = conv ? conv.messages.filter((m) => m.from === "handler" && m.at > (conv.messages.findLast((x) => x.from === "employee")?.at ?? "")).length : 0;
+
+  const openChat = () => {
+    if (!conv || conv.status === "resolved") {
+      const res = dispatch((s) => startConversation(s, me.id, ctx()));
+      setConvId(res.conversationId);
+    }
+    setOpen(true);
+  };
+
+  const newChat = () => {
+    const res = dispatch((s) => startConversation(s, me.id, ctx()));
+    setConvId(res.conversationId);
+  };
+
+  const close = () => {
+    setOpen(false);
+    buttonRef.current?.focus();
+  };
+
+  return (
+    <>
+      {!open && (
+        <button
+          ref={buttonRef}
+          type="button"
+          onClick={openChat}
+          aria-expanded={false}
+          aria-controls={panelId}
+          className="fixed right-4 bottom-4 z-40 inline-flex items-center gap-2 rounded-full bg-indigo-600 px-5 py-3 text-base font-semibold text-white shadow-lg hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:right-6 sm:bottom-6"
+        >
+          <span aria-hidden>💬</span> Help
+          {unread > 0 && (
+            <span className="rounded-full bg-white px-1.5 text-xs font-bold text-indigo-700" aria-label={`${unread} new repl${unread === 1 ? "y" : "ies"}`}>
+              {unread}
+            </span>
+          )}
+        </button>
+      )}
+      {open && conv && <ChatPanel id={panelId} conv={conv} onClose={close} onNewChat={newChat} />}
+    </>
+  );
+}
+
+function ChatPanel({ id, conv, onClose, onNewChat }: { id: string; conv: Conversation; onClose: () => void; onNewChat: () => void }) {
+  const { state, ctx } = useCurrent();
+  const [text, setText] = useState("");
+  const [typingFrom, setTypingFrom] = useState<number | null>(null);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+
+  const visible = typingFrom === null ? conv.messages : conv.messages.slice(0, typingFrom);
+  const lastBot = [...visible].reverse().find((m) => m.from !== "employee");
+  // Quick replies stay available after every answer, except while the bot waits for an answer to its question.
+  const chips = conv.status === "bot" && typingFrom === null && !conv.awaiting ? (lastBot?.chips ?? ALL_CHIPS) : [];
+  const withHuman = conv.status === "with_human";
+  const handler = conv.handoff ? state.requests.find((r) => r.id === conv.handoff!.ticketId)?.assignee : undefined;
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
+  }, [visible.length, typingFrom]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const send = (input: { text?: string; chip?: ChipId }) => {
+    const before = conv.messages.length;
+    try {
+      dispatch((s) => sendChatMessage(s, { conversationId: conv.id, ...input }, ctx()));
+    } catch (err) {
+      toast({ tone: "error", title: "Message not sent", body: (err as Error).message });
+      return;
+    }
+    if (conv.status === "bot") {
+      setTypingFrom(before + 1);
+      setTimeout(() => setTypingFrom(null), TYPING_MS);
+    }
+  };
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t || typingFrom !== null) return;
+    setText("");
+    send({ text: t });
+  };
+
+  const decide = (actionId: string, confirm: boolean) => {
+    if (busyAction) return;
+    setBusyAction(actionId);
+    const before = conv.messages.length;
+    try {
+      dispatch((s) => confirmChatAction(s, { conversationId: conv.id, actionId, confirm }, ctx()));
+      setTypingFrom(before);
+      setTimeout(() => setTypingFrom(null), TYPING_MS);
+    } catch (err) {
+      toast({ tone: "error", title: "Could not do that", body: (err as Error).message });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  return (
+    <section
+      id={id}
+      role="dialog"
+      aria-label="HR help chat"
+      className="fixed inset-0 z-50 flex flex-col bg-white shadow-2xl sm:inset-auto sm:right-6 sm:bottom-6 sm:h-[min(640px,calc(100vh-3rem))] sm:w-[400px] sm:rounded-2xl sm:ring-1 sm:ring-slate-200"
+    >
+      <header className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
+        <span aria-hidden className="grid size-9 place-items-center rounded-full bg-indigo-100 text-lg">{withHuman ? "🧑‍💼" : "🤖"}</span>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-sm font-semibold text-slate-900">{withHuman && handler ? handler.name : "HR help"}</h2>
+          <p className="truncate text-xs text-slate-500">
+            {withHuman ? (conv.handoff?.confidential ? "Confidential · HR" : "A person is handling this") : conv.status === "resolved" ? "Resolved" : "Instant answers"}
+          </p>
+        </div>
+        <SimulatedTag>AI assist — demo</SimulatedTag>
+        <button type="button" onClick={onClose} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-600" aria-label="Close help chat">
+          ✕
+        </button>
+      </header>
+
+      <div ref={logRef} role="log" aria-live="polite" aria-label="Conversation" className="flex-1 space-y-3 overflow-y-auto bg-slate-50 px-3 py-4">
+        {visible.map((m) => (
+          <Message key={m.id} m={m} busy={busyAction !== null} onDecide={decide} />
+        ))}
+        {typingFrom !== null && (
+          <div className="flex items-center gap-1 px-2" aria-label="Help bot is typing">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="size-2 animate-bounce rounded-full bg-slate-400 motion-reduce:animate-none" style={{ animationDelay: `${i * 120}ms` }} />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {chips.length > 0 && (
+        <div className="flex gap-2 overflow-x-auto border-t border-slate-100 px-3 py-2 sm:flex-wrap" aria-label="Quick replies">
+          {chips.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => send({ chip: c })}
+              className="shrink-0 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-800 hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-indigo-600"
+            >
+              {CHIP_LABELS[c]}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {conv.status === "resolved" ? (
+        <div className="border-t border-slate-200 p-3">
+          <Button className="w-full py-3 text-base" onClick={onNewChat}>
+            Start a new chat
+          </Button>
+        </div>
+      ) : (
+        <form onSubmit={onSubmit} className="flex gap-2 border-t border-slate-200 p-3">
+          <label htmlFor={`${id}-input`} className="sr-only">
+            Message
+          </label>
+          <input
+            id={`${id}-input`}
+            ref={inputRef}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={500}
+            autoComplete="off"
+            placeholder={withHuman ? `Message ${handler?.name.split(" ")[0] ?? "HR"}…` : "Type your question…"}
+            className="min-w-0 flex-1 rounded-full border-0 bg-slate-100 px-4 py-2.5 text-base text-slate-900 ring-1 ring-inset ring-slate-200 placeholder:text-slate-500 focus:ring-2 focus:ring-indigo-600 sm:text-sm"
+          />
+          <Button type="submit" className="rounded-full px-5" disabled={!text.trim() || typingFrom !== null}>
+            Send
+          </Button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+function Message({ m, busy, onDecide }: { m: ChatMessage; busy: boolean; onDecide: (actionId: string, confirm: boolean) => void }) {
+  const mine = m.from === "employee";
+  return (
+    <div className={cx("flex flex-col gap-1", mine ? "items-end" : "items-start")}>
+      {m.from === "handler" && <span className="px-1 text-xs font-medium text-slate-600">{m.author}</span>}
+      <div
+        className={cx(
+          "max-w-[85%] rounded-2xl px-3.5 py-2 text-sm whitespace-pre-line",
+          mine ? "rounded-br-md bg-indigo-600 text-white" : m.from === "handler" ? "rounded-bl-md bg-emerald-50 text-slate-900 ring-1 ring-emerald-200" : "rounded-bl-md bg-white text-slate-900 ring-1 ring-slate-200",
+        )}
+      >
+        {m.text}
+      </div>
+      {m.card && (
+        <div className="w-full max-w-[92%]">
+          <CardView card={m.card} busy={busy} onDecide={onDecide} />
+        </div>
+      )}
+      <time className="px-1 text-[11px] text-slate-500" dateTime={m.at}>
+        {dateTime(m.at)}
+      </time>
+    </div>
+  );
+}
+
+function CardView({ card, busy, onDecide }: { card: ChatCard; busy: boolean; onDecide: (actionId: string, confirm: boolean) => void }) {
+  const { state } = useCurrent();
+  const box = "rounded-xl bg-white p-3 text-sm ring-1 ring-slate-200";
+  switch (card.kind) {
+    case "confirm_leave":
+    case "confirm_document": {
+      const done = card.status !== "pending";
+      return (
+        <div className={cx(box, "ring-indigo-200")}>
+          <p className="text-xs font-semibold tracking-wide text-indigo-700 uppercase">Please confirm</p>
+          {card.kind === "confirm_leave" ? (
+            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+              <dt className="text-slate-500">Type</dt>
+              <dd className="font-medium">
+                {LEAVE_TYPE_LABELS[card.input.leaveType]}
+                {card.input.emergency && " · emergency"}
+              </dd>
+              <dt className="text-slate-500">Dates</dt>
+              <dd className="font-medium">{dateRange(card.input.startDate, card.input.endDate)}</dd>
+              <dt className="text-slate-500">Working days</dt>
+              <dd className="font-medium">{card.days}</dd>
+              <dt className="text-slate-500">Rules say</dt>
+              <dd>
+                <Badge tone={card.verdict === "approve" ? "green" : card.verdict === "reject" ? "red" : "amber"}>
+                  {card.verdict === "approve" ? "Auto-approve" : card.verdict === "reject" ? "Would be declined" : "HR decides"}
+                </Badge>
+              </dd>
+            </dl>
+          ) : (
+            <p className="mt-2">
+              <span className="font-medium">{DOCUMENT_LABELS[card.documentType]}</span>
+              {card.documentType === "salary_certificate" && <span className="block text-xs text-slate-500">Salary on the letter: {card.maskedSalary} (shown in full on the document)</span>}
+            </p>
+          )}
+          {card.kind === "confirm_leave" && card.verdictReasons.length > 0 && (
+            <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-slate-600">
+              {card.verdictReasons.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          )}
+          {done ? (
+            <p className="mt-3 text-xs font-medium text-slate-600">
+              {card.status === "confirmed" ? (
+                <>
+                  ✓ Submitted{" "}
+                  {card.requestId && (
+                    <Link className="text-indigo-700 underline" href={`/requests?id=${card.requestId}`}>
+                      {card.requestId}
+                    </Link>
+                  )}
+                </>
+              ) : (
+                "Cancelled — nothing was submitted"
+              )}
+            </p>
+          ) : (
+            <div className="mt-3 flex gap-2">
+              <Button className="flex-1 py-2.5" disabled={busy} onClick={() => onDecide(card.actionId, true)}>
+                Confirm
+              </Button>
+              <Button variant="secondary" className="flex-1 py-2.5" disabled={busy} onClick={() => onDecide(card.actionId, false)}>
+                Cancel
+              </Button>
+            </div>
+          )}
+        </div>
+      );
+    }
+    case "balances":
+      return (
+        <div className={box}>
+          <ul className="grid grid-cols-3 gap-2 text-center">
+            {(["annual", "sick", "casual"] as const).map((t) => (
+              <li key={t} className="rounded-lg bg-slate-50 py-2">
+                <p className="text-2xl font-semibold tabular-nums">{card.available[t]}</p>
+                <p className="text-xs text-slate-600">{LEAVE_TYPE_LABELS[t]}</p>
+                {card.pending[t] > 0 && <p className="text-[11px] text-amber-700">{card.pending[t]} pending</p>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    case "requests":
+      return (
+        <ul className={cx(box, "divide-y divide-slate-100 p-0")}>
+          {card.requestIds.map((rid) => {
+            const r = state.requests.find((x) => x.id === rid);
+            if (!r) return null;
+            return (
+              <li key={rid}>
+                <Link href={`/requests?id=${rid}`} className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50">
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className="font-medium">{rid}</span> · {requestSummary(state, r)}
+                  </span>
+                  <StatusBadge status={r.status} humanTouched={r.humanTouched} />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      );
+    case "holidays":
+      return (
+        <ul className={cx(box, "space-y-1")}>
+          {card.holidays.map((h) => (
+            <li key={h.date} className="flex justify-between gap-3">
+              <span>{h.name}</span>
+              <span className="text-slate-500 tabular-nums">{shortDate(h.date)}</span>
+            </li>
+          ))}
+        </ul>
+      );
+    case "policy":
+      return (
+        <p className="text-xs text-slate-600">
+          <Badge tone="blue">📖 {card.section}</Badge>
+        </p>
+      );
+    case "handoff":
+      return (
+        <p className="text-xs text-slate-600">
+          <Badge tone={card.confidential ? "violet" : "amber"}>{card.confidential ? "🔒 Confidential" : "With a person"}</Badge> Ticket{" "}
+          <Link className="text-indigo-700 underline" href={`/requests?id=${card.ticketId}`}>
+            {card.ticketId}
+          </Link>
+        </p>
+      );
+  }
+}

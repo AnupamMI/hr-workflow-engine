@@ -11,6 +11,7 @@ const HOUR = 3600 * 1000;
 export const APPROVER_ROLE_LABELS: Record<ApproverRole, string> = {
   hr_partner: "HR partner",
   backup: "HR backup",
+  hr_lead: "HR lead",
   manager: "manager",
   senior_manager: "manager's manager",
 };
@@ -44,12 +45,22 @@ export function approverChain(state: AppState, req: HRRequest): Approver[] {
   const partnerId = state.companies.find((c) => c.id === companyId)?.hrPartnerId;
   const partnerAway = partnerId ? state.hrAvailability[partnerId] : undefined;
 
-  const candidates: Array<[string | null | undefined, ApproverRole]> = [
-    [partnerId, "hr_partner"],
-    [partnerAway?.onLeave ? partnerAway.backupId : null, "backup"],
-    [managerId, "manager"],
-    [managerId ? getEmployee(state, managerId)?.managerId : null, "senior_manager"],
-  ];
+  // Confidential help-bot cases (harassment, health, legal, manager conflict) stay inside HR:
+  // HR partner → backup → the partner's own HR lead. Never the employee's manager, who may be involved.
+  const confidential = req.payload.kind === "query" && req.payload.confidential;
+  const hrLead = partnerId ? hrLeadFor(state, partnerId) : undefined;
+  const candidates: Array<[string | null | undefined, ApproverRole]> = confidential
+    ? [
+        [partnerId, "hr_partner"],
+        [partnerAway?.onLeave ? partnerAway.backupId : null, "backup"],
+        [hrLead, "hr_lead"],
+      ]
+    : [
+        [partnerId, "hr_partner"],
+        [partnerAway?.onLeave ? partnerAway.backupId : null, "backup"],
+        [managerId, "manager"],
+        [managerId ? getEmployee(state, managerId)?.managerId : null, "senior_manager"],
+      ];
   const seen = new Set<string>([req.employeeId]); // nobody approves their own case
   const chain: Approver[] = [];
   for (const [id, role] of candidates) {
@@ -65,8 +76,16 @@ function nextAvailable(state: AppState, chain: Approver[], afterIndex: number, t
   return chain.slice(afterIndex + 1).find((a) => !isUnavailable(state, a.id, today));
 }
 
+/** The HR partner's own manager if they are in HR, otherwise the most senior HR person (whose manager is not HR). */
+function hrLeadFor(state: AppState, partnerId: string): string | undefined {
+  const lead = getEmployee(state, partnerId)?.managerId;
+  if (lead && getEmployee(state, lead)?.isHR) return lead;
+  return state.employees.find((e) => e.isHR && e.id !== partnerId && !getEmployee(state, e.managerId ?? "")?.isHR)?.id;
+}
+
 /** Last resort when the whole chain is away: any available HR person. */
 function fallbackHR(state: AppState, req: HRRequest, today: ISODate): Approver | undefined {
+  // (also the only fallback for confidential cases: it never picks a non-HR manager)
   const e = state.employees.find((x) => x.isHR && x.id !== req.employeeId && !isUnavailable(state, x.id, today));
   return e ? { id: e.id, name: e.name, role: "hr_partner" } : undefined;
 }

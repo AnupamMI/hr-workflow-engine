@@ -41,7 +41,7 @@ function escapeRe(s: string): string {
 }
 
 /** Prefix match on a word boundary, so "resign" matches "resigning" but "leave" does not match "leaving". */
-function has(text: string, phrase: string): boolean {
+export function has(text: string, phrase: string): boolean {
   return new RegExp(`\\b${escapeRe(phrase)}`, "i").test(text);
 }
 
@@ -171,7 +171,7 @@ export function classifyQuery(text: string, today: ISODate, holidays: Holiday[] 
   return out;
 }
 
-function guessLeaveType(text: string): LeaveType {
+export function guessLeaveType(text: string): LeaveType {
   if (SICK_WORDS.some((w) => has(text, w))) return "sick";
   if (CASUAL_WORDS.some((w) => has(text, w))) return "casual";
   return "annual";

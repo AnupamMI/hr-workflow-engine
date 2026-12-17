@@ -135,6 +135,7 @@ export type RuleId =
   | "leaver.noticeServed"
   | "ai.confidence"
   | "risk.humanRequired"
+  | "bot.handoff"
   | "connector.failed";
 
 export interface RuleConfig {
@@ -299,8 +300,14 @@ export interface LeaverPayload {
 
 export interface QueryPayload {
   kind: "query";
+  /** Free text for "Ask HR" queries. Empty for help-bot tickets: their messages live in the conversation only. */
   text: string;
   classification: AIClassification;
+  /** Set when the help bot handed a conversation to a person. */
+  conversationId?: string;
+  /** Only the employee and the assigned HR handler may see it; never routed to the employee's manager. */
+  confidential?: boolean;
+  handoff?: HandoffSummary;
 }
 
 export type RequestPayload =
@@ -318,7 +325,7 @@ export interface SuggestedAction {
 
 export type Priority = "normal" | "urgent";
 
-export type ApproverRole = "hr_partner" | "backup" | "manager" | "senior_manager";
+export type ApproverRole = "hr_partner" | "backup" | "hr_lead" | "manager" | "senior_manager";
 
 export interface Approver {
   id: string;
@@ -527,6 +534,8 @@ export interface AppState {
   dismissedSuggestions: string[];
   /** HR staff marked as away, with who covers for them. */
   hrAvailability: Record<string, HRAvailability>;
+  bot: BotConfig;
+  conversations: Conversation[];
   /** "Simulate time passing" moves the demo clock forward by this much. */
   clockOffsetMs: number;
 }
@@ -545,4 +554,124 @@ export interface EngineContext {
   failureRate?: number;
   /** Random source in [0,1). Defaults to Math.random. */
   random?: () => number;
+}
+
+// ---------------------------------------------------------------- help bot
+
+export interface FaqEntry {
+  /** Policy section id, cited in answers, e.g. "LV-2". */
+  id: string;
+  section: string;
+  title: string;
+  keywords: string[];
+  /** May contain {placeholders} filled from live settings. */
+  answer: string;
+}
+
+export interface SensitiveTopic {
+  id: string;
+  label: string;
+  keywords: string[];
+  /** Confidential topics go only to HR and the bot gives nothing but an acknowledgement. */
+  confidential: boolean;
+}
+
+export interface BotConfig {
+  /** Below this the bot hands over instead of guessing. */
+  confidenceThreshold: number;
+  faqs: FaqEntry[];
+  sensitiveTopics: SensitiveTopic[];
+  frustrationKeywords: string[];
+}
+
+export type BotIntent =
+  | "greeting"
+  | "thanks"
+  | "leave_balance"
+  | "apply_leave"
+  | "request_status"
+  | "get_document"
+  | "holiday_list"
+  | "policy_question"
+  | "salary_info"
+  | "talk_to_person"
+  | "unknown";
+
+export type ChipId =
+  | "leave_balance"
+  | "apply_leave"
+  | "request_status"
+  | "salary_certificate"
+  | "holiday_list"
+  | "policy_question"
+  | "talk_to_person";
+
+export type HandoffReason = "low_confidence" | "sensitive_topic" | "user_request" | "repeated_failure" | "frustration";
+
+export interface HandoffSummary {
+  intent: string;
+  reason: string;
+  topic?: string;
+  details: string[];
+  botTried: string[];
+  messageCount: number;
+  confidential: boolean;
+}
+
+export type ChatCard =
+  | {
+      kind: "confirm_leave";
+      actionId: string;
+      input: { employeeId: string; leaveType: LeaveType; startDate: ISODate; endDate: ISODate; reason?: string; emergency?: boolean };
+      days: number;
+      /** What the rules say would happen right now (not a promise). */
+      verdict: Decision;
+      verdictReasons: string[];
+      status: "pending" | "confirmed" | "cancelled";
+      requestId?: string;
+    }
+  | { kind: "confirm_document"; actionId: string; documentType: DocumentType; maskedSalary: string; status: "pending" | "confirmed" | "cancelled"; requestId?: string }
+  | { kind: "balances"; available: LeaveBalances; pending: LeaveBalances }
+  | { kind: "requests"; requestIds: string[] }
+  | { kind: "holidays"; holidays: Holiday[] }
+  | { kind: "policy"; faqId: string; section: string }
+  | { kind: "handoff"; ticketId: string; confidential: boolean };
+
+export interface ChatMessage {
+  id: string;
+  at: ISODateTime;
+  from: "employee" | "bot" | "handler";
+  /** Handler's name for human replies. */
+  author?: string;
+  text: string;
+  card?: ChatCard;
+  chips?: ChipId[];
+  /** Which intent the bot understood (employee messages only). */
+  intent?: BotIntent;
+  /** What the bot did, in a few words (bot messages only) — feeds the hand-off summary. */
+  botAction?: string;
+}
+
+export interface Conversation {
+  id: string;
+  employeeId: string;
+  startedAt: ISODateTime;
+  updatedAt: ISODateTime;
+  status: "bot" | "with_human" | "resolved";
+  messages: ChatMessage[];
+  /** Times the bot could not help (unknown policy, unclear input). Two → hand over. */
+  failures: number;
+  /** Slot-filling: the bot asked a follow-up question. */
+  awaiting?: { kind: "leave_dates"; leaveType: LeaveType; emergency: boolean };
+  handoff?: {
+    ticketId: string;
+    reason: HandoffReason;
+    topic?: string;
+    confidential: boolean;
+    at: ISODateTime;
+    summary: HandoffSummary;
+  };
+  firstHumanReplyAt?: ISODateTime;
+  resolvedAt?: ISODateTime;
+  resolvedBy?: "bot" | "human";
 }

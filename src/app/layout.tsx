@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { HelpBot } from "@/components/bot/HelpBot";
+import { ClientArea } from "@/components/ClientArea";
 import { Header } from "@/components/Header";
 import { Toaster } from "@/components/Toaster";
 import "./globals.css";
@@ -32,6 +34,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <footer className="border-t border-slate-200 py-4 text-center text-xs text-slate-500">
           Demo with synthetic data. Every integration is simulated; data stays in this browser.
         </footer>
+        <ClientArea fallback={null}>
+          <HelpBot />
+        </ClientArea>
         <Toaster />
       </body>
     </html>

@@ -5,7 +5,9 @@ import { APPROVER_ROLE_LABELS, SYSTEM_LABELS, awaitingPerson, diffMs, formatDura
 import { TYPE_LABELS, dateTime, requestSummary } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
 import { nowISO } from "@/lib/store/store";
+import { HandlerChat } from "./bot/HandlerChat";
 import { RuleResults } from "./RuleResults";
+import { slaLabel } from "./Sla";
 import { Timeline } from "./Timeline";
 import { Badge, Card, EmptyState, PageHeader, SimulatedTag, StatusBadge, cx } from "./ui";
 
@@ -86,6 +88,7 @@ export function RequestDetail() {
         </div>
 
         <div className="space-y-4 lg:col-span-3">
+          {r.payload.kind === "query" && r.payload.conversationId && <HandlerChat ticket={r} />}
           {r.ruleCheck && (
             <Card title="Rules checked">
               <RuleResults check={r.ruleCheck} />
@@ -139,11 +142,6 @@ function WithHR({ request }: { request: HRRequest }) {
   );
 }
 
-/** "in 3 h 20 m" / "overdue by 1 h" against the demo clock. */
-function slaLabel(dueAt: string): string {
-  const ms = diffMs(nowISO(), dueAt);
-  return ms >= 0 ? `due in ${formatDuration(ms)}` : `overdue by ${formatDuration(-ms)}`;
-}
 
 function HandlerCard({ request: r }: { request: HRRequest }) {
   const open = awaitingPerson(r);

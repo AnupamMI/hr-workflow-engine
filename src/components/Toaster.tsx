@@ -41,7 +41,7 @@ export function Toaster() {
     () => EMPTY,
   );
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4 sm:items-end">
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-20 z-50 sm:bottom-24 flex flex-col items-center gap-2 px-4 sm:items-end">
       {list.map((t) => (
         <div key={t.id} role="status" className={cx("pointer-events-auto w-full max-w-sm rounded-lg border px-4 py-3 shadow-lg", TONE[t.tone])}>
           <div className="flex items-start justify-between gap-3">

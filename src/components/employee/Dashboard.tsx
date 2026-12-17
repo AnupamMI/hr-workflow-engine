@@ -1,8 +1,9 @@
 "use client";
-import { addDays, availableBalances, completeTask, dateOf, requestsFor, tasksFor, teamCalendar, type LeaveType } from "@/lib/engine";
+import { addDays, availableBalances, completeTask, dateOf, queueFor, requestsFor, tasksFor, teamCalendar, type LeaveType } from "@/lib/engine";
 import { DOCUMENT_LABELS, LEAVE_TYPE_LABELS, dateRange, dateTime, shortDate } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
 import { dispatch, nowISO } from "@/lib/store/store";
+import { AssignedList } from "../AssignedList";
 import { RequestList } from "../RequestList";
 import { toast } from "../Toaster";
 import { Badge, Button, ButtonLink, Card, EmptyState, PageHeader } from "../ui";
@@ -21,6 +22,8 @@ export function EmployeeDashboard() {
   const teamOff = teamCalendar(state, me.id, today, addDays(today, 30));
   const holidays = state.holidays.filter((h) => h.date >= today).slice(0, 4);
   const docs = state.documents.filter((d) => d.employeeId === me.id);
+  // Managers become handlers when HR is away or the SLA runs out.
+  const waitingForMe = queueFor(state, me.id);
 
   const markDone = (taskId: string, title: string) => {
     dispatch((s) => completeTask(s, taskId, ctx()));
@@ -46,6 +49,13 @@ export function EmployeeDashboard() {
           </>
         }
       />
+
+      {waitingForMe.length > 0 && (
+        <Card title={`Waiting for you · ${waitingForMe.length}`} className="mb-6 ring-2 ring-amber-200">
+          <p className="mb-2 text-sm text-slate-600">HR passed these to you because they were away or the deadline passed.</p>
+          <AssignedList state={state} requests={waitingForMe} empty="" />
+        </Card>
+      )}
 
       <div className="mb-6 grid grid-cols-3 gap-3 sm:gap-4">
         {(Object.keys(LEAVE_TYPE_LABELS) as LeaveType[]).map((t) => {

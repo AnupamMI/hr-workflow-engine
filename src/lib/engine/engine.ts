@@ -41,6 +41,8 @@ import type {
   LeaveType,
   MoverPayload,
   QueryPayload,
+  HandoffSummary,
+  Priority,
   RequestPayload,
   RequestType,
   RiskTier,
@@ -303,6 +305,11 @@ function pastOverrideNote(state: AppState, req: HRRequest, ruleId: string): stri
 }
 
 export function suggestAction(state: AppState, req: HRRequest, failing: RuleResult[]): SuggestedAction {
+  if (req.payload.kind === "query" && req.payload.conversationId) {
+    return req.payload.confidential
+      ? { action: "review", reason: "Confidential: reply in the conversation, offer a private call, and keep notes out of shared channels." }
+      : { action: "review", reason: "Reply in the conversation (an AI-suggested reply is available), then mark it resolved." };
+  }
   const ids = failing.map((r) => r.ruleId);
   const history = failing[0] ? pastOverrideNote(state, req, failing[0].ruleId) : "";
 
@@ -372,7 +379,7 @@ export function submitLeave(prev: AppState, input: LeaveInput, ctx: EngineContex
   return { state, requestId };
 }
 
-function submitLeaveInto(state: AppState, input: LeaveInput, ctx: EngineContext, sourceRequestId?: string): string {
+export function submitLeaveInto(state: AppState, input: LeaveInput, ctx: EngineContext, sourceRequestId?: string): string {
   const employee = requireEmployee(state, input.employeeId);
   const days =
     isValidISODate(input.startDate) && isValidISODate(input.endDate)
@@ -405,7 +412,7 @@ export function submitDocument(prev: AppState, input: DocumentInput, ctx: Engine
   return { state, requestId };
 }
 
-function submitDocumentInto(state: AppState, input: DocumentInput, ctx: EngineContext, sourceRequestId?: string): string {
+export function submitDocumentInto(state: AppState, input: DocumentInput, ctx: EngineContext, sourceRequestId?: string): string {
   const employee = requireEmployee(state, input.employeeId);
   const payload = { kind: "document" as const, documentType: input.documentType, purpose: input.purpose?.trim() ?? "" };
   const req = createRequest(state, "document", employee.id, payload, ctx, sourceRequestId);
@@ -784,4 +791,39 @@ export function setWorkflowRisk(prev: AppState, workflowId: WorkflowId, tier: Ri
   audit(state, { at: ctx.now, actor: ctx.actor, action: "Risk tier changed", detail: `${wf.name}: ${wf.risk} → ${tier}` });
   wf.risk = tier;
   return state;
+}
+
+export interface TicketInput {
+  employeeId: string;
+  conversationId: string;
+  summary: HandoffSummary;
+  /** Metadata-only reason (never message text): it is written to the audit log. */
+  reason: string;
+  confidential: boolean;
+  priority: Priority;
+}
+
+/** Help bot hand-over: a ticket that goes through the same routing, SLA and escalation as any exception. Mutates `state`. */
+export function openTicketInto(state: AppState, input: TicketInput, ctx: EngineContext): HRRequest {
+  const payload: QueryPayload = {
+    kind: "query",
+    text: "",
+    classification: { workflow: "unknown", confidence: 0, matchedKeywords: [], explanation: "Handed over by the help bot." },
+    conversationId: input.conversationId,
+    confidential: input.confidential,
+    handoff: input.summary,
+  };
+  const req = createRequest(state, "query", input.employeeId, payload, ctx);
+  req.priority = input.priority;
+  const at = addMs(ctx.now, RULES_CHECK_MS);
+  const result: RuleResult = { ruleId: "bot.handoff", label: RULE_LABELS["bot.handoff"], outcome: "exception", message: input.reason };
+  req.ruleCheck = {
+    decision: "exception",
+    results: [result],
+    configSnapshot: { ...state.config.leave, autoIssue: state.config.documents.autoIssue },
+    checkedAt: at,
+  };
+  addTimeline(req, "rules_checked", at, "Help bot handed the conversation to a person.");
+  sendToHR(state, req, [result], at, AI_ACTOR);
+  return req;
 }

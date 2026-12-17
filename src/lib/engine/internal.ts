@@ -113,6 +113,7 @@ export const RULE_LABELS: Record<RuleId, string> = {
   "leaver.noticeServed": "Notice period served",
   "ai.confidence": "AI confidence",
   "risk.humanRequired": "High risk: person must approve",
+  "bot.handoff": "Help bot handed over",
   "connector.failed": "Connector failure (simulated)",
 };
 

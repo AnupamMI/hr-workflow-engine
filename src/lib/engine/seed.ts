@@ -5,13 +5,15 @@ import { employees, leaveBalances } from "@/data/employees";
 import { holidays } from "@/data/holidays";
 import { leavePolicy } from "@/data/leavePolicy";
 import { salaryBands } from "@/data/salaryBands";
+import { defaultFrustrationKeywords, defaultSensitiveTopics } from "@/data/bot";
+import { policyFaqs } from "@/data/policy";
 import { accessGroupsFor } from "./connectors";
 import { addDays, addWorkingDays, dateOf, nextWorkingDay } from "./dates";
 import { submitDocument, submitLeave } from "./engine";
 import { clone } from "./internal";
 import type { Actor, AppState, EngineContext, Employee, ISODateTime } from "./types";
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export function employeeActor(e: Pick<Employee, "id" | "name">): Actor {
   return { type: "employee", id: e.id, name: e.name };
@@ -49,6 +51,13 @@ export function createBaseState(now: ISODateTime): AppState {
     payroll: emps.map((e) => ({ employeeId: e.id, bandId: e.bandId, salary: e.salary, active: true })),
     dismissedSuggestions: [],
     hrAvailability: {},
+    bot: {
+      confidenceThreshold: 0.55,
+      faqs: clone(policyFaqs),
+      sensitiveTopics: clone(defaultSensitiveTopics),
+      frustrationKeywords: [...defaultFrustrationKeywords],
+    },
+    conversations: [],
     clockOffsetMs: 0,
   };
 }

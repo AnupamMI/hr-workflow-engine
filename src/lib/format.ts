@@ -57,6 +57,8 @@ export function requestSummary(state: AppState, r: HRRequest): string {
     case "leaver":
       return `Leaving · last day ${shortDate(p.lastDay)}`;
     case "query":
+      // Help-bot tickets carry no message text, and confidential ones don't name the topic in lists.
+      if (p.conversationId) return p.confidential ? "Confidential help chat" : `Help chat · ${p.handoff?.intent ?? "question"}`;
       return `"${p.text.length > 70 ? `${p.text.slice(0, 67)}…` : p.text}"`;
   }
 }

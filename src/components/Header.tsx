@@ -22,7 +22,10 @@ export const NAV: Record<Role, Array<{ href: string; label: string }>> = {
     { href: "/employee/ask", label: "Ask HR" },
   ],
   hr: [{ href: "/", label: "Exception queue" }],
-  admin: [{ href: "/", label: "Overview" }],
+  admin: [
+    { href: "/", label: "Overview" },
+    { href: "/admin/bot", label: "Help bot" },
+  ],
 };
 
 export function Header() {
@@ -130,9 +133,18 @@ function ActingAs({ id }: { id: string }) {
   const state = useAppState();
   if (session.role === "hr") {
     return (
-      <p className="text-sm text-slate-600">
-        Acting as <span className="font-medium text-slate-900">{state.employees.find((e) => e.id === session.hrId)?.name}</span> (HR)
-      </p>
+      <div className="flex items-center gap-2 text-sm text-slate-600">
+        <label htmlFor={id} className="whitespace-nowrap">Acting as</label>
+        <select id={id} className={cx(inputClass, "min-w-0 py-1.5 md:w-auto")} value={session.hrId} onChange={(e) => setSession({ hrId: e.target.value })}>
+          {state.employees
+            .filter((e) => e.isHR && e.status !== "left")
+            .map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name} — {e.title}
+              </option>
+            ))}
+        </select>
+      </div>
     );
   }
   if (session.role === "admin") return <p className="text-sm text-slate-600">Acting as Admin</p>;
