@@ -2,7 +2,7 @@
 // Admin: how long each person-step has before it is overdue (reminders start) and, after a further full SLA,
 // escalates. Changes apply to steps that start from now on, and are written to the activity log.
 import { useState, type FormEvent } from "react";
-import { updateRuleConfig } from "@/lib/engine";
+import { activeVersion, publishPolicy, rulesOf, setPath } from "@/lib/policy";
 import { useCurrent } from "@/lib/store/hooks";
 import { dispatch } from "@/lib/store/store";
 import { z } from "zod";
@@ -31,8 +31,9 @@ export function SlaSettings() {
       return;
     }
     try {
-      dispatch((s) => updateRuleConfig(s, { sla: v.data }, ctx()));
-      toast({ tone: "success", title: "SLA updated", body: `Normal ${v.data.normalHours} h, urgent ${v.data.urgentHours} h. Applies to steps that start from now on.` });
+      // Goes through the golden scenarios like any policy change, and becomes a new policy version.
+      const next = dispatch((s) => publishPolicy(s, setPath(setPath(rulesOf(s.config), "sla.normalHours", v.data.normalHours), "sla.urgentHours", v.data.urgentHours), "SLA settings", ctx()));
+      toast({ tone: "success", title: `SLA updated (policy ${activeVersion(next).id})`, body: `Normal ${v.data.normalHours} h, urgent ${v.data.urgentHours} h. Applies to steps that start from now on.` });
     } catch (err) {
       toast({ tone: "error", title: "Could not save", body: (err as Error).message });
     }

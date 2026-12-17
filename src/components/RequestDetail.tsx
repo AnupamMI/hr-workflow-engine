@@ -118,6 +118,12 @@ export function RequestDetail() {
                 <div className="space-y-4">
                   {r.precedent && <PrecedentCard state={state} request={r} />}
                   <RuleResults check={r.ruleCheck} />
+                  {r.ruleCheck.policyVersion && (
+                    <p className="text-xs text-slate-500" data-testid="policy-version">
+                      Checked under policy {r.ruleCheck.policyVersion}
+                      {r.ruleCheck.policyVersion !== state.policyBook.active ? ` (the active version is now ${state.policyBook.active})` : ""}.
+                    </p>
+                  )}
                 </div>
               )}
               {tab === "systems" && (

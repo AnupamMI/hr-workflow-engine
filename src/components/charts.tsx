@@ -32,7 +32,7 @@ export interface Part {
 const pct = (v: number, total: number) => (total ? Math.round((v / total) * 100) : 0);
 
 /** A plain table of the same numbers, for screen readers and anyone who prefers figures. */
-function TableView({ caption, rows, columns }: { caption: string; rows: Array<Array<ReactNode>>; columns: string[] }) {
+export function TableView({ caption, rows, columns }: { caption: string; rows: Array<Array<ReactNode>>; columns: string[] }) {
   return (
     <details className="mt-3 text-xs text-slate-600">
       <summary className="cursor-pointer select-none font-medium text-slate-500 hover:text-slate-800">View as table</summary>

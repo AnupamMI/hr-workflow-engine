@@ -1,4 +1,6 @@
 // The workflow engine. Every command is (state, input, ctx) => { state, ... } and never mutates its input.
+import { recordVersionInto } from "@/lib/policy/versions";
+import type { GoldenSummary } from "@/lib/policy/types";
 import { classifyQuery } from "./ai";
 import { runSteps } from "./connectors";
 import { addMs, dateOf, isValidISODate, workingDaysBetween } from "./dates";
@@ -832,7 +834,7 @@ const LIMITS: Record<string, [number, number]> = {
 };
 
 /** Admin edits a rule setting. Every change is audited; rules are never changed without this call. */
-export function updateRuleConfig(prev: AppState, patch: RuleConfigPatch, ctx: EngineContext, why = ""): AppState {
+export function updateRuleConfig(prev: AppState, patch: RuleConfigPatch, ctx: EngineContext, why = "", meta: { golden?: GoldenSummary; rollbackOf?: string } = {}): AppState {
   const state = clone(prev);
   for (const section of CONFIG_SECTIONS) {
     const changes = patch[section];
@@ -854,6 +856,8 @@ export function updateRuleConfig(prev: AppState, patch: RuleConfigPatch, ctx: En
       target[key] = value;
     }
   }
+  // Every change of the versioned rules becomes a new policy version (decisions record which one they used).
+  recordVersionInto(state, ctx, why || "Settings change", meta);
   return state;
 }
 

@@ -190,6 +190,8 @@ export interface RuleResult {
   /** Raw numbers for learning suggestions. */
   value?: number;
   threshold?: number;
+  /** Set when a ledger exception turned this rule into a pass. */
+  exceptionId?: string;
 }
 
 export type Decision = "approve" | "reject" | "exception";
@@ -200,6 +202,8 @@ export interface RuleCheck {
   /** Config values at evaluation time, so learning only counts overrides of the current setting. */
   configSnapshot: RuleConfig["leave"] & { autoIssue: boolean };
   checkedAt: ISODateTime;
+  /** The policy version the decision was made under. */
+  policyVersion?: string;
 }
 
 // ----------------------------------------------------------------- requests
@@ -590,6 +594,8 @@ export interface AppState {
   templates: Record<DocumentType, DocumentTemplate>;
   /** AgentOS: event board, agent messages, actions, flags (see src/lib/agents). */
   agentos: import("@/lib/agents/types").AgentOSState;
+  /** Policy versions (with golden-checked diffs) and the per-person exception ledger. */
+  policyBook: import("@/lib/policy/types").PolicyBook;
   itAccounts: ITAccount[];
   payroll: PayrollRecord[];
   dismissedSuggestions: string[];

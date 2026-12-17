@@ -5,6 +5,7 @@ import { employees, leaveBalances } from "@/data/employees";
 import { holidays } from "@/data/holidays";
 import { leavePolicy } from "@/data/leavePolicy";
 import { DEFAULT_TEMPLATES } from "@/data/documentTemplates";
+import { initialPolicyBook } from "@/lib/policy/versions";
 import { emptyAgentOS } from "@/lib/agents/board";
 import { salaryBands } from "@/data/salaryBands";
 import { defaultFrustrationKeywords, defaultSensitiveTopics } from "@/data/bot";
@@ -45,6 +46,7 @@ export function createBaseState(now: ISODateTime): AppState {
     documents: [],
     templates: clone(DEFAULT_TEMPLATES),
     agentos: emptyAgentOS(),
+    policyBook: initialPolicyBook(defaultConfig, now),
     itAccounts: emps.map((e, i) => ({
       employeeId: e.id,
       username: e.email.split("@")[0],

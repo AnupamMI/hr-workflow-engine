@@ -37,6 +37,7 @@ export const NAV: Record<Role, Array<{ href: string; label: string }>> = {
   hr: [
     { href: "/", label: "My tasks" },
     { href: "/office", label: "Office" },
+    { href: "/policy", label: "Policy" },
     { href: "/hiring", label: "Hiring" },
     { href: "/how-it-works", label: "How it works" },
     { href: "/about", label: "About" },
@@ -44,6 +45,7 @@ export const NAV: Record<Role, Array<{ href: string; label: string }>> = {
   admin: [
     { href: "/", label: "Overview" },
     { href: "/office", label: "Office" },
+    { href: "/policy", label: "Policy" },
     { href: "/admin/log", label: "Activity log" },
     { href: "/admin/bot", label: "Help bot" },
     { href: "/admin/templates", label: "Templates" },

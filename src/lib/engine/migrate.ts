@@ -8,6 +8,7 @@ import { SCHEMA_VERSION, createSeedState } from "./seed";
 import { DEFAULT_TEMPLATES } from "@/data/documentTemplates";
 import { issueDocumentInto } from "./documents";
 import { emptyAgentOS } from "@/lib/agents/board";
+import { initialPolicyBook } from "@/lib/policy/versions";
 import type { AppState, DocumentType } from "./types";
 
 const id = z.string().min(1);
@@ -66,6 +67,13 @@ export const appStateSchema = z.looseObject({
       .looseObject({ escalateThreshold: z.number().min(0).max(1), quorum: z.number().int().min(1), voteTimeoutMinutes: z.number().positive() })
       .default({ escalateThreshold: 0.7, quorum: 2, voteTimeoutMinutes: 15 }),
   }),
+  policyBook: z
+    .looseObject({
+      active: z.string(),
+      versions: z.array(z.looseObject({ id, n: z.number(), rules: z.looseObject({}) })).min(1),
+      exceptions: z.array(z.looseObject({ id, employeeId: z.string(), ruleId: z.string(), until: z.string() })),
+    })
+    .optional(),
   itAccounts: z.array(z.looseObject({ employeeId: z.string() })),
   payroll: z.array(z.looseObject({ employeeId: z.string() })),
   dismissedSuggestions: z.array(z.string()),
@@ -156,6 +164,8 @@ export function loadState(raw: string | null, now: string): LoadResult {
     return reset(now, `Saved demo data was damaged (problem at “${where}”).`);
   }
   const state = check.data as unknown as AppState;
+  // Added after v6 without a version bump: older saves start their policy history at the current rules.
+  if (!state.policyBook) state.policyBook = initialPolicyBook(state.config, state.seededAt);
   return from === SCHEMA_VERSION ? { status: "ok", state } : { status: "migrated", state, from };
 }
 
