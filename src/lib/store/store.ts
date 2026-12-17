@@ -2,7 +2,8 @@
 // Browser-side demo store: the engine state and the session (role + who you are) live in localStorage.
 // Components read them with useSyncExternalStore; every change goes through an engine command.
 import { useSyncExternalStore } from "react";
-import { agentTick } from "@/lib/agents/external";
+import { agentTick, publishExternal } from "@/lib/agents/external";
+import { runScenario } from "@/lib/agents/scenarios";
 import { advanceClock, createSeedState, loadState, simulateEvents, type Actor, type AppState } from "@/lib/engine";
 
 const STATE_KEY = "hr-demo:state";
@@ -155,7 +156,6 @@ export function setSession(patch: Partial<Session>): void {
   sessionStore.set({ ...sessionStore.get(), ...patch });
 }
 
-/** Run an engine command against the current state and save the result. Returns whatever the command returns. */
 /**
  * Save a new state after letting the AgentOS roster react to what changed. If the agent layer fails, the
  * engine's change is still saved (fail-safe): agents never block the workflow.
@@ -169,10 +169,28 @@ function commit(next: AppState): void {
   stateStore.set(next);
 }
 
+/** Run an engine command against the current state and save the result. Returns whatever the command returns. */
 export function dispatch<R extends { state: AppState } | AppState>(command: (state: AppState) => R): R {
   const result = command(stateStore.get());
   commit("schemaVersion" in result ? result : result.state);
   return result;
+}
+
+/** Put a person's action (a sign-off, a shortlist…) on the agent board, signed with who did it, and let agents react. */
+export function raiseAgentEvent(type: string, payload: Record<string, unknown>, incidentId: string): void {
+  const s = stateStore.get();
+  const actor = currentActor(s, sessionStore.get());
+  const key = `ui:${type}:${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`}`;
+  commit(publishExternal(s, { type, payload, incidentId, idempotencyKey: key, actor: { type: "human", id: actor.id, name: actor.name } }, nowISO()));
+}
+
+/** Run a whole scenario as a new case (its own incidents). Returns the run id. */
+export function runScenarioNow(id: number): string {
+  const s = stateStore.get();
+  const runs = new Set(s.agentos.events.filter((e) => e.actor.id === `scenario-${id}`).map((e) => e.incidentId.split("·")[1] ?? "r1"));
+  const runId = `r${runs.size + 1}`;
+  commit(runScenario(s, id, nowISO(), runId === "r1" ? "run" : runId));
+  return runId;
 }
 
 export function resetDemo(): void {

@@ -161,6 +161,21 @@ curl -X POST localhost:3000/api/requests -H "content-type: application/json" \
   -d '{"type":"leave","employeeId":"e04","leaveType":"annual","startDate":"2027-01-18","endDate":"2027-01-26"}'
 ```
 
+## AgentOS (branch `agentos`, in progress)
+
+A layer of 18 rule-based agents runs on top of the workflow engine. They read engine events from a hash-chained event board and act only through permission-checked tools. Decisions are deterministic: versioned rules and visible scores. Plan and progress: [`docs/AGENTOS_PLAN.md`](docs/AGENTOS_PLAN.md).
+
+| Feature | Status |
+|---|---|
+| Event board, safety rails (idempotency, 20 messages / 5 hops per incident, loop detection, policy pinning, blocked tools) | Built |
+| 14 agents: Chief, Workflow, Policy, Recruiter, Onboarding, Learning, Pulse, Org, Performance, Helpdesk, Meetings, Analyst, Ops liaison (SIMULATED feed), Auditor | Built |
+| Hiring pipeline: Scheduler, Interviewer, Identity check (SIMULATED), Verifier → candidate report → HR sign-off (`/hiring`) | Built |
+| Office UI, voting, voice, policy simulator, attendance/finance, load test | Designed (later phases) |
+
+**Hiring fairness.** Face, expression, emotion, voice tone and accent are never used in any score. Scores come only from what the candidate says or writes, checked against a rubric that is shown on screen (0–4, with the quoted sentence for each point). Communication is scored only when the job description lists it. The optional identity check needs consent, is SIMULATED (it compares one-time codes, not faces), and is never part of a score. The agents recommend; HR decides, and the candidate can ask for a human review.
+
+The same **Evidence → Rubric → Verify → Report → Human sign-off** pipeline is reused for performance reviews (the manager signs off; no rating is proposed) and joiner document checks (HR signs off; ID numbers are kept as the last 4 digits).
+
 ## About: tools, cost and data
 
 **Cost: ₹0.** Every library the app uses is free and open source. There is no database, no paid API, no API key and no hosting bill.

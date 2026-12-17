@@ -2,7 +2,9 @@
 import { MIN_REVIEW_EVIDENCE, PERFORMANCE_EVIDENCE } from "@/data/agentos/performance";
 import { CANDIDATES, JOBS, type Candidate, type JobOpening } from "@/data/agentos/recruiting";
 import { DEPARTMENT_NEEDS, EMPLOYEE_SKILLS } from "@/data/agentos/skills";
+import { JOINER_DOCUMENTS } from "@/data/agentos/hiring";
 import { sha256 } from "../hash";
+import { buildReport, scoreAgainst, type CriterionScore, type RecommendationBands, type RubricCriterion, type VerifyFlag } from "../pipeline";
 import type { AppState, Employee } from "@/lib/engine/types";
 import type { Agent, ToolCall } from "../types";
 import { addDaysISO, departmentHead, str } from "./shared";
@@ -100,6 +102,35 @@ export function onboardingChecklist(state: AppState, hire: { employeeId?: string
   ];
 }
 
+export const DOC_BANDS: RecommendationBands = {
+  high: "Documents consistent — HR to sign off",
+  mid: "Minor mismatch — HR to check",
+  low: "Mismatch — HR to check before Day 1",
+  thin: "Documents missing — ask the joiner",
+};
+
+const DOC_FIELDS: Array<[string, string]> = [
+  ["name", "Name"],
+  ["dateOfBirth", "Date of birth"],
+  ["degree", "Degree"],
+  ["idLast4", "ID (last 4 digits)"],
+];
+
+/** Same pipeline, for joiner documents: declared vs read from the document (SIMULATED reader). */
+export function documentCheck(declared: Record<string, string>, extracted: Record<string, string>) {
+  const rows = DOC_FIELDS.map(([key, label]) => ({ key, label, declared: declared[key] ?? "", extracted: extracted[key] ?? "", match: !!declared[key] && declared[key] === extracted[key] }));
+  const matched = rows.filter((r) => r.match);
+  const score: CriterionScore = {
+    criterionId: "documents",
+    label: "Declared details match the documents",
+    score: Math.round((4 * matched.length) / rows.length),
+    level: `${matched.length} of ${rows.length} fields match`,
+    hits: matched.map((r) => ({ signal: `${r.label} matches`, quote: `${r.label}: ${r.extracted}` })),
+  };
+  const flags: VerifyFlag[] = rows.filter((r) => !r.match).map((r) => ({ id: `doc:${r.key}`, severity: "warning", text: `${r.label}: declared “${r.declared || "—"}”, document shows “${r.extracted || "—"}”.`, evidence: [] }));
+  return { rows, ...buildReport({ fit: matched.length / rows.length, scores: [score], flags, minEvidence: 1, bands: DOC_BANDS }), reader: "SIMULATED document reader (no file leaves the browser)" };
+}
+
 export const onboardingAgent: Agent = {
   id: "onboarding",
   name: "Onboarding",
@@ -107,9 +138,16 @@ export const onboardingAgent: Agent = {
   color: "#f47230",
   brief: "#2",
   role: "Starts the joiner workflow and a checklist with owners and due dates (documents, IT, people).",
-  subscribes: ["employee.hired"],
+  subscribes: ["employee.hired", "onboarding.documents"],
   allowedTools: ["engine.startJoiner", "createTask", "saveArtifact"],
   handle(e, ctx) {
+    if (e.type === "onboarding.documents") {
+      const name = str(e, "joinerName");
+      const docs = JOINER_DOCUMENTS[name];
+      if (!docs) return {};
+      const r = documentCheck(docs.declared, docs.extracted);
+      return { actions: [{ tool: "saveArtifact", args: { id: `DOC-${name.replace(/\s+/g, "-")}`, kind: "doc_check", title: `Documents: ${name} — ${r.recommendation}`, status: "human_review", data: { name, ...r } }, reason: "HR signs off" }] };
+    }
     const p = e.payload as Record<string, string | number>;
     const hire = { name: String(p.name), managerId: String(p.managerId), departmentId: String(p.departmentId), startDate: String(p.startDate), companyId: String(p.companyId) };
     const items = onboardingChecklist(ctx.state as AppState, hire);
@@ -251,6 +289,39 @@ export const orgAgent: Agent = {
 
 // ------------------------------------------------------------------ Performance (#8)
 
+/** Review rubric: visible signals over the evidence text. The agent never proposes a rating. */
+export const REVIEW_CRITERIA: RubricCriterion[] = [
+  {
+    id: "impact",
+    label: "Impact",
+    levels: ["No evidence", "Activity only", "Delivered something", "Delivered with a result", "Several measured results"],
+    signals: [
+      { id: "delivered", label: "Delivered or shipped something", test: /\b(shipped|delivered|wrote|built|ran)\b/i },
+      { id: "measured", label: "A measured change (from → to, %)", test: /(→|from .+ to|\d+%)/i },
+      { id: "reduced", label: "Reduced cost, time or errors", test: /\b(down|cut|reduced|fewer)\b/i },
+      { id: "scale", label: "Names users, orders or a service", test: /\b(users|orders|service|page|outage)\b/i },
+    ],
+  },
+  {
+    id: "collaboration",
+    label: "Collaboration",
+    levels: ["No evidence", "One mention", "Helped others", "Helped and taught", "Recognised by several peers"],
+    signals: [
+      { id: "helped", label: "Helped a colleague", test: /\bhelped\b/i },
+      { id: "taught", label: "Taught or mentored", test: /\b(mentor|onboarded|brown-bag|taught)/i },
+      { id: "peer", label: "Peer kudos on record", test: /Recognised by peers/ },
+      { id: "team", label: "Work for the team", test: /\bteam\b/i },
+    ],
+  },
+];
+
+export const REVIEW_BANDS: RecommendationBands = {
+  high: "Draft ready for the manager to edit and approve",
+  mid: "Draft ready — some areas have thin evidence",
+  low: "Discuss with the employee before finalising",
+  thin: "Insufficient evidence — collect more before writing the review",
+};
+
 export function reviewDraft(state: AppState, employeeId: string) {
   const e = state.employees.find((x) => x.id === employeeId);
   const items = PERFORMANCE_EVIDENCE.filter((x) => x.employeeId === employeeId);
@@ -261,7 +332,12 @@ export function reviewDraft(state: AppState, employeeId: string) {
   }));
   if (courses.length) sentences.push({ text: `Learning: ${courses.length} course(s) assigned (${courses.map((c) => c.courseName).slice(0, 2).join(", ")}).`, evidence: courses.map((c) => `course:${c.courseId}`) });
   const insufficient = items.length < MIN_REVIEW_EVIDENCE;
+  const corpus = sentences.map((x) => (/[.!?]$/.test(x.text) ? x.text : `${x.text}.`)).join(" ");
+  const scores = REVIEW_CRITERIA.map((c) => scoreAgainst(c, corpus));
+  const flags: VerifyFlag[] = insufficient ? [{ id: "insufficient", severity: "warning", text: `Only ${items.length} evidence item(s); ${MIN_REVIEW_EVIDENCE} needed.`, evidence: items.map((i) => i.id) }] : [];
+  const pipeline = buildReport({ scores, flags, minEvidence: insufficient ? 99 : 1, bands: REVIEW_BANDS });
   return {
+    pipeline,
     employeeId,
     name: e?.name ?? employeeId,
     sentences,

@@ -78,3 +78,10 @@
 .lift:has([role="tooltip"]) {
   z-index: 30;
 }
+
+/* Never let a stray absolutely-positioned element (an invisible tooltip, a blob) widen the mobile layout.
+   `clip` (unlike `hidden`) keeps sticky headers working. */
+html,
+body {
+  overflow-x: clip;
+}

@@ -8,7 +8,7 @@ export function cx(...classes: Array<string | false | null | undefined>): string
 }
 
 /** Small "?" that shows a short explanation on hover, focus or tap. */
-export function Tip({ children, id, className }: { children: ReactNode; id?: string; className?: string }) {
+export function Tip({ children, id, className, align = "center" }: { children: ReactNode; id?: string; className?: string; align?: "center" | "end" }) {
   return (
     <span className={cx("group relative inline-flex align-middle", className)}>
       <button
@@ -22,7 +22,11 @@ export function Tip({ children, id, className }: { children: ReactNode; id?: str
       <span
         id={id}
         role="tooltip"
-        className="pointer-events-none invisible absolute left-1/2 top-full z-50 mt-1.5 w-60 -translate-x-1/2 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-normal leading-snug text-white opacity-0 shadow-lg transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+        className={cx(
+          "pointer-events-none invisible absolute top-full z-50 mt-1.5 w-60 max-w-[calc(100vw-2rem)] rounded-lg",
+          align === "end" ? "right-0" : "left-1/2 -translate-x-1/2",
+          "bg-slate-900 px-2.5 py-1.5 text-xs font-normal leading-snug text-white opacity-0 shadow-lg transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100",
+        )}
       >
         {children}
       </span>
@@ -47,7 +51,7 @@ export function PageHeader({ title, subtitle, actions, help }: { title: string; 
 
 export function Card({ title, action, children, className }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx("glass-card p-4 transition-[transform,box-shadow] duration-200 sm:p-5", className)}>
+    <section className={cx("glass-card min-w-0 p-4 transition-[transform,box-shadow] duration-200 sm:p-5", className)}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-2">
           {title && <h2 className="text-sm font-semibold text-slate-900">{title}</h2>}

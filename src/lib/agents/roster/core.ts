@@ -1,7 +1,9 @@
 // Chief (#12, orchestrator), Workflow (#7, wraps the engine), Ops liaison (read-only feed), Auditor (checks every action).
 import { OPS_FEED_LABEL, OPS_FORECAST, type OpsForecastRow } from "@/data/agentos/ops";
 import type { AppState } from "@/lib/engine/types";
-import type { Agent, AgentEvent, ToolCall } from "../types";
+import type { Agent, AgentEvent, AgentOutput, ToolCall } from "../types";
+import { SIGN_OFF_LABELS, SIGN_OFF_ROLES, signOffStatus, type SignOffDecision } from "../pipeline";
+import { candidateById, candidateReport, jobById } from "./hiring";
 import { str } from "./shared";
 
 // ------------------------------------------------------------------ Workflow (#7)
@@ -84,10 +86,25 @@ export const chiefAgent: Agent = {
   avatar: "🧭",
   color: "#6a4ce2",
   brief: "#12",
-  role: "Orchestrates: routes questions, turns surges into proposals, and sends red zones and escalations to a person.",
-  subscribes: ["agent.message", "bot.escalated", "chief.ask"],
-  allowedTools: ["notify", "saveArtifact", "email"],
+  role: "Orchestrates: routes questions, turns surges into proposals, writes hiring recommendations (never decisions), and sends red zones and escalations to a person.",
+  subscribes: ["agent.message", "bot.escalated", "chief.ask", "pipeline.signoff", "candidate.review_requested"],
+  allowedTools: ["notify", "saveArtifact", "email", "log", "createTask"],
   handle(e, ctx) {
+    const state = ctx.state as AppState;
+    if (e.type === "pipeline.signoff") return signOff(state, e);
+    if (e.type === "candidate.review_requested") {
+      const c = candidateById(str(e, "candidateId"));
+      const rpt = state.agentos.artifacts.find((a) => a.id === `RPT-${str(e, "candidateId")}`);
+      if (!c || !rpt) return {};
+      const hr = hrPartnerFor(state, rpt.data.jobId as string);
+      return {
+        actions: [
+          { tool: "saveArtifact", args: { id: rpt.id, kind: rpt.kind, title: rpt.title, status: "human_review", data: { ...rpt.data, humanReviewRequested: { at: ctx.now, reason: str(e, "reason") || "Not specified" } } }, reason: "Candidate asked for a person" },
+          { tool: "createTask", args: { assignee: hr, title: `${c.name} asked for a human review of their interview report`, dueDate: ctx.now.slice(0, 10) }, idempotencyKey: `chief:review:${e.id}`, reason: "A person must look" },
+          { tool: "log", args: { action: "Candidate requested human review", detail: `${rpt.id} (${c.id})` }, reason: "Audit (metadata only)" },
+        ],
+      };
+    }
     if (e.type === "chief.ask") {
       const q = str(e, "text");
       const route = CHIEF_ROUTES.find((r) => r.match.test(q));
@@ -98,11 +115,21 @@ export const chiefAgent: Agent = {
       return { actions: [{ tool: "notify", args: { to: "admin", kind: "escalated", title: "Help bot handed a chat to a person", body: str(e, "action"), ...(str(e, "requestId") ? { requestId: str(e, "requestId") } : {}) }, reason: "Make sure a person sees it" }] };
     }
     const m = ctx.message!;
+    if (m.from === "verifier" && m.body && /^Report ready/.test(m.subject)) {
+      const r = candidateReport(state, m.body);
+      if (!r) return {};
+      return {
+        actions: [
+          { tool: "saveArtifact", args: { id: `RPT-${r.candidateId}`, kind: "candidate_report", title: `Report: ${r.name} — ${r.recommendation}`, status: "human_review", data: r }, reason: "Recommendation (not a decision)" },
+          { tool: "notify", args: { to: hrPartnerFor(state, r.jobId), kind: "info", title: `Candidate report ready: ${r.name}`, body: `${r.recommendation} (confidence ${Math.round(r.confidence * 100)}%). Your decision is needed.` }, idempotencyKey: `chief:rpt:${r.candidateId}:${m.id}`, reason: "HR signs off" },
+        ],
+      };
+    }
     if (m.type === "escalate") {
       return {
         actions: [
           { tool: "notify", args: { to: "admin", kind: "escalated", title: `Needs a person: ${m.subject}`, body: m.evidence.map((x) => `${x.label}: ${x.value ?? x.ref ?? ""}`).join(" · ") }, idempotencyKey: `chief:notify:${m.id}`, reason: "Escalation goes to a person" },
-          { tool: "saveArtifact", args: { id: `ESC-${m.id}`, kind: "review", title: m.subject, status: "human_review", data: { from: m.from, evidence: m.evidence, body: m.body ?? "" } }, reason: "Review card" },
+          { tool: "saveArtifact", args: { id: `ESC-${m.id}`, kind: "escalation", title: m.subject, status: "human_review", data: { from: m.from, evidence: m.evidence, body: m.body ?? "" } }, reason: "Review card" },
         ],
       };
     }
@@ -117,6 +144,34 @@ export const chiefAgent: Agent = {
     return {};
   },
 };
+
+function hrPartnerFor(state: AppState, jobId: string): string {
+  const dept = jobById(jobId)?.departmentId;
+  const company = state.departments.find((d) => d.id === dept)?.companyId;
+  return state.companies.find((c) => c.id === company)?.hrPartnerId ?? "admin";
+}
+
+/** Human sign-off on any pipeline report (candidate, performance review, document check). Role-checked. */
+function signOff(state: AppState, e: AgentEvent): AgentOutput {
+  const art = state.agentos.artifacts.find((a) => a.id === str(e, "artifactId"));
+  const decision = str(e, "decision") as SignOffDecision;
+  const role = str(e, "role");
+  if (!art || !SIGN_OFF_LABELS[decision]) return {};
+  const allowed = SIGN_OFF_ROLES[art.kind] ?? [];
+  if (!allowed.includes(role)) {
+    return { actions: [{ tool: "log", args: { action: "Sign-off refused", detail: `${art.id}: role “${role}” may not sign off a ${art.kind}.` }, reason: "Wrong role" }] };
+  }
+  const entry = { decision, label: SIGN_OFF_LABELS[decision], by: e.actor.name, role, at: e.ts, comment: str(e, "comment") };
+  const edits = Array.isArray(e.payload.sentences) ? { sentences: e.payload.sentences } : {};
+  const actions: ToolCall[] = [
+    { tool: "saveArtifact", args: { id: art.id, kind: art.kind, title: art.title.replace(/ — .*$/, "") + ` — ${entry.label}`, status: signOffStatus(decision), data: { ...art.data, ...edits, signOffs: [...((art.data.signOffs as unknown[]) ?? []), entry] } }, reason: "Record the human decision" },
+    { tool: "log", args: { action: "Report signed off", detail: `${art.id} → ${entry.label} by ${entry.by} (${role}).` }, reason: "Audit (metadata only)" },
+  ];
+  if (art.kind === "candidate_report" && decision !== "shortlist") {
+    actions.push({ tool: "email", args: { to: String(art.data.name), subject: decision === "reject" ? "Update on your application" : "We need a little more information" }, idempotencyKey: `chief:signoff-mail:${e.id}`, reason: "Tell the candidate (SIMULATED)" });
+  }
+  return { actions };
+}
 
 // ------------------------------------------------------------------ Auditor
 

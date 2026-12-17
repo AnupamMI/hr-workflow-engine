@@ -7,6 +7,7 @@ import { NOW, asAdmin, asEmployee, base } from "@/lib/engine/__tests__/helpers";
 import { agentTick, publishExternal, raise } from "../external";
 import { CANDIDATES, JOBS } from "@/data/agentos/recruiting";
 import {
+  CORE_AGENT_COUNT,
   ROSTER,
   analyse,
   answerPolicy,
@@ -35,11 +36,12 @@ const ev = (type: string, payload: Record<string, unknown>, incidentId = `INC-${
 
 describe("roster", () => {
   it("has 14 agents with unique ids, least-privilege tools that exist, and 2+ behaviours documented", () => {
-    expect(ROSTER).toHaveLength(14);
-    expect(new Set(ROSTER.map((a) => a.id)).size).toBe(14);
+    expect(CORE_AGENT_COUNT).toBe(14);
+    expect(ROSTER).toHaveLength(18);
+    expect(new Set(ROSTER.map((a) => a.id)).size).toBe(18);
     for (const a of ROSTER) {
       expect(a.allowedTools.length).toBeGreaterThan(0);
-      expect(a.allowedTools.length).toBeLessThanOrEqual(4);
+      expect(a.allowedTools.length).toBeLessThanOrEqual(5);
     }
     expect(ROSTER.find((a) => a.id === "ops")!.allowedTools).toEqual(["saveArtifact"]); // read-only feed
   });
@@ -59,7 +61,7 @@ describe("Policy (#6)", () => {
     }
     const s = raise(base(), ev("policy.question", { question: "Can HR give me a raise?" }), T);
     expect(msgs(s, "policy")[0]).toMatchObject({ to: "chief", type: "escalate" });
-    expect(art(s, "review")[0]).toMatchObject({ status: "human_review" }); // Chief made a review card
+    expect(art(s, "escalation")[0]).toMatchObject({ status: "human_review" }); // Chief made a review card
     expect(s.notifications.some((x) => x.to === "admin" && /Needs a person/.test(x.title))).toBe(true);
   });
 });
