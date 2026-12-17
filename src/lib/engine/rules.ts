@@ -3,6 +3,7 @@ import { LEAVE_MAX_FUTURE_DAYS, LEAVE_MAX_PAST_DAYS, RESIGNATION_NOTICE_DAYS } f
 import { dateOf, diffDays, humanDate, isValidISODate, rangesOverlap, workingDaysBetween } from "./dates";
 import { RULE_LABELS, formatINR, getEmployee } from "./internal";
 import { applyExceptions } from "@/lib/policy/exceptions";
+import { configFor } from "@/lib/policy/versions";
 import { saleModeRule } from "@/lib/workforce/staffing";
 import { joinerBudgetRule } from "@/lib/workforce/finance";
 import type {
@@ -38,14 +39,16 @@ export function decide(results: RuleResult[]): Decision {
   return "approve";
 }
 
-function snapshot(state: AppState): RuleCheck["configSnapshot"] {
-  return { ...state.config.leave, autoIssue: state.config.documents.autoIssue };
+function snapshot(state: AppState, companyId?: string): RuleCheck["configSnapshot"] {
+  const c = companyId ? configFor(state, companyId) : state.config;
+  return { ...c.leave, autoIssue: c.documents.autoIssue };
 }
 
 /** Final step of every check: apply the person's ledger exceptions, decide, and stamp the policy version. */
 function check(state: AppState, results: RuleResult[], now: ISODateTime, employeeId?: string): RuleCheck {
   const final = employeeId ? applyExceptions(state, employeeId, results, dateOf(now)) : results;
-  return { decision: decide(final), results: final, configSnapshot: snapshot(state), checkedAt: now, ...(state.policyBook ? { policyVersion: state.policyBook.active } : {}) };
+  const companyId = employeeId ? getEmployee(state, employeeId)?.companyId : undefined;
+  return { decision: decide(final), results: final, configSnapshot: snapshot(state, companyId), checkedAt: now, ...(state.policyBook ? { policyVersion: state.policyBook.active } : {}) };
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -101,7 +104,7 @@ export function evaluateLeave(
   now: ISODateTime,
   excludeRequestId?: string,
 ): RuleCheck {
-  const { leave } = state.config;
+  const { leave } = configFor(state, employee.companyId); // group rules + this company's overrides
   const results: RuleResult[] = [];
   const today = dateOf(now);
 
@@ -236,7 +239,7 @@ export function evaluateLeave(
 export function evaluateDocument(state: AppState, employee: Employee, payload: DocumentPayload, now: ISODateTime, excludeRequestId?: string): RuleCheck {
   const results: RuleResult[] = [];
   results.push(
-    state.config.documents.autoIssue
+    configFor(state, employee.companyId).documents.autoIssue
       ? result("document.autoIssue", "pass", "Auto-issue is on.")
       : result("document.autoIssue", "exception", "Document auto-issue is turned off, so HR must review every request.", {
           expected: "on",

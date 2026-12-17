@@ -3,7 +3,7 @@
 import { evaluateDocument, evaluateLeave } from "@/lib/engine/rules";
 import { getEmployee } from "@/lib/engine/internal";
 import type { AppState, Decision, HRRequest } from "@/lib/engine/types";
-import type { PolicyRules } from "./types";
+import type { PolicyOverrides, PolicyRules } from "./types";
 
 export type SimOutcome = "auto" | "person" | "rejected";
 export const SIM_OUTCOME_LABELS: Record<SimOutcome, string> = { auto: "Approved, no person", person: "Needs a person", rejected: "Rejected" };
@@ -47,8 +47,12 @@ export function replayable(state: AppState): HRRequest[] {
   return state.requests.filter((r) => r.payload.kind === "leave" || r.payload.kind === "document").sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
 }
 
-export function simulatePolicy(state: AppState, draft: PolicyRules, lastN: number): SimResult {
-  const withDraft: AppState = { ...state, config: { ...structuredClone(draft), steps: state.config.steps } };
+export function simulatePolicy(state: AppState, draft: PolicyRules, lastN: number, overrides?: PolicyOverrides): SimResult {
+  const withDraft: AppState = {
+    ...state,
+    config: { ...structuredClone(draft), steps: state.config.steps },
+    policyBook: { ...state.policyBook, overrides: overrides ?? state.policyBook.overrides ?? {} },
+  };
   const sample = replayable(state).slice(0, lastN);
   const empty = (): SimCounts => ({ auto: 0, person: 0, rejected: 0, clashes: 0 });
   const before = empty();

@@ -5,7 +5,8 @@ import { addDays, addWorkingDays, dateOf, workingDaysBetween } from "@/lib/engin
 import { evaluateDocument, evaluateLeave } from "@/lib/engine/rules";
 import { createBaseState } from "@/lib/engine/seed";
 import type { AppState, Decision, Employee, HRRequest, LeaveType, RuleCheck } from "@/lib/engine/types";
-import type { GoldenSummary, PolicyRules } from "./types";
+import type { GoldenSummary, PolicyOverrides, PolicyRules } from "./types";
+import { applyOverrides } from "./versions";
 
 export const GOLDEN_NOW = "2027-01-11T04:30:00.000Z"; // a Monday
 const today = dateOf(GOLDEN_NOW);
@@ -170,4 +171,15 @@ export function runGolden(rules: PolicyRules): GoldenResult[] {
 
 export function goldenSummary(results: GoldenResult[]): GoldenSummary {
   return { passed: results.filter((r) => r.ok).length, total: results.length, failed: results.filter((r) => !r.ok).map((r) => r.id) };
+}
+
+/** Golden scenarios for the group rules and for every company's effective rules (group + overrides). */
+export function runGoldenAll(rules: PolicyRules, overrides: PolicyOverrides, companies: Array<{ id: string; name: string }>): Array<GoldenResult & { scope: string }> {
+  const out: Array<GoldenResult & { scope: string }> = runGolden(rules).map((r) => ({ ...r, scope: "Group" }));
+  for (const c of companies) {
+    const ov = overrides[c.id];
+    if (!ov || !Object.keys(ov).length) continue; // same rules as the group: already checked
+    for (const r of runGolden(applyOverrides(rules, ov))) out.push({ ...r, id: `${r.id}@${c.name}`, scope: c.name });
+  }
+  return out;
 }

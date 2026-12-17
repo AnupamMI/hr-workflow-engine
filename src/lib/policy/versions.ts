@@ -1,7 +1,7 @@
 // Policy versions: snapshot, diff, record. No engine imports here (engine.ts calls recordVersionInto).
 import { audit } from "@/lib/engine/internal";
 import type { AppState, EngineContext, ISODateTime, RuleConfig } from "@/lib/engine/types";
-import type { GoldenSummary, PolicyBook, PolicyRules, PolicyVersion } from "./types";
+import type { GoldenSummary, PolicyBook, PolicyOverrides, PolicyRules, PolicyVersion } from "./types";
 
 export function rulesOf(config: RuleConfig): PolicyRules {
   const rules: Partial<RuleConfig> = structuredClone(config);
@@ -45,15 +45,43 @@ export function setPath(rules: PolicyRules, path: string, value: number | boolea
 export interface RuleChange {
   path: string;
   label: string;
-  from: number | boolean;
-  to: number | boolean;
+  from: number | boolean | "inherit";
+  to: number | boolean | "inherit";
 }
 
 export function diffRules(a: PolicyRules, b: PolicyRules): RuleChange[] {
   return POLICY_FIELDS.filter((f) => getPath(a, f.path) !== getPath(b, f.path)).map((f) => ({ path: f.path, label: f.label, from: getPath(a, f.path), to: getPath(b, f.path) }));
 }
 
-export const showValue = (v: number | boolean) => (typeof v === "boolean" ? (v ? "on" : "off") : String(v));
+export const showValue = (v: number | boolean | "inherit") => (typeof v === "boolean" ? (v ? "on" : "off") : String(v));
+
+/** Settings a company may set for itself; everything else always comes from the group. */
+export const OVERRIDABLE = ["leave.autoApproveMaxDays", "leave.teamClashLimit", "leave.minNoticeDays", "documents.autoIssue"];
+
+export function applyOverrides(rules: PolicyRules, ov: Record<string, number | boolean> | undefined): PolicyRules {
+  let r = rules;
+  for (const [path, v] of Object.entries(ov ?? {})) if (OVERRIDABLE.includes(path)) r = setPath(r, path, v);
+  return r;
+}
+
+/** The rules that apply to a company: group rules with that company's overrides on top. */
+export function configFor(state: AppState, companyId: string): RuleConfig {
+  const ov = state.policyBook?.overrides?.[companyId];
+  if (!ov || !Object.keys(ov).length) return state.config;
+  return { ...applyOverrides(rulesOf(state.config), ov), steps: state.config.steps };
+}
+
+export function diffOverrides(a: PolicyOverrides = {}, b: PolicyOverrides = {}): RuleChange[] {
+  const out: RuleChange[] = [];
+  for (const c of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+    for (const f of POLICY_FIELDS.filter((x) => OVERRIDABLE.includes(x.path))) {
+      const x = a[c]?.[f.path];
+      const y = b[c]?.[f.path];
+      if (x !== y) out.push({ path: `${c}:${f.path}`, label: `${c} · ${f.label}`, from: x ?? "inherit", to: y ?? "inherit" });
+    }
+  }
+  return out;
+}
 
 export function activeVersion(state: AppState): PolicyVersion {
   const book = state.policyBook;
@@ -67,10 +95,12 @@ export function activeVersion(state: AppState): PolicyVersion {
 export function recordVersionInto(state: AppState, ctx: EngineContext, note: string, meta: { golden?: GoldenSummary; rollbackOf?: string } = {}): PolicyVersion | undefined {
   if (!state.policyBook) return undefined;
   const rules = rulesOf(state.config);
-  const changes = diffRules(activeVersion(state).rules, rules);
+  const active = activeVersion(state);
+  const overrides = structuredClone(state.policyBook.overrides ?? {});
+  const changes = [...diffRules(active.rules, rules), ...diffOverrides(active.overrides, overrides)];
   if (!changes.length) return undefined;
   const n = Math.max(...state.policyBook.versions.map((v) => v.n)) + 1;
-  const v: PolicyVersion = { id: `v${n}`, n, rules, at: ctx.now, by: ctx.actor.name, note, ...meta };
+  const v: PolicyVersion = { id: `v${n}`, n, rules, at: ctx.now, by: ctx.actor.name, note, ...(Object.keys(overrides).length ? { overrides } : {}), ...meta };
   state.policyBook.versions.push(v);
   state.policyBook.active = v.id;
   state.agentos.policyVersion = v.id; // agents pin new incidents to it; running incidents keep theirs

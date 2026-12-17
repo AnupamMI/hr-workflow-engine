@@ -22,7 +22,12 @@ export interface PolicyVersion {
   golden?: GoldenSummary;
   /** Set when this version restores an earlier one. */
   rollbackOf?: string;
+  /** Company overrides of the group rules at this version. */
+  overrides?: PolicyOverrides;
 }
+
+/** companyId → setting path → value. Anything not listed is inherited from the group (AceVector) rules. */
+export type PolicyOverrides = Record<string, Record<string, number | boolean>>;
 
 export interface PolicyException {
   id: string;
@@ -42,4 +47,6 @@ export interface PolicyBook {
   active: string;
   versions: PolicyVersion[];
   exceptions: PolicyException[];
+  /** Active company overrides (multi-company inheritance). */
+  overrides?: PolicyOverrides;
 }

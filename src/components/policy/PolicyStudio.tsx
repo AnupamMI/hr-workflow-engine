@@ -9,9 +9,11 @@ import { dateTime } from "@/lib/format";
 import {
   EXCEPTABLE_RULES,
   EXCEPTION_MAX_DAYS,
+  OVERRIDABLE,
   POLICY_FIELDS,
   SIM_OUTCOME_LABELS,
   activeVersion,
+  diffOverrides,
   diffRules,
   exceptionStatus,
   getPath,
@@ -21,10 +23,11 @@ import {
   replayable,
   revokeException,
   rollbackPolicy,
-  runGolden,
+  runGoldenAll,
   setPath,
   showValue,
   simulatePolicy,
+  type PolicyOverrides,
   type PolicyRules,
   type SimCounts,
   type SimOutcome,
@@ -42,12 +45,18 @@ export function PolicyStudio() {
   const active = activeVersion(state);
   const [draft, setDraft] = useState<PolicyRules>(() => structuredClone(active.rules));
   const [note, setNote] = useState("");
+  const [ov, setOv] = useState<PolicyOverrides>(() => structuredClone(state.policyBook.overrides ?? {}));
   const [simN, setSimN] = useState(25);
   const isAdmin = session.role === "admin";
 
-  const changes = diffRules(active.rules, draft);
-  const golden = useMemo(() => runGolden(draft), [draft]);
-  const sim = useMemo(() => simulatePolicy(state, draft, simN), [state, draft, simN]);
+  const changes = [...diffRules(active.rules, draft), ...diffOverrides(state.policyBook.overrides, ov)];
+  const golden = useMemo(() => runGoldenAll(draft, ov, state.companies), [draft, ov, state.companies]);
+  const sim = useMemo(() => simulatePolicy(state, draft, simN, ov), [state, draft, simN, ov]);
+  const companyName = (id: string) => state.companies.find((c) => c.id === id)?.name ?? id;
+  const reset = (rules: PolicyRules, overrides?: PolicyOverrides) => {
+    setDraft(structuredClone(rules));
+    setOv(structuredClone(overrides ?? {}));
+  };
   const goldenOk = golden.every((g) => g.ok);
 
   if (session.role !== "hr" && session.role !== "admin") {
@@ -64,10 +73,10 @@ export function PolicyStudio() {
   const publish = (e: FormEvent) => {
     e.preventDefault();
     try {
-      const next = dispatch((s) => publishPolicy(s, draft, note, ctx()));
+      const next = dispatch((s) => publishPolicy(s, draft, note, ctx(), ov));
       const v = activeVersion(next);
       setNote("");
-      setDraft(structuredClone(v.rules));
+      reset(v.rules, next.policyBook.overrides);
       toast({ tone: "success", title: `Published ${v.id}`, body: "New decisions use it; decisions already made keep the version they were made under." });
     } catch (err) {
       toast({ tone: "error", title: "Not published", body: (err as Error).message });
@@ -77,7 +86,7 @@ export function PolicyStudio() {
   const rollback = (id: string) => {
     try {
       const next = dispatch((s) => rollbackPolicy(s, id, ctx()));
-      setDraft(structuredClone(activeVersion(next).rules));
+      reset(activeVersion(next).rules, next.policyBook.overrides);
       toast({ tone: "success", title: `Rolled back to ${id}`, body: `Saved as ${activeVersion(next).id}; history is kept.` });
     } catch (err) {
       toast({ tone: "error", title: "Not rolled back", body: (err as Error).message });
@@ -96,7 +105,7 @@ export function PolicyStudio() {
           title="Draft a change"
           action={
             changes.length > 0 && (
-              <Button size="sm" variant="secondary" onClick={() => setDraft(structuredClone(active.rules))}>
+              <Button size="sm" variant="secondary" onClick={() => reset(active.rules, state.policyBook.overrides)}>
                 Reset
               </Button>
             )
@@ -132,11 +141,12 @@ export function PolicyStudio() {
               );
             })}
           </ul>
+          <CompanyOverrides draft={draft} ov={ov} setOv={setOv} companies={state.companies} />
           <form onSubmit={publish} className="mt-4 space-y-2 border-t border-slate-200 pt-4">
             <p className="text-sm text-slate-700" data-testid="draft-diff">
               {changes.length ? (
                 <>
-                  <strong>{changes.length} change{changes.length > 1 ? "s" : ""}:</strong> {changes.map((c) => `${c.label} ${showValue(c.from)} → ${showValue(c.to)}`).join("; ")}
+                  <strong>{changes.length} change{changes.length > 1 ? "s" : ""}:</strong> {changes.map((c) => `${c.path.includes(":") ? `${companyName(c.path.split(":")[0]!)} · ${c.label.split(" · ").slice(1).join(" · ")}` : c.label} ${showValue(c.from)} → ${showValue(c.to)}`).join("; ")}
                 </>
               ) : (
                 "No changes yet: edit a value to see its effect."
@@ -168,6 +178,7 @@ export function PolicyStudio() {
                   </span>
                   <span className="min-w-0">
                     <span className="font-mono text-xs text-slate-500">{g.id}</span> {g.title} → <em>{g.expect}</em>
+                    {g.scope !== "Group" && <span className="ml-1 text-xs text-slate-500">({g.scope} rules)</span>}
                     {!g.ok && <span className="block text-xs font-medium text-rose-700">With this draft: {g.got}</span>}
                   </span>
                 </li>
@@ -182,7 +193,7 @@ export function PolicyStudio() {
         <ol className="space-y-3" data-testid="versions">
           {[...state.policyBook.versions].reverse().map((v, i, list) => {
             const prev = list[i + 1];
-            const diff = prev ? diffRules(prev.rules, v.rules) : [];
+            const diff = prev ? [...diffRules(prev.rules, v.rules), ...diffOverrides(prev.overrides, v.overrides)] : [];
             return (
               <li key={v.id} className="rounded-xl bg-white/60 p-3 ring-1 ring-slate-900/5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -204,7 +215,7 @@ export function PolicyStudio() {
                   <ul className="mt-1 text-xs text-slate-600">
                     {diff.map((c) => (
                       <li key={c.path}>
-                        {c.label}: <span className="line-through decoration-rose-400">{showValue(c.from)}</span> → <strong>{showValue(c.to)}</strong>
+                        {c.path.includes(":") ? `${companyName(c.path.split(":")[0]!)} · ${c.label.split(" · ").slice(1).join(" · ")}` : c.label}: <span className="line-through decoration-rose-400">{showValue(c.from)}</span> → <strong>{showValue(c.to)}</strong>
                       </li>
                     ))}
                   </ul>
@@ -418,5 +429,79 @@ function ExceptionLedger() {
         <p className="mt-3 text-sm text-slate-500">No exceptions granted.</p>
       )}
     </Card>
+  );
+}
+
+/** Group (AceVector) value vs each company's: empty = inherits the group value. */
+function CompanyOverrides({ draft, ov, setOv, companies }: { draft: PolicyRules; ov: PolicyOverrides; setOv: (o: PolicyOverrides) => void; companies: Array<{ id: string; name: string }> }) {
+  const fields = POLICY_FIELDS.filter((f) => OVERRIDABLE.includes(f.path));
+  const set = (companyId: string, path: string, v: number | boolean | undefined) => {
+    const next = structuredClone(ov);
+    const c = { ...(next[companyId] ?? {}) };
+    if (v === undefined) delete c[path];
+    else c[path] = v;
+    if (Object.keys(c).length) next[companyId] = c;
+    else delete next[companyId];
+    setOv(next);
+  };
+  return (
+    <div className="mt-4 border-t border-slate-200 pt-4">
+      <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+        Company overrides
+        <Tip>Every company inherits the group rules above. A company may set its own value for these four settings only; leave a box empty to inherit. Each company with an override is checked against the 10 golden scenarios too.</Tip>
+      </h3>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[30rem] text-left text-sm" data-testid="overrides">
+          <thead className="text-xs text-slate-500">
+            <tr>
+              <th className="py-1 pr-2 font-medium">Setting</th>
+              <th className="py-1 pr-2 font-medium">Group</th>
+              {companies.map((c) => (
+                <th key={c.id} className="py-1 pr-2 font-medium">
+                  {c.name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {fields.map((f) => {
+              const group = getPath(draft, f.path);
+              return (
+                <tr key={f.path}>
+                  <td className="py-1.5 pr-2 text-xs text-slate-700">{f.label}</td>
+                  <td className="py-1.5 pr-2 tabular-nums text-slate-500">{showValue(group)}</td>
+                  {companies.map((c) => {
+                    const v = ov[c.id]?.[f.path];
+                    const id = `ov-${c.id}-${f.path}`;
+                    return (
+                      <td key={c.id} className="py-1.5 pr-2">
+                        {f.kind === "boolean" ? (
+                          <select id={id} aria-label={`${c.name}: ${f.label}`} className={cx(inputClass, "!w-24 py-1 text-xs", v !== undefined && "ring-amber-400")} value={v === undefined ? "" : v ? "on" : "off"} onChange={(e) => set(c.id, f.path, e.target.value === "" ? undefined : e.target.value === "on")} data-testid={id}>
+                            <option value="">inherit</option>
+                            <option value="on">on</option>
+                            <option value="off">off</option>
+                          </select>
+                        ) : (
+                          <input
+                            id={id}
+                            type="number"
+                            aria-label={`${c.name}: ${f.label}`}
+                            placeholder={`${showValue(group)}`}
+                            className={cx(inputClass, "!w-20 py-1 text-right text-xs", v !== undefined && "ring-amber-400")}
+                            value={v === undefined ? "" : String(v)}
+                            onChange={(e) => set(c.id, f.path, e.target.value === "" ? undefined : Number(e.target.value))}
+                            data-testid={id}
+                          />
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
