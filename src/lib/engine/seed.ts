@@ -5,6 +5,7 @@ import { employees, leaveBalances } from "@/data/employees";
 import { holidays } from "@/data/holidays";
 import { leavePolicy } from "@/data/leavePolicy";
 import { DEFAULT_TEMPLATES } from "@/data/documentTemplates";
+import { emptyAgentOS } from "@/lib/agents/board";
 import { salaryBands } from "@/data/salaryBands";
 import { defaultFrustrationKeywords, defaultSensitiveTopics } from "@/data/bot";
 import { policyFaqs } from "@/data/policy";
@@ -14,7 +15,7 @@ import { recordLeave, submitDocument, submitLeave } from "./engine";
 import { clone } from "./internal";
 import type { Actor, AppState, EngineContext, Employee, ISODateTime } from "./types";
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export function employeeActor(e: Pick<Employee, "id" | "name">): Actor {
   return { type: "employee", id: e.id, name: e.name };
@@ -43,6 +44,7 @@ export function createBaseState(now: ISODateTime): AppState {
     courses: [],
     documents: [],
     templates: clone(DEFAULT_TEMPLATES),
+    agentos: emptyAgentOS(),
     itAccounts: emps.map((e, i) => ({
       employeeId: e.id,
       username: e.email.split("@")[0],

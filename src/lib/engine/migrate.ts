@@ -7,6 +7,7 @@ import { policyFaqs } from "@/data/policy";
 import { SCHEMA_VERSION, createSeedState } from "./seed";
 import { DEFAULT_TEMPLATES } from "@/data/documentTemplates";
 import { issueDocumentInto } from "./documents";
+import { emptyAgentOS } from "@/lib/agents/board";
 import type { AppState, DocumentType } from "./types";
 
 const id = z.string().min(1);
@@ -50,6 +51,16 @@ export const appStateSchema = z.looseObject({
   courses: z.array(z.unknown()),
   documents: z.array(z.looseObject({ employeeId: z.string(), refNo: z.string(), verificationCode: z.string(), body: z.string() })),
   templates: z.record(z.string(), z.looseObject({ title: z.string(), body: z.string() })),
+  agentos: z.looseObject({
+    events: z.array(z.looseObject({ id, type: z.string(), incidentId: z.string(), idempotencyKey: z.string(), hash: z.string(), prevHash: z.string() })),
+    messages: z.array(z.looseObject({ id, from: z.string(), to: z.string(), incidentId: z.string() })),
+    actions: z.array(z.looseObject({ key: z.string(), agentId: z.string() })),
+    flags: z.array(z.looseObject({ id, kind: z.string() })),
+    cursor: z.looseObject({ audit: z.number(), documents: z.number() }),
+    pending: z.array(z.string()),
+    policyVersion: z.string(),
+    seq: z.number(),
+  }),
   itAccounts: z.array(z.looseObject({ employeeId: z.string() })),
   payroll: z.array(z.looseObject({ employeeId: z.string() })),
   dismissedSuggestions: z.array(z.string()),
@@ -100,6 +111,8 @@ function migrateDocuments(s: Raw): Raw {
   return next as unknown as Raw;
 }
 MIGRATIONS[4] = migrateDocuments;
+// v5 → v6: AgentOS event board (starts empty; the adapter reads existing activity on the first tick).
+MIGRATIONS[5] = (s) => ({ ...s, schemaVersion: 6, agentos: emptyAgentOS() });
 
 export const OLDEST_MIGRATABLE = Math.min(...Object.keys(MIGRATIONS).map(Number));
 

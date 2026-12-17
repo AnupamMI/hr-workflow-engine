@@ -1,0 +1,79 @@
+# AgentOS plan — a self-running people office for AceVector
+
+Branch: `agentos` (never push to `main`). Push each phase to `origin agentos`.
+Per phase: `npm test` + `npx tsc --noEmit` + `npm run lint` + `npm run build` → browser check (desktop 1280 + mobile 390) → commit → push.
+Rules: synthetic data only · every simulated integration labelled **SIMULATED** · no invented statistics · decisions are deterministic (versioned rules + scores); an LLM may only phrase text (provider `none|groq|local`, default `none`), with personal data masked first · every documented feature labelled **Built / Designed / Roadmap**.
+
+## Progress checklist (update after every phase)
+
+- [x] Phase 0 — plan (this file)
+- [x] Phase 1 — agent core: event board, adapter, agent + message schemas, safety rails, tests
+- [ ] Phase 2 — 14 agents (Chief, Workflow, Policy, Recruiter, Onboarding, Learning, Pulse, Org, Performance, Helpdesk, Meetings, Analyst, Ops liaison, Auditor)
+  - [ ] 2b — hiring pipeline (added 2026-12-17): Scheduler (3 slots from synthetic calendars, book, SIMULATED email reminders, reschedule, no-show), Interview (5 questions from CLAIMED skills + adaptive follow-up, 0–4 rubric with quoted evidence; communication scored only if the JD lists it), optional consent-based identity check (SIMULATED; never face/expression/emotion in any score — say so in UI + README), Verifier (claimed vs evidence → mismatch flags), Chief recommendation with confidence (not a decision), candidate report page (Shortlist / Reject / Need more info; candidate can request human review; all logged), reusable "Evidence → Rubric → Verify → Report → Human sign-off" pipeline reused for performance reviews + onboarding document verification, Scenario 6 in /office
+- [ ] Phase 3 — consensus votes + escalation (review card, SIMULATED email), metrics
+- [ ] Phase 4 — Agent Office UI `/office` with 5 scenarios
+- [ ] Phase 5 — voice (Web Speech API, escalation call widget)
+- [ ] Phase 6 — policy as software (versions, diff, golden scenarios, simulator, rollback, exception ledger)
+- [ ] Phase 7 — attendance, ops-aware staffing, finance, multi-company policy inheritance
+- [ ] Phase 8 — API (`/api/events`, idempotency-key) + k6 load script
+- [ ] Phase 9 — docs (README, /how-it-works, /about)
+- [ ] Phase 10 (added 2026-12-17, after phases 1–9; commit after each):
+  - [ ] 10.1 Manager Monday brief — per-manager auto brief (who's off, overdue approvals, team pulse theme, budget burn, suggested 1:1 topics with evidence), one-click actions; Scenario 7 in /office
+  - [ ] 10.2 Audit in one click — compliance calendar (synthetic filings, policy acknowledgements, certificate expiries) with agent reminders/escalation; "Generate audit pack" (PDF/HTML from the hash-chained event log: approvals, actors, timestamps, policy versions, integrity check)
+  - [ ] 10.3 Policy gap detector — cluster unanswered/escalated helpdesk questions (TF-IDF similarity) → draft clause (template; optional LLM phrasing) → HR approves → policy version bump → bot answers; Scenario 8 in /office
+  - [ ] 10.4 README: label as **Designed** with one paragraph each — Day-1 Ready score, Exit autopilot, Payroll dispute resolver, Internal gig marketplace, Team health radar (team-level only)
+
+Resume point: _first unchecked phase above_. Notes for the next session go in "Log" at the bottom.
+
+## What exists (reuse, don't rewrite)
+
+| Area | Where | Reused by |
+|---|---|---|
+| Workflow engine (immutable commands `(state, input, ctx) → state`) | `src/lib/engine/engine.ts`, `lifecycle.ts`, `steps.ts`, `routing.ts` | Workflow agent tools |
+| Statuses Submitted → Pending Approval → Approved/Rejected → Completed; SLA, reminders, escalation | `lifecycle.ts`, `routing.ts` (`advanceClock`) | adapter events `request.*`, `task.overdue`, `sla.escalated` |
+| Rules + config, precedent, provisional urgent approval | `rules.ts`, `precedent.ts`, `risk.ts`, `state.config` | Policy agent, Phase 6 policy versions |
+| Activity log (`state.audit`), integrations log (SIMULATED) | `internal.ts` (`audit`, `logIntegration`) | adapter source; Auditor |
+| Notifications (bell) | `lifecycle.ts` (`pushNotification`) | `notify` tool |
+| Documents (templates, ref no, verification, pdf-lib) | `documents.ts`, `lib/pdf.ts` | adapter `document.issued`; Onboarding |
+| Emergency call (masked synthetic numbers, auto-call) | `calls.ts` | Phase 3/5 escalation call |
+| Help bot (Hinglish, FAQ, handoff) | `bot.ts` | adapter `bot.escalated`; Helpdesk + Policy agents |
+| Tasks (`state.tasks`, `completeTask`) | `engine.ts`, `connectors.ts` | `createTask` tool (Onboarding, Meetings, Pulse) |
+| Charts (validated palette) | `components/charts.tsx` | Office metrics, simulator |
+| Seed: 30 employees, 3 companies, 6 departments, bands, courses | `src/data/*` | all agents |
+| Store: localStorage, `dispatch(fn)` | `lib/store/store.ts` | runs the agent tick after each dispatch (Phase 2/4) |
+| Stateless API | `lib/api/handlers.ts`, `app/api/*` | Phase 8 adds `/api/events` + idempotency-key |
+| Persisted-state schema + migrations | `engine/seed.ts` (`SCHEMA_VERSION`), `migrate.ts` | v6 adds `agentos` |
+
+## Where each phase plugs in
+
+**Phase 1 — `src/lib/agents/`** (pure TypeScript, no React)
+- `types.ts`: `AgentEvent {id,type,incidentId,idempotencyKey,actor,payload,policyVersion,ts,prevHash,hash}`, `AgentMessage {id,from,to,type: inform|request|propose|vote|escalate,subject,evidence[],confidence,ts,incidentId}`, `Agent {id,name,avatar,color,subscribes[],allowedTools[],handle(event,ctx)}`, `AgentOSState` (events, messages, done action keys, flags, adapter cursor).
+- `hash.ts`: synchronous SHA-256 (no dependency) + canonical JSON → hash chain; `verifyChain`.
+- `board.ts`: `publish` (append-only, dedupe by idempotencyKey), `subscribe(type, fn)` listeners, `eventsOfType`, `replay(state, untilTs)`.
+- `adapter.ts`: `syncFromEngine(state)` reads new `state.audit` entries and `state.documents` since a cursor → events `request.submitted`, `request.status_changed`, `task.overdue`, `sla.escalated`, `document.issued`, `bot.escalated`, `call.placed`. Skips entries written by agents (no echo loops).
+- `tools.ts`: tool registry; each tool wraps an engine command or a log write.
+- `runtime.ts`: `runAgents(state, agents, ctx)` delivers events to subscribers, enforces: least privilege (unauthorised tool → blocked + flag), idempotency (action key set), per-incident caps (20 messages, 5 hops) + loop detection (repeated from/to/type/subject), policy-version pinning (actions carry the incident's version).
+- State: `AppState.agentos`, schema v6 migration.
+
+**Phase 2 — `src/lib/agents/roster/*.ts`** one file per agent + synthetic data in `src/data/agentos/` (candidates, survey responses, transcripts, ops forecast). The store runs `agentTick` after each `dispatch`.
+
+**Phase 2b — `src/lib/agents/pipeline.ts`** (generic Evidence → Rubric → Verify → Report → Human sign-off), `roster/scheduler.ts`, `roster/interview.ts`, `roster/verifier.ts`, `src/data/agentos/{candidates,calendars,jobs}.ts`, report page `src/app/office/candidates/page.tsx`. Performance (#8) and Onboarding (#2, document verification) reuse the pipeline.
+
+**Phase 3 — `src/lib/agents/consensus.ts`**: votes, quorum, timeout → abstain, threshold from `state.agentos.settings.escalateThreshold` (Admin), review cards, SIMULATED email in the integrations log, metrics.
+
+**Phase 4 — `src/app/office/page.tsx` + `src/components/office/*`**: avatars, threaded feed, vote bars, review queue, replay scrubber, filters, 5 scenario scripts in `src/lib/agents/scenarios.ts`.
+
+**Phase 5 — `src/lib/voice.ts` + `components/office/Voice*.tsx`**: speech-to-text / text-to-speech wrappers with feature detection; escalation call widget reusing `calls.ts` masking.
+
+**Phase 6 — `src/lib/agents/policy/*`**: versions with diff, golden scenarios, replay simulator, rollback, exception ledger. Decisions already store `policyVersion` from Phase 1.
+
+**Phase 7 — `src/lib/workforce/*`**: attendance (SIMULATED geofence/selfie, opt-in), shifts and staffing vs ops forecast, budgets, reimbursements, payroll pre-flight, company policy inheritance.
+
+**Phase 8 — `app/api/events/route.ts`**, idempotency-key header in `lib/api/handlers.ts`, `load/k6.js`.
+
+**Phase 9 — README, `/how-it-works`, `/about`** with Built / Designed / Roadmap labels.
+
+## Log
+- 2026-12-17: branch created from main @ 4a7d68f; plan written.
+- Phase 1 done: `src/lib/agents/{types,hash,board,adapter,tools,runtime}.ts`, schema v6 (`state.agentos`), 15 tests in `src/lib/agents/__tests__/core.test.ts`. Runtime is not yet called by the store (no roster until Phase 2): Phase 2 adds `agentTick` after `dispatch`.
+  - Notes: `advanceClock(s, h, ctx)` measures from `ctx.now`, not cumulatively. Adapter skips audit entries whose actor id starts with `agent:`. Hops start at 1; cap 5. Messages cap 20 per incident.

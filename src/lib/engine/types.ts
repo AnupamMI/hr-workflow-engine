@@ -588,6 +588,8 @@ export interface AppState {
   documents: IssuedDocument[];
   /** Letter templates (Admin → Templates). */
   templates: Record<DocumentType, DocumentTemplate>;
+  /** AgentOS: event board, agent messages, actions, flags (see src/lib/agents). */
+  agentos: import("@/lib/agents/types").AgentOSState;
   itAccounts: ITAccount[];
   payroll: PayrollRecord[];
   dismissedSuggestions: string[];
