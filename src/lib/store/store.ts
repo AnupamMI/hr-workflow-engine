@@ -171,13 +171,13 @@ export function nowISO(): string {
 }
 
 /** Move the demo clock forward: overdue steps get a reminder; very overdue ones escalate. */
-export function passTime(hours: number): { reminders: number; escalated: number } {
-  const { state, escalated, reminders } = advanceClock(stateStore.get(), hours, {
+export function passTime(hours: number): { reminders: number; escalated: number; calls: number } {
+  const { state, escalated, reminders, calls = 0 } = advanceClock(stateStore.get(), hours, {
     now: nowISO(),
     actor: currentActor(stateStore.get(), sessionStore.get()),
   });
   stateStore.set(state);
-  return { reminders, escalated };
+  return { reminders, escalated, calls };
 }
 
 export function simulate(count = 20): number {

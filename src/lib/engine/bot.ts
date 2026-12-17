@@ -7,6 +7,7 @@
 //              goes through the normal routing + SLA (HR → backup → supervisor; confidential topics stay in HR).
 // Privacy:     message text lives only in the conversation; the audit log records metadata.
 import { RESIGNATION_NOTICE_DAYS } from "@/data/leavePolicy";
+import { callTarget, detectEmergency, emergencyLeaveInput } from "./calls";
 import { extractDates, extractDuration, guessLeaveType, has } from "./ai";
 import { addWorkingDays, dateOf, diffMs, humanDate, isValidISODate, workingDaysBetween } from "./dates";
 import { decideException, openTicketInto, submitDocumentInto, submitLeaveInto } from "./engine";
@@ -284,6 +285,27 @@ function respond(state: AppState, conv: Conversation, msg: ChatMessage, chip: Ch
   const at = ctx.now;
   const me = requireEmployee(state, conv.employeeId);
   const cfg = state.bot;
+
+  // 0. Emergency: create an urgent leave straight away and show who to call.
+  const emergency = chip ? undefined : detectEmergency(text);
+  if (emergency) {
+    msg.intent = "apply_leave";
+    const input = emergencyLeaveInput(state, me.id, emergency, at);
+    const requestId = submitLeaveInto(state, input, { ...ctx, actor: { type: "employee", id: me.id, name: me.name } });
+    const req = state.requests.find((r) => r.id === requestId)!;
+    const target = callTarget(state, me.id, at);
+    const outcome =
+      req.status === "rejected"
+        ? `I couldn't approve leave automatically (${req.exceptionReasons[0] ?? "a rule failed"}), so please call now.`
+        : req.outcome === "provisional_approved" || req.status === "approved"
+          ? `I've approved ${requestId} (urgent leave for ${humanDate(input.startDate)}) so you're not blocked. HR will check it later.`
+          : `I've raised ${requestId} as URGENT (4 h deadline).`;
+    botSay(state, conv, at, `I'm sorry — take care first. ${outcome} You can call ${target.name} right now.`, {
+      card: { kind: "emergency_call", requestId, toId: target.id, toName: target.name, toRole: target.role, phoneMasked: target.phoneMasked },
+      botAction: `created urgent leave ${requestId} and offered a call`,
+    });
+    return;
+  }
 
   // 1. Sensitive topics: never answered by the bot.
   const topic = chip ? undefined : detectSensitive(text, cfg.sensitiveTopics);

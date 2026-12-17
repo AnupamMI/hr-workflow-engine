@@ -7,6 +7,7 @@ import { nowISO } from "@/lib/store/store";
 import { EmployeeDashboard } from "./employee/Dashboard";
 import { RequestList } from "./RequestList";
 import { SlaSettings } from "./admin/SlaSettings";
+import { CallLink } from "./CallNow";
 import { DecisionPanel } from "./workflow";
 import { Badge, Card, EmptyState, PageHeader, StatusBadge, cx } from "./ui";
 
@@ -26,7 +27,7 @@ function TaskItem({ state, request: r }: { state: AppState; request: HRRequest }
     <li data-testid="task" className="py-3">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Badge>{TYPE_LABELS[r.type]}</Badge>
-        {r.priority === "urgent" && <Badge tone="red">Urgent</Badge>}
+        {r.priority === "urgent" && <Badge tone="red" className="!bg-rose-600 !text-white !ring-rose-600">URGENT</Badge>}
         <Link href={`/requests?id=${r.id}`} className="min-w-0 flex-1 text-sm text-slate-800 hover:underline">
           <span className="font-medium">{who}</span> · {requestSummary(state, r)} <span className="text-xs text-slate-400">{r.id}</span>
         </Link>
@@ -39,8 +40,18 @@ function TaskItem({ state, request: r }: { state: AppState; request: HRRequest }
         </p>
       )}
       {r.exceptionReasons.length > 0 && r.status === "pending_approval" && <p className="mt-1 text-xs text-amber-800">Why: {r.exceptionReasons.join(" ")}</p>}
-      <div className="mt-2">
+      <div className="mt-2 flex flex-wrap items-start gap-2">
         <DecisionPanel request={r} compact />
+        {r.priority === "urgent" && (
+          <CallLink
+            person={{ toId: r.employeeId, toName: who, toRole: "Employee" }}
+            requestId={r.id}
+            employeeId={r.employeeId}
+            className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-rose-600/25 hover:bg-rose-500"
+          >
+            <span aria-hidden>📞</span> Call employee ·
+          </CallLink>
+        )}
       </div>
     </li>
   );
@@ -84,7 +95,9 @@ function ManagerHome() {
 function HRHome() {
   const { state, actor } = useCurrent();
   const mine = queueFor(state, actor.id);
-  const waiting = state.requests.filter(awaitingPerson).sort((a, b) => (a.slaDueAt ?? "~").localeCompare(b.slaDueAt ?? "~"));
+  const waiting = state.requests
+    .filter(awaitingPerson)
+    .sort((a, b) => Number(b.priority === "urgent") - Number(a.priority === "urgent") || (a.slaDueAt ?? "~").localeCompare(b.slaDueAt ?? "~"));
   return (
     <>
       <PageHeader

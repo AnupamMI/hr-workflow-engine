@@ -29,6 +29,7 @@ import {
   pendingLeaveDays,
 } from "./rules";
 import type {
+  EmergencyKind,
   Actor,
   AppState,
   DocumentType,
@@ -403,6 +404,7 @@ export interface LeaveInput {
   reason?: string;
   /** Emergency leave: urgent, and approved provisionally if a rule would otherwise hold it up. */
   emergency?: boolean;
+  emergencyKind?: EmergencyKind;
 }
 
 /** Event: leave.requested */
@@ -426,6 +428,7 @@ export function submitLeaveInto(state: AppState, input: LeaveInput, ctx: EngineC
     days,
     reason: input.reason?.trim() ?? "",
     ...(input.emergency ? { emergency: true } : {}),
+    ...(input.emergency && input.emergencyKind ? { emergencyKind: input.emergencyKind } : {}),
   };
   const req = createRequest(state, "leave", employee.id, payload, ctx, sourceRequestId);
   applyRuleCheck(state, req, evaluateLeave(state, employee, payload, ctx.now, req.id), ctx);

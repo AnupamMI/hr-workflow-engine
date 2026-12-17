@@ -16,6 +16,7 @@ export const leaveFormSchema = z
     endDate: isoDate("an end date"),
     reason: z.string().trim().max(300, "Keep the reason under 300 characters."),
     emergency: z.boolean().optional(),
+    emergencyKind: z.enum(["medical", "family", "accident"]).optional(),
   })
   .refine((v) => !isValidISODate(v.startDate) || !isValidISODate(v.endDate) || v.endDate >= v.startDate, {
     path: ["endDate"],

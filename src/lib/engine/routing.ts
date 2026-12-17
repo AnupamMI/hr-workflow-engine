@@ -7,6 +7,7 @@
 // done); once it is overdue by a further full SLA period it escalates to the next person in the chain.
 import { addMs, dateOf, humanDate, rangesOverlap } from "./dates";
 import { SYSTEM_ACTOR, addTimeline, audit, clone, getEmployee, requireEmployee } from "./internal";
+import { autoCallUrgentInPlace } from "./calls";
 import { STAGE_TASK, dueTime, notifyTask, pushNotification } from "./lifecycle";
 import { slaHours } from "./risk";
 import type { AppState, Approver, ApproverRole, EngineContext, Escalation, HRRequest, ISODate, ISODateTime, LeavePayload } from "./types";
@@ -191,6 +192,8 @@ export interface OverdueResult {
   reminders: number;
   /** Steps moved to the next person because they were overdue by a further full SLA period. */
   escalated: number;
+  /** Automatic calls placed for urgent steps (simulated voice connector). */
+  calls?: number;
 }
 
 /**
@@ -238,7 +241,8 @@ export function advanceClock(prev: AppState, hours: number, ctx: EngineContext):
   state.clockOffsetMs += hours * HOUR;
   const now = addMs(ctx.now, hours * HOUR);
   audit(state, { at: now, actor: ctx.actor, action: "Demo clock moved forward", detail: `+${hours} h (simulated time passing).` });
-  return { state, now, ...escalateOverdueInPlace(state, now) };
+  const calls = autoCallUrgentInPlace(state, now);
+  return { state, now, ...escalateOverdueInPlace(state, now), calls };
 }
 
 /** The demo's current time: real time plus however far the clock has been moved forward. */
@@ -287,5 +291,5 @@ export function setHRAvailability(prev: AppState, input: AvailabilityInput, ctx:
 export function queueFor(state: AppState, approverId: string): HRRequest[] {
   return state.requests
     .filter((r) => awaitingPerson(r) && r.assignee?.id === approverId)
-    .sort((a, b) => (a.slaDueAt ?? "~").localeCompare(b.slaDueAt ?? "~"));
+    .sort((a, b) => Number(b.priority === "urgent") - Number(a.priority === "urgent") || (a.slaDueAt ?? "~").localeCompare(b.slaDueAt ?? "~"));
 }

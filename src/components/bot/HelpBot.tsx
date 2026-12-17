@@ -15,6 +15,7 @@ import {
   type Conversation,
 } from "@/lib/engine";
 import { DOCUMENT_LABELS, LEAVE_TYPE_LABELS, dateRange, dateTime, requestSummary, shortDate } from "@/lib/format";
+import { CallNowCard } from "../CallNow";
 import { useCurrent } from "@/lib/store/hooks";
 import { dispatch } from "@/lib/store/store";
 import { chatMessageSchema, validate } from "@/lib/validation";
@@ -272,7 +273,7 @@ function Message({ m, busy, onDecide }: { m: ChatMessage; busy: boolean; onDecid
 }
 
 function CardView({ card, busy, onDecide }: { card: ChatCard; busy: boolean; onDecide: (actionId: string, confirm: boolean) => void }) {
-  const { state } = useCurrent();
+  const { state, me } = useCurrent();
   const box = "rounded-xl bg-white p-3 text-sm ring-1 ring-slate-200";
   switch (card.kind) {
     case "confirm_leave":
@@ -389,6 +390,17 @@ function CardView({ card, busy, onDecide }: { card: ChatCard; busy: boolean; onD
         <p className="text-xs text-slate-600">
           <Badge tone="blue">📖 {card.section}</Badge>
         </p>
+      );
+    case "emergency_call":
+      return (
+        <div className="space-y-2">
+          <CallNowCard person={card} employeeId={me.id} {...(card.requestId ? { requestId: card.requestId } : {})} compact />
+          {card.requestId && (
+            <Link className="block text-xs font-medium text-indigo-700 underline" href={`/requests?id=${card.requestId}`}>
+              Urgent request {card.requestId}
+            </Link>
+          )}
+        </div>
       );
     case "handoff":
       return (

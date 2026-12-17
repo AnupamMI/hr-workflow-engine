@@ -34,6 +34,7 @@ export const STAGE_LABELS: Record<TimelineStage, string> = {
   approved: "HR task created",
   recorded: "HR recording",
   reminder: "Overdue reminder",
+  called: "Phone call",
   rejected: "Rejected",
 };
 

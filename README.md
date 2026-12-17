@@ -88,6 +88,18 @@ Reminder logic:
 - **Reminders repeat** on every clock move until the step is done. They stop as soon as the step is approved, rejected or recorded.
 - If a step stays overdue for a further full SLA period, it **escalates** to the next person in the chain (manager → their manager → HR partner → HR backup). The new owner gets a fresh due date and a task notification.
 
+## Emergency calls
+
+- **Employee:** the leave form has an **Urgent / emergency** switch (medical, family emergency, accident). The help bot reacts to words like "emergency", "urgent", "hospital" and "accident", in English or Hinglish ("emergency hai", "hospital mein hoon"); it creates the urgent request straight away.
+- **Call now:** a big red **Call now** button (a `tel:` link) calls the approver: the manager, or HR if the manager is away. There is also an HR emergency line.
+  - Numbers are synthetic (`+91-90000-0xxxx`) and stay masked (`+91-9XXXX-X0012`) until tapped.
+- **Urgent requests:**
+  - They get a **4 h** SLA.
+  - They are approved provisionally when the rules allow, so the employee is not blocked.
+  - In queues they go to the top with a red **URGENT** badge and a **Call employee** button.
+- **Auto-call (simulated voice connector, Exotel/Twilio-style):** if an urgent step is still waiting 30 minutes after it started (use **Simulate time passing**), the system calls the owner. If the owner doesn't answer, it calls the next person in the chain. In the demo the owner never answers, so you can see the chain.
+- **Logging:** every call (who, whom, when, outcome) goes to the activity log and the integrations log, with the number masked. Full numbers are never stored.
+
 ## Activity log
 
 - Each request has an **Activity log**: who, action, from-status → to-status, time and comment.

@@ -97,6 +97,7 @@ export const SYSTEM_LABELS: Record<SystemId, string> = {
   payroll: "Payroll",
   learning: "Learning platform",
   email: "Email / notifications",
+  voice: "Voice calls (Exotel/Twilio-style)",
 };
 
 export const RULE_LABELS: Record<RuleId, string> = {

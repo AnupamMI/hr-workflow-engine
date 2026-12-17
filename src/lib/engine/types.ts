@@ -80,7 +80,7 @@ export type EventType =
 
 export type WorkflowId = "leave" | "document" | "joiner" | "mover" | "leaver" | "query";
 
-export type SystemId = "hris" | "it" | "payroll" | "learning" | "email";
+export type SystemId = "hris" | "it" | "payroll" | "learning" | "email" | "voice";
 
 export interface WorkflowStep {
   id: string;
@@ -238,6 +238,7 @@ export type TimelineStage =
   | "approved"
   | "recorded"
   | "reminder"
+  | "called"
   | "rejected";
 
 export interface TimelineEntry {
@@ -259,6 +260,23 @@ export interface LeavePayload {
   reason: string;
   /** Employee marked this as an emergency (urgent, may be approved provisionally). */
   emergency?: boolean;
+  emergencyKind?: EmergencyKind;
+}
+
+export type EmergencyKind = "medical" | "family" | "accident";
+
+/** A phone call about a request. Numbers are stored masked only. */
+export interface CallRecord {
+  at: ISODateTime;
+  /** Who placed it: a person's name, or "System (auto-call)". */
+  by: string;
+  to: { id: string; name: string; role: string };
+  /** Masked, e.g. +91-9XXXX-X0012. The full number is never stored. */
+  phone: string;
+  outcome: "connected" | "no_answer" | "simulated";
+  auto: boolean;
+  /** Which step it was about (stage + due time), so auto-calls happen once per step. */
+  stepKey?: string;
 }
 
 export interface DocumentPayload {
@@ -414,6 +432,8 @@ export interface HRRequest {
   /** HR recorded the approved leave (balance updated, people notified). */
   record?: { by: string; at: ISODateTime };
   /** Overdue reminders sent for the current step. */
+  /** Phone calls about this request (masked numbers). */
+  calls?: CallRecord[];
   reminders?: number;
   /** Set when auto-approved on the strength of similar past HR decisions. */
   precedent?: PrecedentMatch;
@@ -658,7 +678,8 @@ export type ChatCard =
   | { kind: "requests"; requestIds: string[] }
   | { kind: "holidays"; holidays: Holiday[] }
   | { kind: "policy"; faqId: string; section: string }
-  | { kind: "handoff"; ticketId: string; confidential: boolean };
+  | { kind: "handoff"; ticketId: string; confidential: boolean }
+  | { kind: "emergency_call"; requestId?: string; toId: string; toName: string; toRole: string; phoneMasked: string };
 
 export interface ChatMessage {
   id: string;
