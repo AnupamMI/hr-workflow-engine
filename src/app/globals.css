@@ -22,3 +22,47 @@
 .glass-card {
   @apply rounded-2xl border border-white/60 bg-white/75 shadow-lg shadow-slate-900/5 backdrop-blur-xl;
 }
+
+/* Soft gradient with three large blurred blobs that drift very slowly. */
+.bg-aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: linear-gradient(135deg, #eef2ff 0%, #f8fafc 45%, #ecfeff 100%);
+}
+.bg-aurora span {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(80px);
+  opacity: 0.55;
+  will-change: transform;
+}
+.bg-aurora span:nth-child(1) { width: 42rem; height: 42rem; left: -10rem; top: -12rem; background: #a5b4fc; animation: drift-a 28s ease-in-out infinite alternate; }
+.bg-aurora span:nth-child(2) { width: 36rem; height: 36rem; right: -12rem; top: 10rem; background: #c4b5fd; animation: drift-b 34s ease-in-out infinite alternate; }
+.bg-aurora span:nth-child(3) { width: 34rem; height: 34rem; left: 25%; bottom: -16rem; background: #99f6e4; animation: drift-c 40s ease-in-out infinite alternate; }
+@keyframes drift-a { to { transform: translate(8rem, 6rem) scale(1.1); } }
+@keyframes drift-b { to { transform: translate(-10rem, 4rem) scale(0.95); } }
+@keyframes drift-c { to { transform: translate(6rem, -8rem) scale(1.08); } }
+
+@keyframes bell-shake {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-14deg); }
+  40% { transform: rotate(12deg); }
+  60% { transform: rotate(-8deg); }
+  80% { transform: rotate(4deg); }
+}
+.bell-shake { animation: bell-shake 0.6s ease-in-out; transform-origin: top center; }
+
+.skeleton {
+  @apply animate-pulse rounded-xl bg-slate-900/[0.06];
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .bg-aurora span { animation: none; }
+}

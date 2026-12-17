@@ -82,7 +82,7 @@ export function ConfirmHost() {
         aria-modal="true"
         aria-labelledby="confirm-title"
         aria-describedby={p.body ? "confirm-body" : undefined}
-        className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl sm:p-6"
+        className="w-full max-w-md rounded-2xl border border-white/60 bg-white/90 p-5 shadow-xl backdrop-blur-xl sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id="confirm-title" className="text-lg font-semibold text-slate-900">

@@ -47,7 +47,7 @@ export function PageHeader({ title, subtitle, actions, help }: { title: string; 
 
 export function Card({ title, action, children, className }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx("rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5", className)}>
+    <section className={cx("glass-card p-4 transition-[transform,box-shadow] duration-200 sm:p-5", className)}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-2">
           {title && <h2 className="text-sm font-semibold text-slate-900">{title}</h2>}
@@ -101,8 +101,8 @@ export function SimulatedTag({ children = "simulated" }: { children?: ReactNode 
 }
 
 const BUTTON = {
-  primary: "bg-indigo-600 text-white hover:bg-indigo-700 focus-visible:outline-indigo-600 disabled:bg-indigo-300",
-  secondary: "bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 disabled:text-slate-400",
+  primary: "bg-indigo-600 text-white shadow-md shadow-indigo-600/20 hover:bg-indigo-600 focus-visible:outline-indigo-600 disabled:bg-indigo-300",
+  secondary: "bg-white/80 text-slate-800 ring-1 ring-inset ring-slate-900/10 hover:bg-white disabled:text-slate-400",
   danger: "bg-white text-rose-700 ring-1 ring-inset ring-rose-300 hover:bg-rose-50",
   dangerSolid: "bg-rose-600 text-white hover:bg-rose-700 focus-visible:outline-rose-600",
   ghost: "text-slate-700 hover:bg-slate-100",
@@ -112,7 +112,7 @@ export type ButtonVariant = keyof typeof BUTTON;
 
 export function buttonClass(variant: ButtonVariant = "primary", size: "sm" | "md" = "md"): string {
   return cx(
-    "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed",
+    "inline-flex items-center justify-center gap-1.5 rounded-xl font-medium transition-[transform,background-color,box-shadow,filter] duration-150 hover:brightness-110 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:active:scale-100",
     size === "sm" ? "px-2.5 py-1.5 text-xs" : "px-3.5 py-2 text-sm",
     BUTTON[variant],
   );
@@ -127,7 +127,15 @@ export function ButtonLink({ variant = "primary", size = "md", className, ...pro
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {
-  return <p className="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">{children}</p>;
+  return (
+    <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-slate-900/10 bg-white/40 px-4 py-6 text-center text-sm text-slate-500">
+      <svg aria-hidden viewBox="0 0 24 24" className="h-7 w-7 text-slate-300" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 13l3-8h12l3 8v6H3z" />
+        <path d="M3 13h5l1 3h6l1-3h5" />
+      </svg>
+      <p>{children}</p>
+    </div>
+  );
 }
 
 /** Label + control + hint + inline error. Give the control `{...fieldA11y(id, error)}` so screen readers hear the error. */

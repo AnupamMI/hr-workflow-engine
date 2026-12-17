@@ -160,7 +160,7 @@ function ChatPanel({ id, conv, onClose, onNewChat }: { id: string; conv: Convers
       id={id}
       role="dialog"
       aria-label="HR help chat"
-      className="fixed inset-0 z-50 flex flex-col bg-white shadow-2xl sm:inset-auto sm:right-6 sm:bottom-6 sm:h-[min(640px,calc(100vh-3rem))] sm:w-[400px] sm:rounded-2xl sm:ring-1 sm:ring-slate-200"
+      className="fixed inset-0 z-50 flex flex-col bg-white/90 shadow-2xl backdrop-blur-xl sm:inset-auto sm:right-6 sm:bottom-6 sm:h-[min(640px,calc(100vh-3rem))] sm:w-[400px] sm:rounded-2xl sm:border sm:border-white/60"
     >
       <header className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
         <span aria-hidden className="grid size-9 place-items-center rounded-full bg-indigo-100 text-lg">{withHuman ? "🧑‍💼" : "🤖"}</span>

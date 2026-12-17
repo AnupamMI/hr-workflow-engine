@@ -1,6 +1,7 @@
 "use client";
 // In-app notifications for whoever is using the app: step changes, new tasks and overdue reminders.
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { markNotificationsRead, notificationsFor, type AppNotification } from "@/lib/engine";
 import { timeAgo } from "@/lib/format";
@@ -24,6 +25,13 @@ export function NotificationBell() {
   const unread = items.filter((n) => !n.read).length;
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  // Shake the bell whenever the unread count goes up.
+  const [shakeKey, setShakeKey] = useState(0);
+  const prevUnread = useRef(unread);
+  useEffect(() => {
+    if (unread > prevUnread.current) setShakeKey((k) => k + 1);
+    prevUnread.current = unread;
+  }, [unread]);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -56,24 +64,30 @@ export function NotificationBell() {
         aria-controls={panelId}
         aria-label={`Notifications, ${unread} unread`}
         onClick={() => setOpen((o) => !o)}
-        className="relative grid h-9 w-9 place-items-center rounded-lg text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50"
+        className="btn-press relative grid h-9 w-9 place-items-center rounded-full bg-white/70 text-slate-700 ring-1 ring-inset ring-slate-900/10 hover:bg-white"
       >
-        <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <svg key={shakeKey} aria-hidden viewBox="0 0 24 24" className={cx("h-5 w-5", shakeKey > 0 && "bell-shake")} fill="none" stroke="currentColor" strokeWidth="1.8">
           <path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" strokeLinejoin="round" />
           <path d="M10.3 20a2 2 0 0 0 3.4 0" strokeLinecap="round" />
         </svg>
         {unread > 0 && (
-          <span data-testid="bell-count" className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-rose-600 px-1 text-center text-[11px] font-semibold leading-5 text-white">
+          <motion.span key={unread} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 600, damping: 15 }} data-testid="bell-count" className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-rose-600 px-1 text-center text-[11px] font-semibold leading-5 text-white">
             {unread > 99 ? "99+" : unread}
-          </span>
+          </motion.span>
         )}
       </button>
+      <AnimatePresence>
       {open && (
-        <div
+        <motion.div
           id={panelId}
-          className="fixed inset-x-2 top-16 z-50 max-h-[70dvh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-96"
+          initial={{ opacity: 0, scale: 0.96, y: -4 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.96, y: -4 }}
+          transition={{ type: "spring", stiffness: 500, damping: 32 }}
+          style={{ transformOrigin: "top right" }}
+          className="glass-panel fixed inset-x-2 top-16 z-50 max-h-[70dvh] overflow-y-auto sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-96"
         >
-          <div className="sticky top-0 flex items-center justify-between border-b border-slate-100 bg-white px-4 py-2.5">
+          <div className="sticky top-0 flex items-center justify-between border-b border-slate-900/5 bg-white/90 px-4 py-2.5 backdrop-blur">
             <p className="text-sm font-semibold text-slate-900">Notifications {unread > 0 && <span className="font-normal text-slate-500">· {unread} unread</span>}</p>
             {unread > 0 && (
               <button type="button" className="text-xs font-medium text-indigo-700 hover:underline" onClick={() => dispatch((s) => markNotificationsRead(s, to))}>
@@ -100,8 +114,9 @@ export function NotificationBell() {
               ))}
             </ul>
           )}
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }
