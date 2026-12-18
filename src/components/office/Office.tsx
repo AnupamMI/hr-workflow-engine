@@ -124,10 +124,10 @@ export function Office() {
             </ul>
           </Card>
           <Card title="Agent metrics">
-            <p className="text-sm text-slate-700">
+            <div className="text-sm text-slate-700">
               Resolved by agents: <strong>{metrics.autonomous}</strong> of {metrics.incidents} incidents{" "}
               <WhyButton trace={() => metricTrace(state, "agents")} testId="why-agents" />
-            </p>
+            </div>
             <Meter value={metrics.autonomous} max={Math.max(1, metrics.incidents)} color={SERIES.green} label={`${metrics.autonomous} of ${metrics.incidents}`} />
             <p className="mt-2 text-xs text-slate-600">
               Escalations: {metrics.escalationsByReason.map((r) => `${r.label} ${r.count}`).join(" · ") || "none"} · votes {metrics.ballots}

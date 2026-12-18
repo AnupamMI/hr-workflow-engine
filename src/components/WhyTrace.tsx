@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Trace, TraceStep } from "@/lib/why/trace";
+import { BodyPortal } from "./BodyPortal";
 import { Badge, Button, cx } from "./ui";
 
 const KIND_MARK: Record<TraceStep["kind"], string> = { start: "◦", change: "•", rule: "§", result: "=", note: "!" };
@@ -15,7 +16,11 @@ export function WhyButton({ trace, label = "Why?", className, testId }: { trace:
       <button type="button" className={cx("text-xs font-medium text-indigo-700 underline decoration-dotted underline-offset-2 hover:text-indigo-900", className)} onClick={() => setT(trace())} data-testid={testId}>
         {label}
       </button>
-      <WhyDialog trace={t} onClose={() => setT(null)} />
+      {t && (
+        <BodyPortal>
+          <WhyDialog trace={t} onClose={() => setT(null)} />
+        </BodyPortal>
+      )}
     </>
   );
 }

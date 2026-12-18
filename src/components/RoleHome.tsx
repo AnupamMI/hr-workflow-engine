@@ -182,11 +182,11 @@ function AdminHome() {
         ))}
       </div>
 
-      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500" data-testid="why-tiles">
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500" data-testid="why-tiles">
         Why these numbers?
         <WhyButton label="No-touch rate" trace={() => metricTrace(state, "no_touch")} testId="why-no-touch" />
         <WhyButton label="Exception rate" trace={() => metricTrace(state, "exception")} testId="why-exception" />
-      </p>
+      </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card title="Where requests stand">
           <Donut parts={statusParts} title="Requests by status" centerLabel="requests" />
@@ -209,7 +209,7 @@ function AdminHome() {
             title="Exception reasons"
             color={SERIES.orange}
             empty="No exceptions yet."
-            rows={m.topExceptionReasons.map((r) => ({ label: r.label, value: r.count }))}
+            rows={byLabel(m.topExceptionReasons.map((r) => ({ label: r.label, value: r.count })))}
           />
         </Card>
         <Card title="Automation at work">
@@ -241,4 +241,11 @@ function AdminHome() {
       <AgentSettings />
     </>
   );
+}
+
+/** Rules that read the same to people (e.g. joiner and mover "Salary within band") share one bar. */
+function byLabel(rows: Array<{ label: string; value: number }>): Array<{ label: string; value: number }> {
+  const sum = new Map<string, number>();
+  for (const r of rows) sum.set(r.label, (sum.get(r.label) ?? 0) + r.value);
+  return [...sum].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
 }

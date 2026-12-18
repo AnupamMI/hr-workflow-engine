@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LETTER_ISSUER, letterParts, type AppState, type IssuedDocument, type LetterParts } from "@/lib/engine";
 import { downloadLetterPdf } from "@/lib/pdf";
+import { BodyPortal } from "../BodyPortal";
 import { toast } from "../Toaster";
 import { Button, SimulatedTag, cx } from "../ui";
 
@@ -88,30 +89,32 @@ export function DocumentDialog({ state, doc, onClose }: { state: AppState; doc: 
   }, [doc]);
   const parts = doc ? letterParts(state, doc) : null;
   return (
-    <dialog
-      ref={ref}
-      onClose={onClose}
-      onClick={(e) => e.target === ref.current && onClose()}
-      aria-label={parts ? `${parts.title} ${parts.refNo}` : "Document"}
-      className="m-auto w-[min(44rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-2rem)] overflow-auto rounded-2xl bg-white/95 p-0 shadow-2xl backdrop:bg-slate-900/40 backdrop:backdrop-blur-sm"
-    >
-      {parts && doc && (
-        <div className="p-4 sm:p-6">
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <h2 className="mr-auto text-lg font-semibold text-slate-900">{parts.title}</h2>
-            <SimulatedTag>sample</SimulatedTag>
-            <DownloadPdfButton parts={parts} />
-            <Button variant="secondary" onClick={onClose} aria-label="Close">
-              Close
-            </Button>
+    <BodyPortal>
+      <dialog
+        ref={ref}
+        onClose={onClose}
+        onClick={(e) => e.target === ref.current && onClose()}
+        aria-label={parts ? `${parts.title} ${parts.refNo}` : "Document"}
+        className="m-auto w-[min(44rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-2rem)] overflow-auto rounded-2xl bg-white/95 p-0 shadow-2xl backdrop:bg-slate-900/40 backdrop:backdrop-blur-sm"
+      >
+        {parts && doc && (
+          <div className="p-4 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <h2 className="mr-auto text-lg font-semibold text-slate-900">{parts.title}</h2>
+              <SimulatedTag>sample</SimulatedTag>
+              <DownloadPdfButton parts={parts} />
+              <Button variant="secondary" onClick={onClose} aria-label="Close">
+                Close
+              </Button>
+            </div>
+            <LetterPreview parts={parts} />
+            <p className="mt-3 text-xs text-slate-500">
+              Request <Link href={`/requests?id=${doc.requestId}`} className="underline" onClick={onClose}>{doc.requestId}</Link> · anyone can check the code on{" "}
+              <Link href="/verify" className="underline" onClick={onClose}>Verify</Link>.
+            </p>
           </div>
-          <LetterPreview parts={parts} />
-          <p className="mt-3 text-xs text-slate-500">
-            Request <Link href={`/requests?id=${doc.requestId}`} className="underline" onClick={onClose}>{doc.requestId}</Link> · anyone can check the code on{" "}
-            <Link href="/verify" className="underline" onClick={onClose}>Verify</Link>.
-          </p>
-        </div>
-      )}
-    </dialog>
+        )}
+      </dialog>
+    </BodyPortal>
   );
 }

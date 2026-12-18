@@ -9,7 +9,9 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "docs:readme": "npx tsx scripts/gen-agentos-readme.ts"
+    "docs:readme": "npx tsx scripts/gen-agentos-readme.ts",
+    "qa:sweep": "node scripts/browser-sweep.mjs",
+    "qa:sweep:prod": "node scripts/browser-sweep.mjs --prod"
   },
   "dependencies": {
     "mermaid": "^11.17.2",
@@ -27,6 +29,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "playwright-core": "1.66.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^5.1.2"
