@@ -349,7 +349,7 @@ export function reviewDraft(state: AppState, employeeId: string) {
     insufficient,
     flag: insufficient ? `Insufficient evidence: ${items.length} item(s), need ${MIN_REVIEW_EVIDENCE}. Ask the manager for more before rating.` : undefined,
     rating: null as null | string,
-    note: "Draft only. The manager edits and approves; no rating is proposed by the agent.",
+    note: "Draft only. The manager edits and approves; no rating is proposed.",
   };
 }
 

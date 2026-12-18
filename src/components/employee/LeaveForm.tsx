@@ -1,5 +1,5 @@
 "use client";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/components/AppLink";
 import { useState, type FormEvent } from "react";
 import {
   addDays,
@@ -32,7 +32,7 @@ const EMERGENCY_LABELS: Record<EmergencyKind, string> = { medical: "Medical", fa
 
 export function LeaveForm() {
   const { state, me, ctx } = useCurrent();
-  const router = useRouter();
+  const router = useAppRouter();
   const holidays = state.holidays;
 
   // Default: a short leave about 10 days out — the kind the rules approve on their own.

@@ -1,13 +1,11 @@
-import type { Metadata } from "next";
+// Moved: forwards to the same page inside a portal (see lib/portals.ts).
 import { ClientArea } from "@/components/ClientArea";
-import { PayPage } from "@/components/workforce/PayPage";
-
-export const metadata: Metadata = { title: "Pay & expenses" };
+import { LegacyRedirect } from "@/components/portal/LegacyRedirect";
 
 export default function Page() {
   return (
     <ClientArea>
-      <PayPage />
+      <LegacyRedirect from="/pay" />
     </ClientArea>
   );
 }

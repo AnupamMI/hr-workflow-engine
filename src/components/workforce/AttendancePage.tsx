@@ -5,10 +5,11 @@ import { useState } from "react";
 import { LATE_GRACE_MIN } from "@/data/workforce";
 import { dateOf } from "@/lib/engine/dates";
 import { useCurrent } from "@/lib/store/hooks";
-import { dispatch, setSession } from "@/lib/store/store";
+import { dispatch } from "@/lib/store/store";
 import { assignmentFor, checkIn, decideRegularisation, lastWorkingDays, onLeave, pointNear, requestRegularisation, respondOffer, type CheckInInput, type RegularisationKind } from "@/lib/workforce";
 import { toast } from "../Toaster";
 import { Badge, Button, Card, EmptyState, PageHeader, SimulatedTag, cx, inputClass } from "../ui";
+import { SwitchPortal } from "@/components/portal/SwitchPortal";
 
 export const PRIVACY_NOTE = "Attendance only. No tracking and no CCTV: your location is read once when you tap, and only the distance to your site is kept.";
 
@@ -23,9 +24,7 @@ export function AttendancePage() {
   return (
     <EmptyState>
       Attendance is for employees and managers. HR sees the summary under Workforce.{" "}
-      <button type="button" className="text-indigo-700 underline" onClick={() => setSession({ role: "employee" })}>
-        Switch to Employee
-      </button>
+      <SwitchPortal portal="employee" to="/attendance" />
     </EmptyState>
   );
 }

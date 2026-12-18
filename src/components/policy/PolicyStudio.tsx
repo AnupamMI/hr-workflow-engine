@@ -35,12 +35,13 @@ import {
   type SimOutcome,
 } from "@/lib/policy";
 import { useCurrent } from "@/lib/store/hooks";
-import { dispatch, setSession } from "@/lib/store/store";
+import { dispatch } from "@/lib/store/store";
 import { SERIES, TableView } from "../charts";
 import { toast } from "../Toaster";
 import { ProcessBuilder } from "./ProcessBuilder";
 import { GapsCard } from "./GapsCard";
 import { Badge, Button, Card, EmptyState, Field, PageHeader, Tip, cx, inputClass } from "../ui";
+import { SwitchPortal } from "@/components/portal/SwitchPortal";
 
 const SIM_SIZES = [10, 25, 50, 100];
 
@@ -69,9 +70,7 @@ export function PolicyStudio() {
     return (
       <EmptyState>
         Policy versions are for HR and Admin.{" "}
-        <button type="button" className="text-indigo-700 underline" onClick={() => setSession({ role: "hr" })}>
-          Switch to HR
-        </button>
+        <SwitchPortal portal="hr" to="/policy" />
       </EmptyState>
     );
   }

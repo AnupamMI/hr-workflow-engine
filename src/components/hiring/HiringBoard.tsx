@@ -6,9 +6,10 @@ import { NO_FACE_STATEMENT, PIPELINE_STAGES } from "@/lib/agents/pipeline";
 import { FIT_WEIGHTS, candidateStage, hiringIncident, rankCandidates } from "@/lib/agents/roster";
 import type { AppState } from "@/lib/engine";
 import { useCurrent } from "@/lib/store/hooks";
-import { raiseAgentEvent, runScenarioNow, setSession } from "@/lib/store/store";
+import { raiseAgentEvent, runScenarioNow } from "@/lib/store/store";
 import { toast } from "../Toaster";
 import { Badge, Button, ButtonLink, Card, EmptyState, PageHeader, SimulatedTag, Tip, cx } from "../ui";
+import { SwitchPortal } from "@/components/portal/SwitchPortal";
 
 export function HiringGate({ children }: { children: React.ReactNode }) {
   const { session } = useCurrent();
@@ -16,9 +17,7 @@ export function HiringGate({ children }: { children: React.ReactNode }) {
   return (
     <EmptyState>
       Candidate reports are for HR.{" "}
-      <button type="button" className="text-indigo-700 underline" onClick={() => setSession({ role: "hr" })}>
-        Switch to HR
-      </button>
+      <SwitchPortal portal="hr" to="/hiring" />
     </EmptyState>
   );
 }

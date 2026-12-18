@@ -1,12 +1,13 @@
-// Browser sweep: every page, every role, desktop (1280 px) and phone (390 px).
+// Browser sweep: every public and portal page, desktop (1280 px) and phone (390 px), plus old-route redirects.
 // Fails on any console error, React warning (hydration, invalid DOM nesting, keys…), uncaught page error,
 // non-200 response or horizontal overflow. Starts its own server:
 //   npm run qa:sweep          → next dev (React's development warnings are on)
 //   npm run qa:sweep:prod     → next start (run `npm run build` first)
-//   add --pages=/,/office to sweep only some pages; --base=http://localhost:3000 to use a server that is already running
+//   add --pages=/,/app/admin/office to sweep only some pages; --base=http://localhost:3000 to use a server that is already running
 // Next allows one `next dev` per folder: if one is already running, the sweep uses it and leaves it running.
 // Uses the locally installed Chrome (set CHROME_PATH to use another Chromium-based browser).
 import { spawn, spawnSync } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 
 const mode = process.argv.includes("--prod") ? "prod" : "dev";
@@ -14,18 +15,28 @@ const PORT = mode === "dev" ? 3200 : 3100;
 const baseArg = process.argv.find((a) => a.startsWith("--base="))?.slice(7);
 let BASE = baseArg ?? `http://localhost:${PORT}`;
 
-const PAGES = [
-  "/", "/requests", "/employee/leave", "/employee/document", "/employee/ask", "/attendance", "/pay", "/brief",
-  "/hiring", "/hiring/interview", "/hiring/report", "/office", "/policy", "/workforce", "/compliance",
-  "/admin/log", "/admin/bot", "/admin/templates", "/verify", "/about", "/how-it-works", "/api-docs",
-];
+// Every portal page (found under src/app/app), the public pages, and old addresses that must redirect.
+function portalPages(dir = "src/app/app", base = "/app") {
+  const out = [];
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (!e.isDirectory()) continue;
+    const sub = `${dir}/${e.name}`;
+    if (existsSync(`${sub}/page.tsx`)) out.push(`${base}/${e.name}`);
+    out.push(...portalPages(sub, `${base}/${e.name}`));
+  }
+  return out;
+}
+const PUBLIC = ["/", "/how-it-works", "/about", "/verify"];
+const PAGES = [...PUBLIC, ...portalPages()];
+const LEGACY = { "/employee/leave": "/app/employee/leave", "/office": "/app/admin/office", "/hiring": "/app/hr/hiring", "/brief": "/app/manager/brief", "/api-docs": "/app/platform/api", "/requests": "/app/employee/requests" };
 const only = process.argv.find((a) => a.startsWith("--pages="))?.slice(8).split(",");
 if (only) PAGES.splice(0, PAGES.length, ...only);
-const ROLES = ["employee", "manager", "hr", "admin"];
 const VIEWPORTS = [
   { name: "1280", options: { viewport: { width: 1280, height: 900 } } },
   { name: "390", options: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
 ];
+// Employees and managers never see agent internals.
+const AGENT_NAME = /\b(Chief|Workflow|Policy|Helpdesk|Pulse|Meetings|Org|Performance|Recruiter|Scheduler|Interviewer|Identity check|Verifier|Onboarding|Learning|Auditor|Analyst|Ops liaison) agent\b|Agent Office/;
 // Console warnings that mean broken markup or React misuse. Other warnings are reported too.
 const REACT_WARNING = /hydrat|cannot be a descendant|cannot contain a nested|validateDOMNesting|unique "key"|Warning:/i;
 
@@ -76,31 +87,49 @@ async function sweep(browser) {
     page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
     page.on("dialog", (d) => d.accept());
 
-    // Fresh demo data plus simulated history, so lists, charts and dialogs have something to render.
-    await page.goto(BASE + "/", { timeout: 120_000 });
+    // Fresh demo data plus simulated history (Demo actions live in the portal's profile menu).
+    await page.goto(BASE + "/app/admin", { timeout: 120_000 });
     await page.evaluate(() => localStorage.clear());
     await page.reload();
-    await page.getByRole("button", { name: "Demo", exact: true }).click();
-    await page.getByText("Simulate events").click();
+    await page.getByTestId("profile-menu").click();
+    await page.getByTestId("demo-simulate-events").click();
     await page.waitForTimeout(800);
     problems = [];
 
-    for (const role of ROLES) {
-      await page.evaluate((role) => {
-        localStorage.setItem("hr-demo:session", JSON.stringify({ role, employeeId: "e04", hrId: "e27", managerId: "e02" }));
-      }, role);
-      for (const path of PAGES) {
-        const where = `${mode} ${vp.name}px ${role} ${path}`;
-        problems = [];
-        const resp = await page.goto(BASE + path, { timeout: 120_000 });
-        if (resp?.status() !== 200) fail(where, `HTTP ${resp?.status()}`);
-        await page.waitForLoadState("networkidle", { timeout: 60_000 }).catch(() => {});
-        await page.waitForTimeout(400);
-        await interact(page, role, path);
-        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-        if (overflow > 0) fail(where, `horizontal overflow ${overflow}px`);
-        for (const p of new Set(problems)) fail(where, p.slice(0, 400));
-        process.stdout.write(problems.length || overflow > 0 || resp?.status() !== 200 ? "✗" : ".");
+    for (const path of PAGES) {
+      const where = `${mode} ${vp.name}px ${path}`;
+      problems = [];
+      const resp = await page.goto(BASE + path, { timeout: 120_000 });
+      if (resp?.status() !== 200) fail(where, `HTTP ${resp?.status()}`);
+      await page.waitForLoadState("networkidle", { timeout: 60_000 }).catch(() => {});
+      await page.waitForTimeout(400);
+      const portal = /^\/app\/([a-z]+)/.exec(path)?.[1];
+      if (portal) {
+        const role = await page.evaluate(() => JSON.parse(localStorage.getItem("hr-demo:session") ?? "{}").role);
+        if (role !== portal) fail(where, `session role is ${role}, expected ${portal}`);
+        if ((await page.locator("main").count()) !== 1) fail(where, "expected exactly one <main>");
+      }
+      await interact(page, path);
+      if (portal === "employee" || portal === "manager") {
+        const text = await page.locator("body").innerText();
+        const m = AGENT_NAME.exec(text);
+        if (m) fail(where, `agent internals shown to ${portal}: "${m[0]}"`);
+      }
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      if (overflow > 0) fail(where, `horizontal overflow ${overflow}px`);
+      for (const p of new Set(problems)) fail(where, p.slice(0, 400));
+      process.stdout.write(problems.length || overflow > 0 || resp?.status() !== 200 ? "✗" : ".");
+    }
+
+    if (!only) {
+      // Old addresses forward into a portal (from the landing page, so the owner portal is used where needed).
+      for (const [from, to] of Object.entries(LEGACY)) {
+        await page.goto(BASE + "/app/employee");
+        await page.waitForTimeout(300);
+        await page.goto(BASE + from);
+        const ok = await page.waitForURL((u) => u.pathname === to, { timeout: 15_000 }).then(() => true, () => false);
+        if (!ok) fail(`${mode} ${vp.name}px redirect ${from}`, `ended at ${new URL(page.url()).pathname}, expected ${to}`);
+        process.stdout.write(ok ? "." : "✗");
       }
     }
     await ctx.close();
@@ -109,7 +138,7 @@ async function sweep(browser) {
 }
 
 // Things that only render after a click: "Why?" dialogs and the document dialog.
-async function interact(page, role, path) {
+async function interact(page, path) {
   const open = async (selector) => {
     const el = page.locator(selector).first();
     if (!(await el.count()) || !(await el.isVisible())) return;
@@ -118,11 +147,17 @@ async function interact(page, role, path) {
     await page.keyboard.press("Escape");
     await page.waitForTimeout(200);
   };
-  if (path === "/" && role === "employee") await open("[data-testid^=why-balance-]");
-  if (path === "/" && role === "admin") await open("[data-testid=why-no-touch]");
-  if (path === "/office") await open("[data-testid=why-agents]");
-  if (path === "/workforce") await open("[data-testid^=why-budget-]");
-  if (path === "/employee/document" && role === "employee") {
+  if (path === "/app/employee") await open("[data-testid^=why-balance-]");
+  if (path === "/app/admin") await open("[data-testid=why-no-touch]");
+  if (path === "/app/admin/office") await open("[data-testid=why-agents]");
+  if (path.endsWith("/workforce")) await open("[data-testid^=why-budget-]");
+  if (path.includes("/app/")) {
+    // The profile menu opens and closes cleanly on every portal page.
+    await page.getByTestId("profile-menu").click();
+    await page.getByRole("menu").waitFor({ timeout: 5_000 }).catch(() => {});
+    await page.keyboard.press("Escape");
+  }
+  if (path === "/app/employee/documents") {
     const get = page.getByRole("button", { name: "Get it now" }).first();
     if (await get.count()) {
       await get.click();
@@ -139,7 +174,7 @@ try {
   // Compile every page once before measuring, so dev-mode compile time doesn't cause timeouts.
   if (mode === "dev") for (const p of PAGES) await fetch(BASE + p).catch(() => {});
   browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" });
-  console.log(`Sweeping ${PAGES.length} pages × ${ROLES.length} roles × ${VIEWPORTS.length} sizes in ${mode} mode (${BASE})`);
+  console.log(`Sweeping ${PAGES.length} pages × ${VIEWPORTS.length} sizes in ${mode} mode (${BASE})`);
   await sweep(browser);
 } catch (e) {
   fail("sweep", e instanceof Error ? e.message : String(e));
@@ -153,4 +188,4 @@ if (failures.length) {
   for (const f of failures) console.error("  " + f);
   process.exit(1);
 }
-console.log(`OK: ${PAGES.length * ROLES.length * VIEWPORTS.length} page views, no console errors, React warnings, page errors or overflow.`);
+console.log(`OK: ${PAGES.length * VIEWPORTS.length} page views${only ? "" : ` + ${Object.keys(LEGACY).length * VIEWPORTS.length} redirects`}, no console errors, React warnings, page errors, agent names for employees/managers, or overflow.`);

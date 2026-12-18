@@ -1,15 +1,16 @@
 "use client";
 // Manager Monday brief: computed live from fixed rules for the signed-in manager only, with one-click actions.
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { BRIEF_RULES, addOneOnOneTopic, mondayBrief, type BriefTopic } from "@/lib/brief/monday";
 import { dateRange, dateTime, shortDate } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
-import { dispatch, setSession } from "@/lib/store/store";
+import { dispatch } from "@/lib/store/store";
 import { decideExpense, decideRegularisation, inr } from "@/lib/workforce";
 import { SERIES } from "../charts";
 import { toast } from "../Toaster";
 import { Badge, Button, Card, EmptyState, PageHeader, Tip } from "../ui";
 import { DecisionPanel } from "../workflow";
+import { SwitchPortal } from "@/components/portal/SwitchPortal";
 
 const RULE_TEXT: Record<BriefTopic["rule"], string> = {
   late: `Late ${BRIEF_RULES.lateTimes}+ times in the last ${BRIEF_RULES.lookbackWorkingDays} working days`,
@@ -26,9 +27,7 @@ export function BriefPage() {
     return (
       <EmptyState>
         The Monday brief is for managers.{" "}
-        <button type="button" className="text-indigo-700 underline" onClick={() => setSession({ role: "manager" })}>
-          Switch to Manager
-        </button>
+        <SwitchPortal portal="manager" to="/brief" />
       </EmptyState>
     );
   const now = ctx().now;
@@ -54,7 +53,7 @@ export function BriefPage() {
         help="Built from fixed rules over data you can already see. Nothing here scores or predicts people; every suggestion shows why it appeared. Only you see your brief; the agent board gets counts only."
       />
       <p className="mb-4 text-xs text-slate-500" data-testid="brief-delivered">
-        {delivered ? `Delivered by the Analyst agent on ${dateTime(delivered.ts)}. Always up to date: it recalculates when anything changes.` : "Not delivered yet this week (Office → Scenario 7 delivers it). It is always up to date here."}
+        {delivered ? `Delivered automatically on ${dateTime(delivered.ts)}. Always up to date: it recalculates when anything changes.` : "Not delivered yet this week (Office → Scenario 7 delivers it). It is always up to date here."}
       </p>
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title={`Off in the next 7 days (${b.off.length})`}>

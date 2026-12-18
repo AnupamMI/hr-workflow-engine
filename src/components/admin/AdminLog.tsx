@@ -2,9 +2,9 @@
 // Global activity log for Admin: every action on every request, newest first, with status changes.
 import { useState } from "react";
 import { useCurrent } from "@/lib/store/hooks";
-import { setSession } from "@/lib/store/store";
 import { Card, EmptyState, PageHeader, cx, inputClass } from "../ui";
 import { ActivityLog } from "../workflow";
+import { SwitchPortal } from "@/components/portal/SwitchPortal";
 
 const PAGE = 100;
 
@@ -18,9 +18,7 @@ export function AdminLog() {
     return (
       <EmptyState>
         The activity log is for Admin.{" "}
-        <button type="button" className="text-indigo-700 underline" onClick={() => setSession({ role: "admin" })}>
-          Switch to Admin
-        </button>
+        <SwitchPortal portal="admin" to="/admin/log" />
       </EmptyState>
     );
   }

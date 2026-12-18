@@ -1,6 +1,6 @@
 "use client";
 // In-app notifications for whoever is using the app: step changes, new tasks and overdue reminders.
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/components/AppLink";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { markNotificationsRead, notificationsFor, type AppNotification } from "@/lib/engine";
@@ -19,7 +19,7 @@ const KIND_TONE: Record<AppNotification["kind"], string> = {
 export function NotificationBell() {
   const state = useAppState();
   const session = useSession();
-  const router = useRouter();
+  const router = useAppRouter();
   const to = notificationRecipient(session);
   const items = notificationsFor(state, to);
   const unread = items.filter((n) => !n.read).length;

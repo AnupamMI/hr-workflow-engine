@@ -1,6 +1,6 @@
 "use client";
 // On-screen letter (same parts as the PDF) + Download PDF + a dialog to view an issued document.
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useEffect, useRef, useState } from "react";
 import { LETTER_ISSUER, letterParts, type AppState, type IssuedDocument, type LetterParts } from "@/lib/engine";
 import { downloadLetterPdf } from "@/lib/pdf";

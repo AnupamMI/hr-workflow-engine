@@ -1,20 +1,24 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { WhyButton } from "./WhyTrace";
 import { metricTrace } from "@/lib/why/trace";
-import { awaitingPerson, computeMetrics, countedRequests, formatDuration, groupQueue, nextTask, queueFor, type AppState, type HRRequest, type QueueGroupKey } from "@/lib/engine";
-import { TYPE_LABELS, dateTime, requestSummary } from "@/lib/format";
+import { addDays, awaitingPerson, computeMetrics, dateOf, countedRequests, formatDuration, groupQueue, nextTask, queueFor, type AppState, type HRRequest, type QueueGroupKey } from "@/lib/engine";
+import { TYPE_LABELS, dateRange, dateTime, requestSummary, shortDate } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
 import { nowISO } from "@/lib/store/store";
 import { EmployeeDashboard } from "./employee/Dashboard";
 import { RequestList } from "./RequestList";
-import { AgentSettings } from "./admin/AgentSettings";
-import { SlaSettings } from "./admin/SlaSettings";
 import { BarList, Donut, Meter, SERIES, SplitBars } from "./charts";
 import { HoverPop } from "./motion";
 import { CallLink } from "./CallNow";
 import { DecisionPanel } from "./workflow";
-import { Badge, Card, EmptyState, PageHeader, StatusBadge, cx } from "./ui";
+import { Badge, ButtonLink, Card, EmptyState, PageHeader, StatusBadge, cx } from "./ui";
+import { Icon } from "./icons";
+import { FadeIn } from "./motion";
+import { ReviewQueue, reviewQueueOf } from "./office/Office";
+import { mondayBrief } from "@/lib/brief/monday";
+import { complianceCalendar } from "@/lib/compliance/calendar";
+import { detectGaps } from "@/lib/policy/gaps";
 
 export function RoleHome() {
   const { session } = useCurrent();
@@ -94,16 +98,64 @@ function TaskList({ state, requests, empty }: { state: AppState; requests: HRReq
 
 function ManagerHome() {
   const { state, actor } = useCurrent();
+  const now = nowISO();
+  const today = dateOf(now);
   const mine = queueFor(state, actor.id);
   const reports = new Set(state.employees.filter((e) => e.managerId === actor.id).map((e) => e.id));
   const team = state.requests.filter((r) => reports.has(r.employeeId)).slice().reverse().slice(0, 10);
   const decided = state.requests.filter((r) => r.hrDecision && r.hrDecision.by === actor.name).slice().reverse().slice(0, 10);
+  const brief = mondayBrief(state, actor.id, now);
+  const horizon = addDays(today, 30);
+  const off = state.requests
+    .filter((r) => r.type === "leave" && reports.has(r.employeeId) && ["pending_approval", "approved", "completed"].includes(r.status))
+    .map((r) => ({ r, p: r.payload as { startDate: string; endDate: string } }))
+    .filter(({ p }) => p.endDate >= today && p.startDate <= horizon)
+    .sort((x, y) => x.p.startDate.localeCompare(y.p.startDate));
+  const briefCounts = [
+    { label: "off this week", n: brief.off.length },
+    { label: "approvals", n: brief.approvals.length },
+    { label: "expenses", n: brief.expenses.length },
+    { label: "corrections", n: brief.corrections.length },
+    { label: "1:1 topics", n: brief.topics.length },
+  ];
   return (
     <>
-      <PageHeader title="My approvals" subtitle={actor.name} help="Leave from your team that the auto check could not approve. Rejecting needs a comment." />
+      <PageHeader title="Approvals" subtitle={actor.name} help="Only the requests the rules could not decide alone. Each one shows why it needs you. Rejecting needs a comment." />
       <Card title={`Waiting for you · ${mine.length}`} className="mb-4">
-        <TaskList state={state} requests={mine} empty="Nothing waiting for you. Switch to Employee and use “Try: approval” to send one here." />
+        <TaskList state={state} requests={mine} empty="Nothing waiting for you. Everything your team asked for was decided by the rules." />
       </Card>
+      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+        <Card title={`Monday brief · week of ${shortDate(brief.weekOf)}`} action={<ButtonLink href="/brief" size="sm" variant="secondary">Open the brief</ButtonLink>}>
+          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5" data-testid="brief-summary">
+            {briefCounts.map((c) => (
+              <li key={c.label} className="rounded-xl bg-white/60 p-2 text-center ring-1 ring-slate-900/5">
+                <p className="text-xl font-semibold tabular-nums text-slate-900">{c.n}</p>
+                <p className="text-[11px] leading-tight text-slate-500">{c.label}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-slate-500">Built from rules over your team&apos;s records; every suggestion shows why it appeared.</p>
+        </Card>
+        <Card title="Team calendar · next 30 days">
+          {off.length === 0 ? (
+            <EmptyState>Nobody in your team is off in the next 30 days.</EmptyState>
+          ) : (
+            <ul className="space-y-2" data-testid="team-calendar">
+              {off.map(({ r, p }) => (
+                <li key={r.id} className="flex items-center justify-between gap-2 text-sm">
+                  <Link href={`/requests?id=${r.id}`} className="text-slate-800 hover:underline">
+                    {state.employees.find((e) => e.id === r.employeeId)?.name ?? r.employeeId}
+                  </Link>
+                  <span className="text-xs text-slate-500">
+                    {dateRange(p.startDate, p.endDate)}
+                    {r.status === "pending_approval" && " · waiting"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Decided by you">
           <RequestList state={state} requests={decided} showEmployee empty="No decisions yet." />
@@ -118,18 +170,45 @@ function ManagerHome() {
 
 function HRHome() {
   const { state, actor } = useCurrent();
+  const now = nowISO();
   const mine = queueFor(state, actor.id);
   const waiting = state.requests.filter(awaitingPerson);
+  const reviews = reviewQueueOf(state);
+  const overdueFilings = complianceCalendar(state, now).filter((i) => i.status === "overdue").length;
+  const gaps = detectGaps(state).length;
+  const reports = state.agentos.artifacts.filter((a) => a.kind === "candidate_report" && a.status === "human_review").length;
+  const tiles = [
+    { href: "/office", icon: "alert", label: "Review cards", value: reviews.length, hint: "escalated by agents, with votes" },
+    { href: "/hiring", icon: "user-plus", label: "Hiring", value: reports, hint: "reports to sign off" },
+    { href: "/compliance", icon: "shield", label: "Compliance", value: overdueFilings, hint: "overdue items" },
+    { href: "/policy#gaps", icon: "book", label: "Policy gaps", value: gaps, hint: "questions the bot couldn't answer" },
+    { href: "/workforce", icon: "team", label: "Workforce", value: waiting.length, hint: "requests waiting on a person" },
+  ];
   return (
     <>
-      <PageHeader
-        title="My tasks"
-        subtitle={actor.name}
-        help="Approved leave to record (Finish updates the balance and notifies everyone), plus approvals. HR can act on anyone's behalf."
-      />
+      <PageHeader title="Today" subtitle={actor.name} help="Your tasks first, then the cases agents escalated with their votes and reasons. HR can act on anyone's behalf." />
+      <section aria-label="Shortcuts" className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="hr-tiles">
+        {tiles.map((t, i) => (
+          <FadeIn key={t.label} i={i} className={i === tiles.length - 1 ? "col-span-2 sm:col-span-1" : undefined}>
+            <Link href={t.href} className="glass-card lift group flex h-full flex-col gap-1 p-3.5 outline-none focus-visible:ring-2 focus-visible:ring-violet-500">
+              <span className="flex items-center justify-between">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-violet-500/10 text-violet-700 transition-transform group-hover:scale-110">
+                  <Icon name={t.icon} className="h-4 w-4" />
+                </span>
+                <span className={cx("text-xl font-semibold tabular-nums", t.value ? "text-slate-900" : "text-slate-400")}>{t.value}</span>
+              </span>
+              <span className="text-sm font-semibold text-slate-900">{t.label}</span>
+              <span className="text-xs text-slate-500">{t.hint}</span>
+            </Link>
+          </FadeIn>
+        ))}
+      </section>
       <Card title={`Assigned to you · ${mine.length}`} className="mb-4">
         <TaskList state={state} requests={mine} empty="Nothing assigned to you right now." />
       </Card>
+      <div className="mb-4">
+        <ReviewQueue queue={reviews} role="hr" />
+      </div>
       <Card title={`Everything waiting on a person · ${waiting.length}`}>
         <TaskList state={state} requests={waiting.filter((r) => r.assignee?.id !== actor.id)} empty="Nothing else is waiting." />
       </Card>
@@ -237,8 +316,6 @@ function AdminHome() {
           </div>
         </Card>
       </div>
-      <SlaSettings />
-      <AgentSettings />
     </>
   );
 }

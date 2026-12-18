@@ -1,7 +1,7 @@
 "use client";
 // Browser-side demo store: the engine state and the session (role + who you are) live in localStorage.
 // Components read them with useSyncExternalStore; every change goes through an engine command.
-import { useSyncExternalStore } from "react";
+import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import { agentTick, publishExternal } from "@/lib/agents/external";
 import { runScenario, runScenarioStep, scenarioById } from "@/lib/agents/scenarios";
 import { advanceClock, createSeedState, loadState, simulateEvents, type Actor, type AppState } from "@/lib/engine";
@@ -9,7 +9,8 @@ import { advanceClock, createSeedState, loadState, simulateEvents, type Actor, t
 const STATE_KEY = "hr-demo:state";
 const SESSION_KEY = "hr-demo:session";
 
-export type Role = "employee" | "manager" | "hr" | "admin";
+/** Portals. "platform" is the engineering console (system health, event board, API); it acts like Admin for data. */
+export type Role = "employee" | "manager" | "hr" | "admin" | "platform";
 
 export interface Session {
   role: Role;
@@ -114,7 +115,7 @@ const stateStore = createStore<AppState>(STATE_KEY, (raw) => {
 function isSession(v: unknown): v is Session {
   if (typeof v !== "object" || v === null) return false;
   const s = v as Session;
-  return ["employee", "manager", "hr", "admin"].includes(s.role) && typeof s.employeeId === "string" && typeof s.hrId === "string";
+  return ["employee", "manager", "hr", "admin", "platform"].includes(s.role) && typeof s.employeeId === "string" && typeof s.hrId === "string";
 }
 
 const sessionStore = createStore<Session>(SESSION_KEY, (raw) => {
@@ -139,8 +140,13 @@ export function useAppState(): AppState {
   return useSyncExternalStore(stateStore.subscribe, stateStore.get, browserOnly);
 }
 
+/** Inside a portal (/app/<portal>) the URL decides the role; PortalRoleProvider also saves it to the session. */
+export const PortalRoleContext = createContext<Role | null>(null);
+
 export function useSession(): Session {
-  return useSyncExternalStore(sessionStore.subscribe, sessionStore.get, browserOnly);
+  const stored = useSyncExternalStore(sessionStore.subscribe, sessionStore.get, browserOnly);
+  const portalRole = useContext(PortalRoleContext);
+  return useMemo(() => (portalRole && stored.role !== portalRole ? { ...stored, role: portalRole } : stored), [stored, portalRole]);
 }
 
 /** Current state, for event handlers (components should use useAppState). */
@@ -235,6 +241,7 @@ export function simulate(count = 20): number {
 /** The engine actor for whoever is using the app right now. */
 export function currentActor(state: AppState, session: Session): Actor {
   if (session.role === "admin") return { type: "admin", id: "admin", name: "Admin" };
+  if (session.role === "platform") return { type: "admin", id: "platform", name: "Platform engineer" };
   const id = session.role === "hr" ? session.hrId : session.role === "manager" ? session.managerId : session.employeeId;
   const e = state.employees.find((x) => x.id === id);
   return { type: session.role, id, name: e?.name ?? id };
@@ -243,6 +250,6 @@ export function currentActor(state: AppState, session: Session): Actor {
 
 /** Whose notifications the current user sees: their employee id, or "admin". */
 export function notificationRecipient(session: Session): string {
-  if (session.role === "admin") return "admin";
+  if (session.role === "admin" || session.role === "platform") return "admin";
   return session.role === "hr" ? session.hrId : session.role === "manager" ? session.managerId : session.employeeId;
 }

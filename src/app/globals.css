@@ -85,3 +85,11 @@ html,
 body {
   overflow-x: clip;
 }
+
+/* Horizontal strips that scroll without showing a bar (portal nav on narrow desktops). */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

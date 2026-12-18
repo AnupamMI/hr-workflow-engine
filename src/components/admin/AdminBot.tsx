@@ -2,11 +2,12 @@
 import { useState } from "react";
 import { computeBotMetrics, formatDuration, removeSensitiveTopic, saveSensitiveTopic, updateFaq, type FaqEntry, type SensitiveTopic } from "@/lib/engine";
 import { useCurrent } from "@/lib/store/hooks";
-import { dispatch, setSession } from "@/lib/store/store";
+import { dispatch } from "@/lib/store/store";
 import { confirmAction } from "../ConfirmDialog";
 import { faqFormSchema, topicFormSchema, validate, type FieldErrors } from "@/lib/validation";
 import { toast } from "../Toaster";
 import { Badge, Button, Card, EmptyState, Field, PageHeader, SimulatedTag, cx, fieldA11y, inputClass, invalidClass } from "../ui";
+import { SwitchPortal } from "@/components/portal/SwitchPortal";
 
 export function AdminBot() {
   const { state, session } = useCurrent();
@@ -16,9 +17,7 @@ export function AdminBot() {
         <PageHeader title="Help bot settings" />
         <EmptyState>
           This page is for Admin.{" "}
-          <button type="button" className="text-indigo-700 underline" onClick={() => setSession({ role: "admin" })}>
-            Switch to Admin
-          </button>
+          <SwitchPortal portal="admin" to="/admin/bot" />
         </EmptyState>
       </>
     );

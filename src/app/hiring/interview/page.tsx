@@ -1,13 +1,11 @@
-import type { Metadata } from "next";
+// Moved: forwards to the same page inside a portal (see lib/portals.ts).
 import { ClientArea } from "@/components/ClientArea";
-import { InterviewRoom } from "@/components/hiring/InterviewRoom";
-
-export const metadata: Metadata = { title: "Interview" };
+import { LegacyRedirect } from "@/components/portal/LegacyRedirect";
 
 export default function Page() {
   return (
     <ClientArea>
-      <InterviewRoom />
+      <LegacyRedirect from="/hiring/interview" />
     </ClientArea>
   );
 }

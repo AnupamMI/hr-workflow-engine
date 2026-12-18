@@ -1,16 +1,17 @@
 "use client";
 // HR / Admin: what to sort out before payroll (attendance), plus staffing and finance cards (Phase 7b/7c).
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { LATE_FLAG_COUNT } from "@/data/workforce";
 import { dateOf } from "@/lib/engine/dates";
 import { useCurrent } from "@/lib/store/hooks";
-import { dispatch, setSession } from "@/lib/store/store";
+import { dispatch } from "@/lib/store/store";
 import { attendanceAnomalies, decideRegularisation, lastWorkingDays, type AnomalyKind } from "@/lib/workforce";
 import { toast } from "../Toaster";
 import { Badge, Button, Card, EmptyState, PageHeader, Tip } from "../ui";
 import { PRIVACY_NOTE } from "./AttendancePage";
 import { StaffingCard } from "./StaffingCard";
 import { FinanceCard } from "./FinanceCard";
+import { SwitchPortal } from "@/components/portal/SwitchPortal";
 
 const KIND_LABEL: Record<AnomalyKind, string> = { missing: "No check-in, no leave", outside: "Outside the site", late: "Late repeatedly", identity: "Same-person check failed" };
 const KIND_TONE: Record<AnomalyKind, "red" | "amber"> = { missing: "red", outside: "amber", late: "amber", identity: "red" };
@@ -21,9 +22,7 @@ export function WorkforcePage() {
     return (
       <EmptyState>
         Workforce is for HR and Admin.{" "}
-        <button type="button" className="text-indigo-700 underline" onClick={() => setSession({ role: "hr" })}>
-          Switch to HR
-        </button>
+        <SwitchPortal portal="hr" to="/workforce" />
       </EmptyState>
     );
   }

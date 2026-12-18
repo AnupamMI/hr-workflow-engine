@@ -1,13 +1,11 @@
-import type { Metadata } from "next";
+// Moved: forwards to the same page inside a portal (see lib/portals.ts).
 import { ClientArea } from "@/components/ClientArea";
-import { PolicyStudio } from "@/components/policy/PolicyStudio";
-
-export const metadata: Metadata = { title: "Policy" };
+import { LegacyRedirect } from "@/components/portal/LegacyRedirect";
 
 export default function Page() {
   return (
     <ClientArea>
-      <PolicyStudio />
+      <LegacyRedirect from="/policy" />
     </ClientArea>
   );
 }

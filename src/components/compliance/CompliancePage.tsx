@@ -5,12 +5,13 @@ import { COMPLIANCE_NOTE } from "@/data/compliance";
 import { addDays, dateOf } from "@/lib/engine/dates";
 import { auditPackHtml, buildAuditPack } from "@/lib/compliance/auditPack";
 import { acknowledgePolicy, complianceCalendar, markComplianceDone, missingAcknowledgements, type ItemStatus } from "@/lib/compliance/calendar";
-import { activeVersion } from "@/lib/policy/versions";
+import { POLICY_FIELDS, activeVersion, getPath } from "@/lib/policy/versions";
 import { shortDate } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
-import { dispatch, raiseAgentEvent, setSession } from "@/lib/store/store";
+import { dispatch, raiseAgentEvent } from "@/lib/store/store";
 import { toast } from "../Toaster";
 import { Badge, Button, Card, EmptyState, Field, PageHeader, SimulatedTag, inputClass } from "../ui";
+import { SwitchPortal } from "@/components/portal/SwitchPortal";
 
 const TONE: Record<ItemStatus, "red" | "amber" | "neutral" | "green"> = { overdue: "red", due_soon: "amber", upcoming: "neutral", done: "green" };
 const LABEL: Record<ItemStatus, string> = { overdue: "overdue", due_soon: "due soon", upcoming: "upcoming", done: "done" };
@@ -37,9 +38,7 @@ export function CompliancePage() {
     return (
       <EmptyState>
         Compliance is for HR and Admin.{" "}
-        <button type="button" className="text-indigo-700 underline" onClick={() => setSession({ role: "hr" })}>
-          Switch to HR
-        </button>
+        <SwitchPortal portal="hr" to="/compliance" />
       </EmptyState>
     );
   const items = complianceCalendar(state, now);
@@ -165,8 +164,21 @@ export function AcknowledgeCard() {
   return (
     <Card title={`Please acknowledge HR policy ${v.id}`} className="mb-6 ring-2 ring-indigo-200">
       <p className="mb-2 text-sm text-slate-700">
-        Confirm you have read the current policy (leave limits, notice, documents). See it under <em>How it works</em>.
+        Confirm you have read the current policy (leave limits, notice, documents).
       </p>
+      <details className="mb-3 text-sm text-slate-700">
+        <summary className="cursor-pointer font-medium text-indigo-700">Read the main terms</summary>
+        <ul className="mt-2 list-disc space-y-0.5 pl-5" data-testid="policy-terms">
+          {POLICY_FIELDS.slice(0, 5).map((f) => {
+            const value = getPath(v.rules, f.path);
+            return (
+              <li key={f.path}>
+                {f.label}: <strong>{typeof value === "boolean" ? (value ? "yes" : "no") : `${value}${f.unit ? ` ${f.unit}` : ""}`}</strong>
+              </li>
+            );
+          })}
+        </ul>
+      </details>
       <Button
         size="sm"
         onClick={() => {

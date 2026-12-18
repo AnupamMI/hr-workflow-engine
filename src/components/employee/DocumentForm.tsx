@@ -1,6 +1,6 @@
 "use client";
 // One-click documents: pick a letter, it is filled from your record and shown at once (or sent to HR first).
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { DOCUMENT_INFO, DOCUMENT_TYPES, evaluateDocument, letterParts, submitDocument, type DocumentType } from "@/lib/engine";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import type { ComponentProps, ReactNode } from "react";
 import type { RequestStatus } from "@/lib/engine";
 import { STATUS_LABELS } from "@/lib/format";
@@ -94,7 +94,7 @@ export function StatusBadge({ status, humanTouched }: { status: RequestStatus; h
   return (
     <Badge tone={STATUS_TONE[status]}>
       {STATUS_LABELS[status]}
-      {status === "completed" && humanTouched === false && <span className="font-normal opacity-80">· no-touch</span>}
+      {(status === "completed" || status === "approved") && humanTouched === false && <span className="font-normal opacity-80">automatically</span>}
     </Badge>
   );
 }

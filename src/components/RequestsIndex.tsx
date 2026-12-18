@@ -12,6 +12,7 @@ const SCOPE = {
   manager: "Your requests and your team's",
   hr: "Everyone's requests",
   admin: "Everyone's requests",
+  platform: "Everyone's requests",
 } as const;
 
 /** /requests with no id: the requests this role may see, filterable by status and type. */

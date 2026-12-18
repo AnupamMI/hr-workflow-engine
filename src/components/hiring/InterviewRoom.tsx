@@ -1,7 +1,8 @@
 "use client";
 // Text interview (the candidate's screen in this demo). 5 questions from claimed skills, adaptive follow-ups,
 // scored afterwards on the visible rubric. Answers can be typed or spoken (browser speech; transcript only).
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useAppRouter } from "@/components/AppLink";
 import { VOICE_LABEL, type VoiceLang } from "@/lib/voice";
 import { LangSelect, MicButton } from "../MicButton";
 import { useState, type FormEvent } from "react";
@@ -14,7 +15,7 @@ import { HiringGate, NoFaceNote } from "./HiringBoard";
 
 export function InterviewRoom() {
   const id = useSearchParams().get("c") ?? "";
-  const router = useRouter();
+  const router = useAppRouter();
   const c = candidateById(id);
   const job = JOBS[0]!;
   const plan = c ? planInterview(job, c) : [];

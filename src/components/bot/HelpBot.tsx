@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
@@ -28,11 +28,15 @@ import { Badge, Button, SimulatedTag, StatusBadge, cx } from "../ui";
 /** How long the "typing…" dots show. Replies are computed instantly; this only makes the exchange readable. */
 const TYPING_MS = 450;
 
-/** Floating "Help" button + chat panel, on every Employee page. */
+/** Window event that opens the assistant panel (see openAssistant). */
+export const OPEN_ASSISTANT_EVENT = "pravah:open-assistant";
+export const openAssistant = () => window.dispatchEvent(new Event(OPEN_ASSISTANT_EVENT));
+
+/** Floating "Assistant" button + chat panel, on every Employee portal page. */
 export function HelpBot() {
   const { session } = useCurrent();
   const pathname = usePathname();
-  if (session.role !== "employee" || pathname.startsWith("/how")) return null;
+  if (session.role !== "employee" || !pathname.startsWith("/app/employee")) return null;
   return <HelpBotInner key={session.employeeId} />;
 }
 
@@ -63,6 +67,17 @@ function HelpBotInner() {
     buttonRef.current?.focus();
   };
 
+  // "Ask the assistant" buttons elsewhere in the Employee portal open this panel.
+  const openRef = useRef(openChat);
+  useEffect(() => {
+    openRef.current = openChat;
+  });
+  useEffect(() => {
+    const onOpen = () => openRef.current();
+    window.addEventListener(OPEN_ASSISTANT_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_ASSISTANT_EVENT, onOpen);
+  }, []);
+
   return (
     <>
       {!open && (
@@ -72,9 +87,10 @@ function HelpBotInner() {
           onClick={openChat}
           aria-expanded={false}
           aria-controls={panelId}
-          className="fixed right-4 bottom-4 z-40 inline-flex items-center gap-2 rounded-full bg-indigo-600 px-5 py-3 text-base font-semibold text-white shadow-lg hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:right-6 sm:bottom-6"
+          className="fixed right-4 bottom-24 z-40 inline-flex items-center gap-2 rounded-full bg-indigo-600 px-3.5 py-3 md:px-5 text-base font-semibold text-white shadow-lg hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:right-6 md:bottom-6"
         >
-          <span aria-hidden>💬</span> Help
+          <span aria-hidden>💬</span>
+          <span className="sr-only md:not-sr-only">Assistant</span>
           {unread > 0 && (
             <span className="rounded-full bg-white px-1.5 text-xs font-bold text-indigo-700" aria-label={`${unread} new repl${unread === 1 ? "y" : "ies"}`}>
               {unread}

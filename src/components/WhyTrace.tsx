@@ -1,7 +1,7 @@
 "use client";
 // Extra B4: a "Why?" button next to a number. Opens the trace: formula, every record it comes from (linked), the rule
 // and policy version, and whether the parts add up to the number shown.
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useEffect, useRef, useState } from "react";
 import type { Trace, TraceStep } from "@/lib/why/trace";
 import { BodyPortal } from "./BodyPortal";

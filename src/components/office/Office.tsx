@@ -1,7 +1,7 @@
 "use client";
 // The Agent Office: who is working, what they say to each other, how they vote, what needs a person, and a
 // replay of any incident from the hash-chained board. For HR and Admin (agent messages can name employees).
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { verifyChain } from "@/lib/agents/board";
@@ -11,7 +11,7 @@ import { SCENARIOS, type Scenario } from "@/lib/agents/scenarios";
 import type { AgentEvent, Artifact, Ballot } from "@/lib/agents/types";
 import { dateTime } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
-import { nextScenarioRunId, raiseAgentEvent, runScenarioStepNow, setSession } from "@/lib/store/store";
+import { nextScenarioRunId, raiseAgentEvent, runScenarioStepNow } from "@/lib/store/store";
 import { Meter, SERIES } from "../charts";
 import { toast } from "../Toaster";
 import { Badge, Button, Card, EmptyState, PageHeader, SimulatedTag, cx, inputClass } from "../ui";
@@ -20,8 +20,14 @@ import { RedTeamCard } from "./RedTeamCard";
 import { WhyButton } from "../WhyTrace";
 import { metricTrace } from "@/lib/why/trace";
 import { VoteBars } from "./VoteBars";
+import { SwitchPortal } from "@/components/portal/SwitchPortal";
 
 const agentById = (id: string) => ROSTER.find((a) => a.id === id);
+
+/** Artifacts waiting for a person: escalation cards, candidate reports, document checks, policy gaps. */
+export function reviewQueueOf(state: { agentos: { artifacts: Artifact[] } }): Artifact[] {
+  return state.agentos.artifacts.filter((a) => a.status === "human_review" && ["escalation", "candidate_report", "doc_check", "policy_gap"].includes(a.kind));
+}
 const STEP_MS = 1100;
 
 /** Agent ids that did something in these events. */
@@ -50,13 +56,11 @@ export function Office() {
   const lit = activeAgents(runEvents);
   const hot = activeAgents(stepEvents);
 
-  if (session.role !== "hr" && session.role !== "admin") {
+  if (session.role !== "admin") {
     return (
       <EmptyState>
-        The Agent Office is for HR and Admin.{" "}
-        <button type="button" className="text-indigo-700 underline" onClick={() => setSession({ role: "hr" })}>
-          Switch to HR
-        </button>
+        The full Agent Office is in the Admin portal (HR sees review cards under Reviews).{" "}
+        <SwitchPortal portal="admin" to="/office" />
       </EmptyState>
     );
   }
@@ -75,7 +79,7 @@ export function Office() {
   };
 
   const ballots: Ballot[] = run ? os.ballots.filter((b) => os.events.findIndex((e) => e.type === "vote.opened" && e.payload.ballotId === b.id) >= run.since) : os.ballots.slice(-4);
-  const queue = os.artifacts.filter((a) => a.status === "human_review" && ["escalation", "candidate_report", "doc_check", "policy_gap"].includes(a.kind));
+  const queue = reviewQueueOf(state);
   const metrics = agentMetrics(state);
 
   return (
@@ -200,7 +204,7 @@ function ScenarioPanel({ run, scenario, onRun }: { run: { step: number } | null;
   );
 }
 
-function ReviewQueue({ queue, role }: { queue: Artifact[]; role: string }) {
+export function ReviewQueue({ queue, role }: { queue: Artifact[]; role: string }) {
   return (
     <Card title={`Needs a person (${queue.length})`}>
       {!queue.length ? (
@@ -297,7 +301,7 @@ function PipelineCard({ a }: { a: Artifact }) {
 
 type FeedItem = { key: string; ts: string; incidentId: string; agents: string[]; kind: "message" | "action" | "vote"; text: string; tags?: string[]; tone?: string };
 
-function Feed({ agentFilter, setAgentFilter, incidentFilter, setIncidentFilter }: { agentFilter: string; setAgentFilter: (v: string) => void; incidentFilter: string; setIncidentFilter: (v: string) => void }) {
+export function Feed({ agentFilter, setAgentFilter, incidentFilter, setIncidentFilter }: { agentFilter: string; setAgentFilter: (v: string) => void; incidentFilter: string; setIncidentFilter: (v: string) => void }) {
   const { state } = useCurrent();
   const os = state.agentos;
   const items: FeedItem[] = [
@@ -371,7 +375,7 @@ function Feed({ agentFilter, setAgentFilter, incidentFilter, setIncidentFilter }
   );
 }
 
-function Replay() {
+export function Replay() {
   const { state } = useCurrent();
   const os = state.agentos;
   const incidents = useMemo(() => [...new Set(os.events.filter((e) => !e.incidentId.startsWith("INC-general")).map((e) => e.incidentId))].reverse(), [os.events]);

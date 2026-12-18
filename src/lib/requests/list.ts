@@ -1,9 +1,9 @@
 // Which requests a role may list on /requests, and the status/type filter.
 import type { AppState, HRRequest, RequestStatus, RequestType } from "@/lib/engine";
 
-export type ListRole = "employee" | "manager" | "hr" | "admin";
+export type ListRole = "employee" | "manager" | "hr" | "admin" | "platform";
 
-/** Employee: own requests. Manager: own + direct reports'. HR and Admin: everyone's. Newest first. */
+/** Employee: own requests. Manager: own + direct reports'. HR, Admin and Platform: everyone's. Newest first. */
 export function requestsVisibleTo(state: AppState, role: ListRole, actorId: string): HRRequest[] {
   let list = state.requests;
   if (role === "employee") list = list.filter((r) => r.employeeId === actorId);

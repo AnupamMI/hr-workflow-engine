@@ -1,7 +1,7 @@
 "use client";
 // Candidate report: strengths, gaps, quoted evidence, flags, scores and the Chief's RECOMMENDATION.
 // HR decides (Shortlist / Reject / Need more info); the candidate can ask for a human review. All logged.
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { SIGN_OFF_LABELS, type CriterionScore, type SignOffDecision, type VerifyFlag } from "@/lib/agents/pipeline";

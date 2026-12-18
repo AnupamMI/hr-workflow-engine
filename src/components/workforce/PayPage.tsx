@@ -7,10 +7,11 @@ import { payLineTrace } from "@/lib/why/trace";
 import { EXPENSE_AUTO_LIMIT, EXPENSE_AUTO_MAX_AGE_DAYS, EXPENSE_CATEGORIES } from "@/data/workforce";
 import { addDays, dateOf } from "@/lib/engine/dates";
 import { useCurrent } from "@/lib/store/hooks";
-import { dispatch, setSession } from "@/lib/store/store";
+import { dispatch } from "@/lib/store/store";
 import { decideExpense, inr, payslip, prevMonth, submitExpense, whyPayChanged, type Expense, type ExpenseCategory } from "@/lib/workforce";
 import { toast } from "../Toaster";
 import { Badge, Button, Card, EmptyState, Field, PageHeader, SimulatedTag, inputClass } from "../ui";
+import { SwitchPortal } from "@/components/portal/SwitchPortal";
 
 export const EXPENSE_STATUS: Record<Expense["status"], { label: string; tone: "green" | "amber" | "red" }> = {
   approved: { label: "approved", tone: "green" },
@@ -26,9 +27,7 @@ export function PayPage() {
   return (
     <EmptyState>
       Pay &amp; expenses is for employees and managers. Finance decisions are under Workforce.{" "}
-      <button type="button" className="text-indigo-700 underline" onClick={() => setSession({ role: "employee" })}>
-        Switch to Employee
-      </button>
+      <SwitchPortal portal="employee" to="/pay" />
     </EmptyState>
   );
 }

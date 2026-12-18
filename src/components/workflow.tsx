@@ -1,7 +1,7 @@
 "use client";
 // The official lifecycle on screen: status stepper, steps with owner + due date, "Next task", the approve /
 // reject / record controls, and the per-request activity log.
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useState, type FormEvent } from "react";
 import {
   STATUS_NAMES,
@@ -22,6 +22,8 @@ import { dispatch, nowISO } from "@/lib/store/store";
 import { decisionSchema, validate } from "@/lib/validation";
 import { toast } from "./Toaster";
 import { Badge, Button, Card, FieldError, StatusBadge, cx, fieldA11y, inputClass, invalidClass } from "./ui";
+import { usePathname } from "next/navigation";
+import { actorForViewer, portalOf } from "@/lib/portals";
 
 /** Submitted → Pending Approval → Approved / Rejected → Completed, with the current one highlighted. */
 export function StatusStepper({ request: r }: { request: HRRequest }) {
@@ -253,6 +255,8 @@ export function DecisionPanel({ request: r, compact = false, onDone }: { request
 
 /** Who did what, with the status change, time and comment. */
 export function ActivityLog({ state, entries, showRequest = false }: { state: AppState; entries: AuditEntry[]; showRequest?: boolean }) {
+  const portal = portalOf(usePathname() ?? "");
+  const who = (e: AuditEntry) => actorForViewer(e.actor, portal);
   if (!entries.length) return <p className="text-sm text-slate-500">No activity yet.</p>;
   return (
     <>
@@ -265,7 +269,7 @@ export function ActivityLog({ state, entries, showRequest = false }: { state: Ap
               <span className="text-xs tabular-nums text-slate-500">{dateTime(a.at)}</span>
             </div>
             <p className="text-xs text-slate-600">
-              {a.actor.name} ({a.actor.type})
+              {who(a).name} ({who(a).type})
               {showRequest && a.requestId && (
                 <>
                   {" · "}
@@ -315,8 +319,8 @@ export function ActivityLog({ state, entries, showRequest = false }: { state: Ap
                   </td>
                 )}
                 <td className="whitespace-nowrap px-2 py-2 text-slate-800">
-                  {a.actor.name}
-                  <span className="block text-xs text-slate-500">{a.actor.type}</span>
+                  {who(a).name}
+                  <span className="block text-xs text-slate-500">{who(a).type}</span>
                 </td>
                 <td className="px-2 py-2 text-slate-800">{a.action}</td>
                 <td className="whitespace-nowrap px-2 py-2">

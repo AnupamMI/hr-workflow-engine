@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useState } from "react";
 import { addDays, availableBalances, completeTask, dateOf, queueFor, requestsFor, tasksFor, teamCalendar, type LeaveType } from "@/lib/engine";
 import { DOCUMENT_LABELS, LEAVE_TYPE_LABELS, dateRange, dateTime, shortDate } from "@/lib/format";
@@ -13,7 +13,10 @@ import { WhyButton } from "../WhyTrace";
 import { balanceTrace } from "@/lib/why/trace";
 import { HoverPop, PopRow } from "../motion";
 import { toast } from "../Toaster";
-import { Badge, Button, ButtonLink, Card, EmptyState, PageHeader } from "../ui";
+import { Badge, Button, Card, EmptyState, PageHeader } from "../ui";
+import { openAssistant } from "../bot/HelpBot";
+import { Icon } from "../icons";
+import { FadeIn } from "../motion";
 import { AcknowledgeCard } from "../compliance/CompliancePage";
 
 export function EmployeeDashboard() {
@@ -50,14 +53,9 @@ export function EmployeeDashboard() {
             {me.status === "notice" && me.lastDay && <> · <Badge tone="amber">Last day {shortDate(me.lastDay)}</Badge></>}
           </>
         }
-        actions={
-          <>
-            <ButtonLink href="/employee/leave">Apply leave</ButtonLink>
-            <ButtonLink href="/employee/document" variant="secondary">Get a document</ButtonLink>
-            <ButtonLink href="/employee/ask" variant="secondary">Ask HR</ButtonLink>
-          </>
-        }
       />
+
+      <QuickActions />
 
       <AcknowledgeCard />
 
@@ -131,7 +129,7 @@ export function EmployeeDashboard() {
                     <div>
                       <p className={t.status === "done" ? "text-sm text-slate-400 line-through" : "text-sm text-slate-800"}>{t.title}</p>
                       <p className="text-xs text-slate-500">
-                        {t.status === "done" ? `Done ${dateTime(t.doneAt!)}` : t.dueDate ? `Due ${shortDate(t.dueDate)}` : "Due: Not specified"} · from {t.requestId || "an agent"}
+                        {t.status === "done" ? `Done ${dateTime(t.doneAt!)}` : t.dueDate ? `Due ${shortDate(t.dueDate)}` : "Due: Not specified"} · from {t.requestId || "HR"}
                       </p>
                     </div>
                     {t.status === "open" && (
@@ -207,5 +205,50 @@ export function EmployeeDashboard() {
         </div>
       </div>
     </>
+  );
+}
+
+const QUICK = [
+  { href: "/employee/leave", label: "Apply leave", hint: "Verdict in seconds", icon: "calendar" },
+  { href: "/employee/document", label: "Get a document", hint: "Letters in one click", icon: "doc" },
+  { href: "/attendance", label: "Check in", hint: "At your site", icon: "pin" },
+  { href: "/pay", label: "My pay", hint: "With “Why?”", icon: "wallet" },
+];
+
+/** Big buttons for the things employees do most, plus the assistant (chat or voice). */
+function QuickActions() {
+  return (
+    <section aria-label="Quick actions" className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="quick-actions">
+      {QUICK.map((q, i) => (
+        <FadeIn key={q.href} i={i}>
+          <Link href={q.href} className="glass-card lift group flex h-full flex-col gap-2 p-4 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-500/10 text-indigo-700 transition-transform group-hover:scale-110">
+              <Icon name={q.icon} className="h-5 w-5" />
+            </span>
+            <span className="text-sm font-semibold text-slate-900">{q.label}</span>
+            <span className="text-xs text-slate-500">{q.hint}</span>
+          </Link>
+        </FadeIn>
+      ))}
+      <FadeIn i={QUICK.length} className="col-span-2 sm:col-span-1">
+        <button
+          type="button"
+          onClick={openAssistant}
+          className="lift group flex h-full w-full flex-col gap-2 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 p-4 text-left text-white shadow-lg shadow-indigo-600/25 outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+          data-testid="open-assistant"
+        >
+          <span className="flex gap-1.5">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/20 transition-transform group-hover:scale-110">
+              <Icon name="chat" className="h-5 w-5" />
+            </span>
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/20 transition-transform group-hover:scale-110">
+              <Icon name="mic" className="h-5 w-5" />
+            </span>
+          </span>
+          <span className="text-sm font-semibold">Ask the assistant</span>
+          <span className="text-xs text-white/80">Type or talk · answers about your own data</span>
+        </button>
+      </FadeIn>
+    </section>
   );
 }

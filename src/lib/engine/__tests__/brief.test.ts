@@ -208,7 +208,7 @@ describe("9–10. README and How it works share the diagram", () => {
     const { readFileSync } = await import("node:fs");
     const D = await import("@/data/agentosDocs");
     const readme = readFileSync("README.md", "utf8").replace(/\r\n/g, "\n");
-    const page = readFileSync("src/app/how-it-works/page.tsx", "utf8") + readFileSync("src/components/AgentOSDocs.tsx", "utf8");
+    const page = readFileSync("src/app/(site)/(docs)/how-it-works/page.tsx", "utf8") + readFileSync("src/components/AgentOSDocs.tsx", "utf8");
     const diagrams = { OVERVIEW_MERMAID: "## Architecture", INCIDENT_MERMAID: "## Incident flow", HIRING_MERMAID: "### Hiring pipeline", ARCH_MERMAID: "### Architecture: three layers", ER_CORE_MERMAID: "### Data model", ER_AGENTS_MERMAID: "### Data model", ER_WORKFORCE_MERMAID: "### Data model" } as const;
     for (const [name, heading] of Object.entries(diagrams)) {
       const src = D[name as keyof typeof diagrams];

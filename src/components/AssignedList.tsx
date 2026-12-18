@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import type { AppState, HRRequest } from "@/lib/engine";
 import { TYPE_LABELS, requestSummary } from "@/lib/format";
 import { SlaTimer } from "./Sla";
