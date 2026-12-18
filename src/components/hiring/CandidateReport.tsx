@@ -135,7 +135,7 @@ export function CandidateReport() {
               <ul className="space-y-1 text-sm" data-testid="flags">
                 {r.flags.map((f: VerifyFlag) => (
                   <li key={f.id} className="text-amber-900">
-                    ⚠ {f.text}
+                    {f.text}
                   </li>
                 ))}
               </ul>

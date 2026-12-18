@@ -21,14 +21,14 @@ export function ClientArea({ children, fallback }: { children: ReactNode; fallba
 
 export function PageSkeleton() {
   return (
-    <div className="animate-pulse space-y-4" aria-busy="true" aria-label="Loading">
-      <div className="h-7 w-48 rounded bg-slate-200" />
+    <div className="space-y-4" aria-busy="true" aria-label="Loading">
+      <div className="skeleton h-7 w-48" />
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="h-24 rounded-xl bg-slate-100" />
-        <div className="h-24 rounded-xl bg-slate-100" />
-        <div className="h-24 rounded-xl bg-slate-100" />
+        <div className="skeleton h-24" />
+        <div className="skeleton h-24" />
+        <div className="skeleton h-24" />
       </div>
-      <div className="h-64 rounded-xl bg-slate-100" />
+      <div className="skeleton h-64" />
     </div>
   );
 }

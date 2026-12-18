@@ -233,7 +233,7 @@ function ChatPanel({ id, conv, onClose, onNewChat }: { id: string; conv: Convers
         {typingFrom !== null && (
           <div className="flex items-center gap-1 px-2" aria-label="Help bot is typing">
             {[0, 1, 2].map((i) => (
-              <span key={i} className="size-2 animate-bounce rounded-full bg-slate-400 motion-reduce:animate-none" style={{ animationDelay: `${i * 120}ms` }} />
+              <span key={i} className="size-1.5 animate-pulse rounded-full bg-slate-400 motion-reduce:animate-none" style={{ animationDelay: `${i * 120}ms` }} />
             ))}
           </div>
         )}
@@ -264,7 +264,7 @@ function ChatPanel({ id, conv, onClose, onNewChat }: { id: string; conv: Convers
         <form onSubmit={onSubmit} noValidate className="border-t border-slate-200 p-3">
           {inputError && (
             <p id={`${id}-input-error`} className="mb-2 text-sm font-medium text-rose-700">
-              ⚠ {inputError}
+              {inputError}
             </p>
           )}
           <div className="mb-2 flex flex-wrap items-start gap-2" aria-label="Talk to HR">

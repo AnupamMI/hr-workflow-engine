@@ -163,7 +163,7 @@ function ScenarioPanel({ run, scenario, onRun }: { run: { step: number } | null;
                 </p>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {sc.shows.map((x) => (
-                    <Badge key={x} tone={x === "escalates" ? "red" : x === "agents resolve" ? "green" : "neutral"}>
+                    <Badge key={x} tone="neutral">
                       {x}
                     </Badge>
                   ))}

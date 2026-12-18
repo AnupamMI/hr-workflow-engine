@@ -28,7 +28,7 @@ export function MermaidDiagram({ source, label, inReadme = true }: { source: str
       ) : failed ? (
         <pre className="overflow-x-auto rounded-lg bg-slate-50 p-3 text-xs">{source}</pre>
       ) : (
-        <div className="h-48 animate-pulse rounded-lg bg-slate-100" aria-label="Loading diagram" />
+        <div className="skeleton h-48" aria-label="Loading diagram" />
       )}
       <details className="mt-3 text-sm text-slate-600">
         <summary className="cursor-pointer">Mermaid source{inReadme ? " (also in the README)" : ""}</summary>
