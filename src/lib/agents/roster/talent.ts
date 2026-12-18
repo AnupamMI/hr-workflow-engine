@@ -234,7 +234,7 @@ export const learningAgent: Agent = {
     const assignees = ((e.payload.assignees as string[]) ?? []).filter(Boolean);
     return {
       actions: [
-        { tool: "saveArtifact", args: { id: `LRN-${e.id}`, kind: "module", title: m.title, status: "ready", data: { ...m, progress: {} } }, reason: "Publish the module" },
+        { tool: "saveArtifact", args: { id: `LRN-${e.id}`, kind: "module", title: m.title, status: "ready", data: { ...m, assignees, progress: {} } }, reason: "Publish the module" },
         ...assignees.map((a) => ({ tool: "createTask", args: { assignee: a, title: `Complete module: ${m.title}`, dueDate: addDaysISO(ctx.now, 7) }, idempotencyKey: `learning:${e.id}:${a}`, reason: "Assign the module" })),
       ],
     };
@@ -369,8 +369,10 @@ export const performanceAgent: Agent = {
     const manager = state.employees.find((x) => x.id === id)?.managerId ?? departmentHead(state, state.employees.find((x) => x.id === id)?.departmentId ?? "")?.id;
     return {
       actions: [
-        { tool: "saveArtifact", args: { id: `REV-${id}-${e.id}`, kind: "review", title: `Review draft: ${d.name}`, status: "draft", data: d }, reason: "Draft for manager" },
-        ...(manager ? [{ tool: "notify", args: { to: manager, title: `Review draft ready: ${d.name}`, body: d.insufficient ? d.flag : "Edit and approve in the Office." }, reason: "Tell the manager" }] : []),
+        { tool: "saveArtifact", args: { id: `REV-${id}-${e.id}`, kind: "review", title: `Review draft: ${d.name}`, status: "draft", data: { ...d, managerId: manager ?? null, cycle: str(e, "cycle") || null } }, reason: "Draft for manager" },
+        ...(manager
+          ? [{ tool: "notify", args: { to: manager, title: `Review draft ready: ${d.name}`, body: d.insufficient ? d.flag : "Edit and approve it in Manager → Performance.", link: "/app/manager/performance" }, reason: "Tell the manager" }]
+          : []),
       ],
       messages: d.insufficient ? [{ to: "chief", type: "inform", subject: `Insufficient evidence for ${d.name}'s review`, evidence: [{ label: "Items", value: String(d.evidence.length) }], confidence: 0.9, riskTags: ["insufficient_evidence"] }] : [],
     };

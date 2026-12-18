@@ -765,5 +765,7 @@ export interface AppNotification {
   title: string;
   body: string;
   requestId?: string;
+  /** In-app page to open (e.g. "/app/manager/performance"). */
+  link?: string;
   read: boolean;
 }

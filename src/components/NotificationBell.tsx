@@ -52,6 +52,7 @@ export function NotificationBell() {
     dispatch((s) => markNotificationsRead(s, to, [n.id]));
     setOpen(false);
     if (n.requestId) router.push(`/requests?id=${n.requestId}`);
+    else if (n.link) router.push(n.link);
   };
   const now = Date.parse(nowISO());
 

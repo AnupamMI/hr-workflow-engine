@@ -91,11 +91,11 @@ Each portal has its own accent colour, navigation (a bottom tab bar on phones) a
 | Public | `/` | Landing page: portals, services, how-it-works teaser, trust strip |
 | Public | `/how-it-works`, `/about`, `/verify` | Diagrams and state table; tools, cost and data; check a document's code |
 | Employee | `/app/employee` | Greeting, quick actions, Assistant (chat + mic), balances with “Why?”, my requests, team leave, holidays, documents |
-| Employee | `/app/employee/requests`, `/leave`, `/documents`, `/assistant`, `/attendance`, `/pay` | My requests (and one request with `?id=`), apply for leave, one-click documents, Ask HR, check-in, payslip and expenses |
+| Employee | `/app/employee/requests`, `/leave`, `/documents`, `/assistant`, `/learning`, `/attendance`, `/pay` | My requests (and one request with `?id=`), apply for leave, one-click documents, Ask HR, my modules and quiz, check-in, payslip and expenses |
 | Manager | `/app/manager` | Approvals inbox first, Monday brief counts, team calendar, decisions, team requests |
-| Manager | `/app/manager/brief`, `/requests`, `/attendance`, `/expenses` | Monday brief, team requests, attendance corrections, expense approvals |
+| Manager | `/app/manager/brief`, `/requests`, `/performance`, `/attendance`, `/expenses` | Monday brief, team requests, review cycle (edit and sign off drafts), attendance corrections, expense approvals |
 | HR | `/app/hr` | Today: shortcuts, tasks grouped overdue / today / later, review cards escalated by agents |
-| HR | `/app/hr/reviews`, `/requests`, `/hiring` (+ `/hiring/interview`, `/hiring/report`), `/workforce`, `/compliance`, `/policy` | Review cards with votes and reasons, all requests, hiring pipeline, staffing and finance, compliance and audit pack, policy studio and gaps |
+| HR | `/app/hr/reviews`, `/requests`, `/hiring` (+ `/hiring/interview`, `/hiring/report`), `/onboarding`, `/learning`, `/performance`, `/workforce`, `/compliance`, `/policy` | Review cards with votes and reasons, all requests, hiring pipeline, joiner tracker, module assignments and completion, review cycle status, staffing and finance, compliance and audit pack, policy studio and gaps |
 | Admin | `/app/admin` | Overview metrics with “Why?” |
 | Admin | `/app/admin/office`, `/policy`, `/requests`, `/workforce`, `/compliance`, `/templates`, `/assistant`, `/log`, `/settings` | Full Agent Office, policy, requests, workforce, compliance, letter templates, Help bot answers, Activity log, SLA and agent settings |
 | Platform | `/app/platform` | Console: event board and hash-chain check, agent health, red-team, API health, load test, self-healing log, LLM provider |

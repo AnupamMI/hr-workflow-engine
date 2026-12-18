@@ -65,6 +65,7 @@ registerTool("notify", (state, args, ctx) =>
       title,
       body: typeof args.body === "string" ? args.body : "",
       ...(typeof args.requestId === "string" ? { requestId: args.requestId } : {}),
+      ...(typeof args.link === "string" && args.link.startsWith("/") ? { link: args.link } : {}),
     });
     return `Notified ${to}: ${title}`;
   }),

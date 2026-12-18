@@ -342,6 +342,12 @@ function signOff(state: AppState, e: AgentEvent): AgentOutput {
   if (!allowed.includes(role)) {
     return { actions: [{ tool: "log", args: { action: "Sign-off refused", detail: `${art.id}: role “${role}” may not sign off a ${art.kind}.` }, reason: "Wrong role" }] };
   }
+  if (art.kind === "review" && art.data.managerId && e.actor.id !== art.data.managerId) {
+    return { actions: [{ tool: "log", args: { action: "Sign-off refused", detail: `${art.id}: only the employee's manager may sign off this review.` }, reason: "Not the manager" }] };
+  }
+  if (art.kind === "review" && decision === "approve" && art.data.insufficient) {
+    return { actions: [{ tool: "log", args: { action: "Sign-off refused", detail: `${art.id}: not enough evidence to approve; collect more first.` }, reason: "Thin evidence" }] };
+  }
   const entry = { decision, label: SIGN_OFF_LABELS[decision], by: e.actor.name, role, at: e.ts, comment: str(e, "comment") };
   const edits = Array.isArray(e.payload.sentences) ? { sentences: e.payload.sentences } : {};
   const actions: ToolCall[] = [

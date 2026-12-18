@@ -157,6 +157,17 @@ async function interact(page, path) {
     await page.getByRole("menu").waitFor({ timeout: 5_000 }).catch(() => {});
     await page.keyboard.press("Escape");
   }
+  // The new talent pages: run their main action once and let the result render.
+  const press = async (testId) => {
+    const b = page.getByTestId(testId);
+    if ((await b.count()) && (await b.isEnabled())) {
+      await b.click();
+      await page.waitForTimeout(500);
+    }
+  };
+  if (path === "/app/hr/onboarding") await press("start-onboarding");
+  if (path === "/app/hr/learning") await press("assign-module");
+  if (path === "/app/manager/performance") await press("start-review-cycle");
   if (path === "/app/employee/documents") {
     const get = page.getByRole("button", { name: "Get it now" }).first();
     if (await get.count()) {

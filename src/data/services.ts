@@ -33,9 +33,9 @@ export const SERVICE_GROUPS: ServiceGroup[] = [
     line: "From application to first week, with people signing off.",
     services: [
       { name: "Hiring pipeline", line: "Applications, interview, candidate report. Faces are never scored.", icon: "user-plus", to: "/hiring", who: ["hr"] },
-      { name: "Onboarding", line: "A new hire becomes tasks, accounts and a first-week plan.", icon: "flow", to: "/office", who: ["admin"] },
-      { name: "Learning", line: "Skill gaps turn into learning proposals for a person to approve.", icon: "book", to: "/office", who: ["admin"] },
-      { name: "Performance", line: "Review drafts built from evidence, never a rating; the manager edits.", icon: "chart", to: "/office", who: ["admin"] },
+      { name: "Onboarding", line: "Joiner tracker: readiness, checklist with owners and due dates, documents, blockers.", icon: "flow", to: "/onboarding", who: ["hr"] },
+      { name: "Learning", line: "Modules made from a text, with a short quiz; HR follows completion.", icon: "book", to: "/learning", who: ["employee", "hr"] },
+      { name: "Performance", line: "Evidence-linked review drafts, never a rating; only the manager signs off.", icon: "chart", to: "/performance", who: ["manager", "hr"] },
     ],
   },
   {

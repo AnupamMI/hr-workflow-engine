@@ -193,7 +193,8 @@ export type PipelineStage = (typeof PIPELINE_STAGES)[number];
 export const SIGN_OFF_ROLES: Record<string, string[]> = {
   candidate_report: ["hr", "admin"],
   doc_check: ["hr", "admin"],
-  review: ["manager", "hr", "admin"],
+  /** Only the employee's own manager signs off a review (checked against the draft's managerId too). */
+  review: ["manager"],
 };
 
 const STATUS_FOR: Record<SignOffDecision, "approved" | "rejected" | "needs_info"> = {
