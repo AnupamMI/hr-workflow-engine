@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { HelpBot } from "@/components/bot/HelpBot";
 import { ClientArea } from "@/components/ClientArea";
 import { ConfirmHost } from "@/components/ConfirmDialog";
+import { DemoBanner } from "@/components/DemoBanner";
 import { Header } from "@/components/Header";
 import { MotionRoot } from "@/components/motion";
 import { StorageNotices } from "@/components/StorageNotices";
@@ -39,6 +40,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <span />
         </div>
         <MotionRoot>
+        <ClientArea fallback={null}>
+          <DemoBanner />
+        </ClientArea>
         <WidgetBoundary name="menu">
           <Header />
         </WidgetBoundary>

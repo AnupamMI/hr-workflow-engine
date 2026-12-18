@@ -11,6 +11,7 @@ import { HandlerChat } from "./bot/HandlerChat";
 import { DocumentDialog } from "./documents/Letter";
 import { spring } from "./motion";
 import { BigStepper, MergedTimeline, NextTaskCard } from "./RequestStory";
+import { RequestsIndex } from "./RequestsIndex";
 import { RuleResults } from "./RuleResults";
 import { slaLabel } from "./Sla";
 import { Badge, Button, EmptyState, PageHeader, SimulatedTag, StatusBadge, cx } from "./ui";
@@ -25,12 +26,13 @@ export function RequestDetail() {
   const [tab, setTab] = useState<TabId | null>(null);
   const [showDoc, setShowDoc] = useState(false);
 
+  if (!id) return <RequestsIndex />;
   if (!r) {
     return (
       <>
         <PageHeader title="Request not found" />
         <EmptyState>
-          No request {id ? <code>{id}</code> : ""} in this browser. <Link className="text-indigo-700 underline" href="/">Go home</Link>
+          No request {id ? <code>{id}</code> : ""} in this browser. <Link className="text-indigo-700 underline" href="/requests">See all requests</Link>
         </EmptyState>
       </>
     );
