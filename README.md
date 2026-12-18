@@ -393,7 +393,8 @@ Built = in this demo and tested. Designed = specified, not built yet. Roadmap = 
 | Describe a process → tested workflow: deterministic parser with a visible vocabulary (lists what it could not read or assumed) → editable config (request type, steps, owners, time limits, limits, notice, auto-approve) + Mermaid diagram → golden boundary cases written from the description + replay over past requests (SIMULATED WFH history) + impact → Admin publishes as a policy version (retire / roll back). Optional LLM (POST /api/process/tidy) only rewords, masked and number-checked; off by default (`/policy#process`) | Built |
 | Described processes as live request types employees submit (today: designed, tested, versioned) | Designed |
 | Agent red-team report card: the Auditor runs 9 attacks (prompt injection in a ticket and in the Help bot, out-of-permission tools, conflicting votes, replayed events, loop, action flood, log tampering, red-zone bypass) on a sandbox copy through the real runtime — nightly (first visit of the demo day; production: a cron job) and on demand; pass/fail per attack with the safeguard that stopped it and the evidence, plus a trend over runs; anything that gets through is flagged (`/office`) | Built |
-| “Why?” trace on every number | Designed |
+| “Why?” trace on numbers: leave balances (employee home), payslip lines (Pay, once amounts are shown), department budget burn (Workforce), No-touch and Exception rate tiles (Admin overview), Resolved by agents (Office) → formula with the inputs, every record it comes from (linked), the rule and policy version, and an “adds up” check; anything unexplained is shown (`/, /pay, /workforce, /office`) | Built |
+| “Why?” on the remaining numbers (charts, hiring scores, Monday brief counts) | Roadmap |
 | Day-1 Ready score (see Designed features) | Designed |
 | Exit autopilot | Designed |
 | Payroll dispute resolver | Designed |

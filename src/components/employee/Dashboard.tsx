@@ -9,6 +9,8 @@ import { AssignedList } from "../AssignedList";
 import { RequestList } from "../RequestList";
 import { SERIES, ThinSplit } from "../charts";
 import { DocumentDialog } from "../documents/Letter";
+import { WhyButton } from "../WhyTrace";
+import { balanceTrace } from "@/lib/why/trace";
 import { HoverPop, PopRow } from "../motion";
 import { toast } from "../Toaster";
 import { Badge, Button, ButtonLink, Card, EmptyState, PageHeader } from "../ui";
@@ -66,6 +68,12 @@ export function EmployeeDashboard() {
         </Card>
       )}
 
+      <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500" data-testid="why-balances">
+        Why these numbers?
+        {(Object.keys(LEAVE_TYPE_LABELS) as LeaveType[]).map((t) => (
+          <WhyButton key={t} label={LEAVE_TYPE_LABELS[t]} trace={() => balanceTrace(state, me.id, t)} testId={`why-balance-${t}`} />
+        ))}
+      </p>
       <div className="mb-6 grid grid-cols-3 gap-3 sm:gap-4">
         {(Object.keys(LEAVE_TYPE_LABELS) as LeaveType[]).map((t) => {
           const pending = balances[t] - available[t];

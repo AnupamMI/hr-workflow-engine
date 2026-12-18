@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { WhyButton } from "./WhyTrace";
+import { metricTrace } from "@/lib/why/trace";
 import { awaitingPerson, computeMetrics, countedRequests, formatDuration, groupQueue, nextTask, queueFor, type AppState, type HRRequest, type QueueGroupKey } from "@/lib/engine";
 import { TYPE_LABELS, dateTime, requestSummary } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
@@ -180,6 +182,11 @@ function AdminHome() {
         ))}
       </div>
 
+      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500" data-testid="why-tiles">
+        Why these numbers?
+        <WhyButton label="No-touch rate" trace={() => metricTrace(state, "no_touch")} testId="why-no-touch" />
+        <WhyButton label="Exception rate" trace={() => metricTrace(state, "exception")} testId="why-exception" />
+      </p>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card title="Where requests stand">
           <Donut parts={statusParts} title="Requests by status" centerLabel="requests" />

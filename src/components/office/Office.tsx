@@ -17,6 +17,8 @@ import { toast } from "../Toaster";
 import { Badge, Button, Card, EmptyState, PageHeader, SimulatedTag, cx, inputClass } from "../ui";
 import { CallWidget } from "./CallWidget";
 import { RedTeamCard } from "./RedTeamCard";
+import { WhyButton } from "../WhyTrace";
+import { metricTrace } from "@/lib/why/trace";
 import { VoteBars } from "./VoteBars";
 
 const agentById = (id: string) => ROSTER.find((a) => a.id === id);
@@ -123,7 +125,8 @@ export function Office() {
           </Card>
           <Card title="Agent metrics">
             <p className="text-sm text-slate-700">
-              Resolved by agents: <strong>{metrics.autonomous}</strong> of {metrics.incidents} incidents
+              Resolved by agents: <strong>{metrics.autonomous}</strong> of {metrics.incidents} incidents{" "}
+              <WhyButton trace={() => metricTrace(state, "agents")} testId="why-agents" />
             </p>
             <Meter value={metrics.autonomous} max={Math.max(1, metrics.incidents)} color={SERIES.green} label={`${metrics.autonomous} of ${metrics.incidents}`} />
             <p className="mt-2 text-xs text-slate-600">

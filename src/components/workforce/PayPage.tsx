@@ -2,6 +2,8 @@
 // Pay & expenses. Employee: claim an expense, see your claims, and why your pay changed (amounts hidden until you
 // ask). Manager: expenses waiting for you. Finance (Admin) decides on /workforce.
 import { useState, type FormEvent } from "react";
+import { WhyButton } from "../WhyTrace";
+import { payLineTrace } from "@/lib/why/trace";
 import { EXPENSE_AUTO_LIMIT, EXPENSE_AUTO_MAX_AGE_DAYS, EXPENSE_CATEGORIES } from "@/data/workforce";
 import { addDays, dateOf } from "@/lib/engine/dates";
 import { useCurrent } from "@/lib/store/hooks";
@@ -125,6 +127,19 @@ function EmployeePay() {
               <li key={w}>• {show ? w : w.replace(/[−+]?₹[\d,]+/g, "₹•••••")}</li>
             ))}
           </ul>
+          {show ? (
+            <ul className="mt-3 space-y-1 border-t border-slate-200 pt-2 text-sm" data-testid="pay-lines">
+              {now.lines.map((l, i) => (
+                <li key={`${l.kind}-${l.label}`} className="flex flex-wrap items-center gap-x-2">
+                  <span className="text-slate-700">{l.label}</span>
+                  <WhyButton trace={() => payLineTrace(state, me.id, month, today, i)} testId={`why-pay-${i}`} />
+                  <span className="ml-auto tabular-nums text-slate-900">{inr(l.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-xs text-slate-500">Show amounts to see each line of this month and why.</p>
+          )}
           <p className="mt-3 text-xs text-slate-500">
             Demo payslip: salary, loss of pay, overtime and reimbursements only (no tax or deductions). Payroll connector is <SimulatedTag />
           </p>

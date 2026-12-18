@@ -1,6 +1,8 @@
 "use client";
 // HR / Admin: headcount budget burn, expenses waiting for Finance (Admin decides), payroll pre-flight.
 import { useState } from "react";
+import { WhyButton } from "../WhyTrace";
+import { budgetTrace } from "@/lib/why/trace";
 import { dateOf } from "@/lib/engine/dates";
 import { useCurrent } from "@/lib/store/hooks";
 import { dispatch } from "@/lib/store/store";
@@ -29,7 +31,9 @@ export function FinanceCard() {
             return (
               <li key={b.departmentId} className="text-sm">
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-700">{b.name}</span>
+                  <span className="text-slate-700">
+                    {b.name} <WhyButton trace={() => budgetTrace(state, b.departmentId)} testId={`why-budget-${b.departmentId}`} />
+                  </span>
                   <span className="tabular-nums text-xs text-slate-600">
                     <strong className="text-slate-900">{pct}%</strong> · {b.remaining >= 0 ? `${inr(b.remaining)} left` : `${inr(-b.remaining)} over`}
                   </span>

@@ -153,6 +153,10 @@ export interface PayLine {
   label: string;
   amount: number;
   why: string;
+  /** How the amount is worked out, with the inputs filled in ("Why?" trace). */
+  formula: string;
+  /** The records it comes from. */
+  refs: Array<{ label: string; href?: string; at?: string }>;
 }
 
 export interface Payslip {
@@ -186,18 +190,48 @@ export function payslip(state: AppState, employeeId: string, month: string, toda
   const workedTo = e.lastDay && e.lastDay < to ? e.lastDay : to;
   const share = workedTo < workedFrom ? 0 : (diffDays(workedFrom, workedTo) + 1) / days;
   const lines: PayLine[] = [
-    { kind: "base", label: "Salary", amount: Math.round(monthly * share), why: share < 1 ? `${Math.round(share * days)} of ${days} days (joined or left this month)` : "Annual salary ÷ 12" },
+    {
+      kind: "base",
+      label: "Salary",
+      amount: Math.round(monthly * share),
+      why: share < 1 ? `${Math.round(share * days)} of ${days} days (joined or left this month)` : "Annual salary ÷ 12",
+      formula: `${inr(annual)} ÷ 12${share < 1 ? ` × ${Math.round(share * days)}/${days} days` : ""} = ${inr(Math.round(monthly * share))}`,
+      refs: [{ label: `Payroll record: annual salary ${inr(annual)}${pr ? "" : " (HRIS)"}` }, ...(share < 1 ? [{ label: `Worked ${workedFrom} → ${workedTo}` }] : [])],
+    },
   ];
   const lastCounted = to < today ? to : addDays(today, -1);
   if (lastCounted >= from) {
     const missing = attendanceAnomalies(state, from, lastCounted).find((a) => a.employeeId === employeeId && a.kind === "missing");
-    if (missing) lines.push({ kind: "lop", label: `Loss of pay (${missing.lopDays} day${missing.lopDays > 1 ? "s" : ""})`, amount: -Math.round((monthly / LOP_DIVISOR) * missing.lopDays), why: `No check-in and no leave on ${missing.dates.join(", ")}. A correction approved before payroll removes this.` });
+    if (missing)
+      lines.push({
+        kind: "lop",
+        label: `Loss of pay (${missing.lopDays} day${missing.lopDays > 1 ? "s" : ""})`,
+        amount: -Math.round((monthly / LOP_DIVISOR) * missing.lopDays),
+        why: `No check-in and no leave on ${missing.dates.join(", ")}. A correction approved before payroll removes this.`,
+        formula: `${inr(Math.round(monthly))} ÷ ${LOP_DIVISOR} × ${missing.lopDays} day${missing.lopDays > 1 ? "s" : ""} = ${inr(Math.round((monthly / LOP_DIVISOR) * missing.lopDays))}`,
+        refs: missing.dates.map((d) => ({ label: `${d}: no check-in, no approved leave, no approved correction`, href: "/attendance", at: d })),
+      });
   }
   for (const o of state.workforce.offers.filter((x) => x.employeeId === employeeId && x.status === "accepted" && x.otHours > 0 && x.date >= from && x.date <= to)) {
-    lines.push({ kind: "overtime", label: `Overtime ${o.otHours} h (${o.date})`, amount: o.otCost ?? overtimeCost(annual, o.otHours), why: `${o.warehouse} ${o.shiftId} shift, ${OT_MULTIPLIER}× the hourly rate` });
+    const ot = o.otCost ?? overtimeCost(annual, o.otHours);
+    lines.push({
+      kind: "overtime",
+      label: `Overtime ${o.otHours} h (${o.date})`,
+      amount: ot,
+      why: `${o.warehouse} ${o.shiftId} shift, ${OT_MULTIPLIER}× the hourly rate`,
+      formula: `${o.otHours} h × ${inr(Math.round(hourlyRate(annual)))}/h × ${OT_MULTIPLIER} = ${inr(ot)}${o.otCost !== undefined ? " (fixed when the offer was made)" : ""}`,
+      refs: [{ label: `Shift offer ${o.id} accepted (${o.warehouse} ${o.shiftId}, ${o.date})`, href: "/workforce", at: o.date }],
+    });
   }
   for (const x of state.workforce.expenses.filter((y) => y.employeeId === employeeId && y.status === "approved" && y.approvedAt && dateOf(y.approvedAt) >= from && dateOf(y.approvedAt) <= to)) {
-    lines.push({ kind: "reimbursement", label: `Reimbursement ${x.id}`, amount: x.amount, why: `${x.category}, spent ${x.spentOn}` });
+    lines.push({
+      kind: "reimbursement",
+      label: `Reimbursement ${x.id}`,
+      amount: x.amount,
+      why: `${x.category}, spent ${x.spentOn}`,
+      formula: `Approved claim ${x.id} = ${inr(x.amount)}`,
+      refs: [{ label: `Expense ${x.id}: ${x.category}, spent ${x.spentOn}, approved ${dateOf(x.approvedAt!)}`, href: "/pay", at: x.approvedAt }],
+    });
   }
   return { employeeId, month, lines, net: lines.reduce((a, l) => a + l.amount, 0) };
 }

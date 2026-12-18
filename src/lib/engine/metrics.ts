@@ -59,7 +59,8 @@ export function wentToHR(r: HRRequest): boolean {
 
 const average = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
-export function computeMetrics(state: AppState): Metrics {
+/** The request sets behind each metric (also used by the "Why?" trace, so a tile and its trace can't disagree). */
+export function metricSets(state: AppState) {
   const reqs = countedRequests(state);
   const closed = reqs.filter((r) => r.status === "completed" || r.status === "rejected");
   const waitingOnPerson = reqs.filter((r) => r.status === "pending_approval");
@@ -69,6 +70,11 @@ export function computeMetrics(state: AppState): Metrics {
   const toHR = reqs.filter(wentToHR);
   const autoDone = closed.filter((r) => !r.humanTouched && r.completedAt);
   const manualDone = closed.filter((r) => r.humanTouched && r.completedAt);
+  return { reqs, closed, decidable, noTouch, toHR, autoDone, manualDone };
+}
+
+export function computeMetrics(state: AppState): Metrics {
+  const { reqs, closed, decidable, noTouch, toHR, autoDone, manualDone } = metricSets(state);
 
   const reasonCounts = new Map<RuleId, number>();
   for (const r of reqs.filter(wentToHR)) {
