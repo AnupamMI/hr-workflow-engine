@@ -11,9 +11,9 @@ import { PortalRoleContext, getSession, setSession, useAppState, useSession } fr
 import { useCurrent } from "@/lib/store/hooks";
 import { Icon } from "../icons";
 import { NotificationBell } from "../NotificationBell";
+import { ThemeToggle } from "../ThemeToggle";
 import { cx, inputClass } from "../ui";
 import { useDemoActions } from "./demo";
-import { setTheme, useTheme } from "@/lib/theme";
 
 /** The Pravah mark: a thin gold ring with a flowing line. Used in the portal bar and on public pages. */
 export function Mark({ className = "h-7 w-7" }: { className?: string }) {
@@ -83,6 +83,7 @@ export function PortalHeader({ portal }: { portal: Portal }) {
           <Icon name={info.icon} className="h-3.5 w-3.5" />
           {info.label}
         </span>
+        <ThemeToggle />
         <div className="ml-auto flex items-center gap-2">
           <NotificationBell />
           <ProfileMenu portal={portal} />
@@ -300,7 +301,6 @@ function ProfileMenu({ portal }: { portal: Portal }) {
   const menuId = useId();
   const demo = useDemoActions();
   const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition-colors duration-200 hover:bg-slate-900/[0.06] hover:text-slate-900";
-  const theme = useTheme();
   return (
     <div ref={ref} className="relative">
       <button
@@ -329,10 +329,6 @@ function ProfileMenu({ portal }: { portal: Portal }) {
                 <ActingAs portal={portal} />
               </div>
             </div>
-            <button type="button" role="menuitemcheckbox" aria-checked={theme === "light"} onClick={() => setTheme(theme === "light" ? "dark" : "light")} className={item} data-testid="theme-toggle">
-              <Icon name={theme === "light" ? "moon" : "sun"} />
-              {theme === "light" ? "Dark mode" : "Light mode"}
-            </button>
             <p className="eyebrow mt-1 border-t border-slate-900/10 px-3 pb-1 pt-3">Switch portal</p>
             {PORTAL_ORDER.map((pt) => (
               <button

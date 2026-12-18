@@ -77,7 +77,7 @@ npm test           # unit tests (Vitest)
 npm run build && npm start   # production build
 ```
 
-Open http://localhost:3000, pick a portal on the landing page, and you are in. Data is kept in your browser's localStorage. Use **Reset demo data** in the profile menu (top right in every portal) to start again; the same menu switches between the dark (default) and light theme.
+Open http://localhost:3000, pick a portal on the landing page, and you are in. Data is kept in your browser's localStorage. Use **Reset demo data** in the profile menu (top right in every portal) to start again. The sun/moon button in the header (every page) switches between the dark (default) and light theme.
 
 ## Portals and routes
 

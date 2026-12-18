@@ -2,6 +2,7 @@
 import NextLink from "next/link";
 import { BRAND } from "@/data/brand";
 import { Mark } from "../portal/PortalShell";
+import { ThemeToggle } from "../ThemeToggle";
 
 export function SiteHeader() {
   return (
@@ -11,6 +12,7 @@ export function SiteHeader() {
           <Mark />
           <span className="text-[15px] font-semibold tracking-[-0.02em] text-slate-900">{BRAND.name}</span>
         </NextLink>
+        <ThemeToggle />
         <nav aria-label="Site" className="ml-auto flex items-center gap-1 text-sm">
           <NextLink href="/how-it-works" className="hidden rounded-full px-3 py-1.5 text-slate-500 transition-colors duration-200 hover:text-slate-900 sm:inline-block">
             How it works
