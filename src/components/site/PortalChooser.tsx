@@ -1,8 +1,7 @@
-// "Choose your portal": one card per role. Entering a portal sets the role (the portal layout does it).
+// "Choose your portal": five quiet cards. Hover or focus reveals what you can do inside; the whole card enters.
 import NextLink from "next/link";
 import { PORTALS, PORTAL_ORDER, portalPath } from "@/lib/portals";
 import { Icon } from "../icons";
-import { cx } from "../ui";
 
 export function PortalChooser() {
   return (
@@ -10,28 +9,27 @@ export function PortalChooser() {
       {PORTAL_ORDER.map((id) => {
         const pt = PORTALS[id];
         return (
-          <li key={id} className="glass-card lift group relative flex flex-col overflow-hidden p-5">
-            <span aria-hidden className={cx("absolute inset-x-0 top-0 h-1 bg-gradient-to-r", pt.accent.gradient)} />
-            <span className={cx("mb-3 grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-md transition-transform group-hover:-rotate-6", pt.accent.gradient)}>
-              <Icon name={pt.icon} className="h-5 w-5" />
-            </span>
-            <h3 className="text-base font-semibold text-slate-900">{pt.label}</h3>
-            <p className="mt-1 text-sm text-slate-600">{pt.line}</p>
-            <ul className="mt-3 flex-1 space-y-1.5 text-sm text-slate-700">
-              {pt.can.map((c) => (
-                <li key={c} className="flex gap-2">
-                  <Icon name="check" className={cx("mt-0.5 h-4 w-4", pt.accent.text)} />
-                  <span>{c}</span>
-                </li>
-              ))}
-            </ul>
+          <li key={id}>
             <NextLink
               href={portalPath(id, "")}
-              className={cx("btn-press mt-4 inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium text-white shadow-md", pt.accent.solid)}
+              className="glass-card lift group flex h-full flex-col p-6 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
               data-testid={`enter-${id}`}
+              aria-label={`Enter the ${pt.label} portal`}
             >
-              Enter {pt.label}
-              <Icon name="arrow" className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              <span className="flex items-center justify-between">
+                <Icon name={pt.icon} className="h-5 w-5 text-slate-600 transition-colors duration-300 group-hover:text-accent" />
+                <Icon name="arrow" className="h-4 w-4 -translate-x-1 text-slate-400 opacity-0 transition-all duration-300 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
+              </span>
+              <span className="mt-8 text-lg font-semibold tracking-[-0.02em] text-slate-900">{pt.label}</span>
+              <span className="mt-1 text-sm text-slate-500">{pt.line}</span>
+              <ul className="mt-4 space-y-1.5 text-[13px] text-slate-600 transition-all duration-300 lg:max-h-0 lg:overflow-hidden lg:opacity-0 lg:group-hover:max-h-56 lg:group-hover:opacity-100 lg:group-focus-visible:max-h-56 lg:group-focus-visible:opacity-100">
+                {pt.can.map((c) => (
+                  <li key={c} className="flex gap-2">
+                    <span aria-hidden className="mt-2 h-px w-2 shrink-0 bg-slate-400" />
+                    <span>{c}</span>
+                  </li>
+                ))}
+              </ul>
             </NextLink>
           </li>
         );

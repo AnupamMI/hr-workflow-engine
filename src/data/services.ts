@@ -12,7 +12,9 @@ export interface Service {
 
 export interface ServiceGroup {
   name: string;
+  /** One short line on the bento tile. */
   line: string;
+  icon: string;
   services: Service[];
 }
 
@@ -20,6 +22,7 @@ export const SERVICE_GROUPS: ServiceGroup[] = [
   {
     name: "People",
     line: "Everyday requests, answered in seconds.",
+    icon: "user",
     services: [
       { name: "Leave", line: "Short leave approved in seconds; anything else goes to a person with the reason.", icon: "calendar", to: "/employee/leave", who: ["employee", "manager", "hr"] },
       { name: "Documents", line: "Employment letters issued at once, each with a verify link.", icon: "doc", to: "/employee/document", who: ["employee", "hr"] },
@@ -30,7 +33,8 @@ export const SERVICE_GROUPS: ServiceGroup[] = [
   },
   {
     name: "Talent",
-    line: "From application to first week, with people signing off.",
+    line: "From application to first review, with people signing off.",
+    icon: "user-plus",
     services: [
       { name: "Hiring pipeline", line: "Applications, interview, candidate report. Faces are never scored.", icon: "user-plus", to: "/hiring", who: ["hr"] },
       { name: "Onboarding", line: "Joiner tracker: readiness, checklist with owners and due dates, documents, blockers.", icon: "flow", to: "/onboarding", who: ["hr"] },
@@ -41,6 +45,7 @@ export const SERVICE_GROUPS: ServiceGroup[] = [
   {
     name: "Workforce & Pay",
     line: "Staffing and money, checked before anything moves.",
+    icon: "team",
     services: [
       { name: "Staffing", line: "Sale forecast (SIMULATED) against who is rostered; shifts offered within the rules.", icon: "team", to: "/workforce", who: ["hr", "admin"] },
       { name: "Sale mode", line: "One switch applies sale-time leave rules, and back.", icon: "spark", to: "/workforce", who: ["hr", "admin"] },
@@ -50,24 +55,36 @@ export const SERVICE_GROUPS: ServiceGroup[] = [
     ],
   },
   {
-    name: "Policy & Compliance",
-    line: "Rules you can test, version and prove.",
+    name: "Policy",
+    line: "Rules you can read, test and version.",
+    icon: "book",
     services: [
       { name: "Policy as software", line: "Versioned rules, tested on golden scenarios, with rollback.", icon: "book", to: "/policy", who: ["hr", "admin"] },
       { name: "Simulator", line: "See what a rule change would have decided before you publish it.", icon: "chart", to: "/policy", who: ["hr", "admin"] },
       { name: "Policy gaps", line: "Questions the assistant couldn't answer, grouped and masked.", icon: "alert", to: "/policy#gaps", who: ["hr", "admin"] },
-      { name: "Audit pack", line: "Decisions and filings in one PDF; metadata only.", icon: "shield", to: "/compliance", who: ["hr", "admin"] },
+      { name: "Compliance", line: "Filings calendar, acknowledgements and certificates in one place.", icon: "calendar", to: "/compliance", who: ["hr", "admin"] },
     ],
   },
   {
-    name: "Agentic AI",
+    name: "Agent Office",
     line: "Agents do the legwork; people own the hard calls.",
+    icon: "spark",
     services: [
       { name: "Agent Office", line: "Watch agents handle incidents live, then replay them.", icon: "spark", to: "/office", who: ["admin"] },
       { name: "18 agents", line: "Core, People, Talent and System agents, each with a narrow tool list.", icon: "team", to: "/office", who: ["admin", "platform"] },
       { name: "Votes", line: "Risky cases are voted on; high risk or disagreement goes to a person.", icon: "check", to: "/app/hr/reviews", who: ["hr", "admin"] },
       { name: "Self-healing", line: "Stuck steps are repaired automatically, never past red-zone rules.", icon: "flow", to: "/app/platform", who: ["platform", "admin"] },
+    ],
+  },
+  {
+    name: "Trust & Control",
+    line: "Off switches, audit trails and attacks that must fail.",
+    icon: "shield",
+    services: [
+      { name: "Off switches", line: "Per agent and per automation, with owner and change log; off sends work to a person.", icon: "settings", to: "/app/admin/settings", who: ["admin", "platform"] },
+      { name: "Audit pack", line: "Decisions and filings in one PDF; metadata only.", icon: "shield", to: "/compliance", who: ["hr", "admin"] },
       { name: "Red-team", line: "Daily attacks (prompt injection, loops, floods) that must be stopped.", icon: "lock", to: "/app/platform#red-team", who: ["platform", "admin"] },
+      { name: "Event board", line: "Every event hash-chained; one click checks the chain.", icon: "list", to: "/app/platform/events", who: ["platform"] },
     ],
   },
 ];

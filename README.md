@@ -77,18 +77,18 @@ npm test           # unit tests (Vitest)
 npm run build && npm start   # production build
 ```
 
-Open http://localhost:3000, pick a portal on the landing page, and you are in. Data is kept in your browser's localStorage. Use **Reset demo data** in the profile menu (top right in every portal) to start again.
+Open http://localhost:3000, pick a portal on the landing page, and you are in. Data is kept in your browser's localStorage. Use **Reset demo data** in the profile menu (top right in every portal) to start again; the same menu switches between the dark (default) and light theme.
 
 ## Portals and routes
 
-The landing page (`/`) is public: hero, the five portals, every service with the portals that can use it, a how-it-works teaser and a trust strip. **How it works** and **About** are linked only from the landing page and the footer, never from inside a portal.
+The landing page (`/`) is public and reveals detail step by step: the hero, one live request flowing through agents and a vote, six capabilities that open in place (services, who can use them, "Open"), the five portals, and a one-line trust strip. **How it works** and **About** are linked only from the landing page and the footer, never from inside a portal.
 
 Each portal has its own accent colour, navigation (a bottom tab bar on phones) and profile menu: name, role, *Acting as* (pick another synthetic person), **Switch portal**, **Back to home** and the **Demo** actions (try approval/rejection, simulate events, simulate time, agent scenarios, reset). The URL decides the role: opening `/app/hr/...` makes you HR. A page opened from the wrong portal says which portal it belongs to and links there.
 
 <!-- route-map:start -->
 | Portal | Route | What it shows |
 |---|---|---|
-| Public | `/` | Landing page: portals, services, how-it-works teaser, trust strip |
+| Public | `/` | Landing page: hero, live workflow, six capabilities (open in place), portals, trust strip |
 | Public | `/how-it-works`, `/about`, `/verify` | Diagrams and state table; tools, cost and data; check a document's code |
 | Employee | `/app/employee` | Greeting, quick actions, Assistant (chat + mic), balances with “Why?”, my requests, team leave, holidays, documents |
 | Employee | `/app/employee/requests`, `/leave`, `/documents`, `/assistant`, `/learning`, `/attendance`, `/pay` | My requests (and one request with `?id=`), apply for leave, one-click documents, Ask HR, my modules and quiz, check-in, payslip and expenses |

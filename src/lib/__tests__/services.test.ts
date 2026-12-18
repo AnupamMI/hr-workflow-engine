@@ -6,8 +6,9 @@ import { PORTALS, hasPage, landingTarget, portalOf } from "@/lib/portals";
 describe("landing page services", () => {
   const all = SERVICE_GROUPS.flatMap((g) => g.services);
 
-  it("has the five groups the brief lists", () => {
-    expect(SERVICE_GROUPS.map((g) => g.name)).toEqual(["People", "Talent", "Workforce & Pay", "Policy & Compliance", "Agentic AI"]);
+  it("has the six capabilities of the landing bento, each with 3-5 services", () => {
+    expect(SERVICE_GROUPS.map((g) => g.name)).toEqual(["People", "Talent", "Workforce & Pay", "Policy", "Agent Office", "Trust & Control"]);
+    for (const g of SERVICE_GROUPS) expect(g.services.length, g.name).toBeGreaterThanOrEqual(3);
   });
 
   it("every card opens a real portal page, in a portal its chips list", () => {

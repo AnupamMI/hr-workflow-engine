@@ -3,7 +3,7 @@
 // them as code too.
 
 export const ROUTE_MAP: Array<{ portal: string; route: string; what: string }> = [
-  { portal: "Public", route: "`/`", what: "Landing page: portals, services, how-it-works teaser, trust strip" },
+  { portal: "Public", route: "`/`", what: "Landing page: hero, live workflow, six capabilities (open in place), portals, trust strip" },
   { portal: "Public", route: "`/how-it-works`, `/about`, `/verify`", what: "Diagrams and state table; tools, cost and data; check a document's code" },
   { portal: "Employee", route: "`/app/employee`", what: "Greeting, quick actions, Assistant (chat + mic), balances with “Why?”, my requests, team leave, holidays, documents" },
   { portal: "Employee", route: "`/app/employee/requests`, `/leave`, `/documents`, `/assistant`, `/learning`, `/attendance`, `/pay`", what: "My requests (and one request with `?id=`), apply for leave, one-click documents, Ask HR, my modules and quiz, check-in, payslip and expenses" },

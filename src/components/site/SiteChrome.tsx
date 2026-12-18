@@ -1,26 +1,25 @@
 // Header and footer for the public pages (landing, How it works, About, Verify). Portals have their own shell.
 import NextLink from "next/link";
 import { BRAND } from "@/data/brand";
+import { Mark } from "../portal/PortalShell";
 
 export function SiteHeader() {
   return (
     <header className="glass-bar sticky top-0 z-40">
-      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
-        <NextLink href="/" className="flex items-center gap-2" aria-label={`${BRAND.name} — home`}>
-          <span aria-hidden className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-md">
-            P
-          </span>
-          <span className="text-sm font-semibold text-slate-900">{BRAND.name}</span>
+      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
+        <NextLink href="/" className="flex items-center gap-2.5" aria-label={`${BRAND.name} — home`}>
+          <Mark />
+          <span className="text-[15px] font-semibold tracking-[-0.02em] text-slate-900">{BRAND.name}</span>
         </NextLink>
         <nav aria-label="Site" className="ml-auto flex items-center gap-1 text-sm">
-          <NextLink href="/how-it-works" className="hidden rounded-full px-3 py-1.5 font-medium text-slate-600 hover:bg-white/60 hover:text-slate-900 sm:inline-block">
+          <NextLink href="/how-it-works" className="hidden rounded-full px-3 py-1.5 text-slate-500 transition-colors duration-200 hover:text-slate-900 sm:inline-block">
             How it works
           </NextLink>
-          <NextLink href="/about" className="hidden rounded-full px-3 py-1.5 font-medium text-slate-600 hover:bg-white/60 hover:text-slate-900 sm:inline-block">
+          <NextLink href="/about" className="hidden rounded-full px-3 py-1.5 text-slate-500 transition-colors duration-200 hover:text-slate-900 sm:inline-block">
             About
           </NextLink>
-          <NextLink href="/#portals" className="btn-press rounded-full bg-indigo-600 px-3.5 py-1.5 font-medium text-white shadow-md hover:bg-indigo-500" data-testid="enter-demo-header">
-            Enter the demo
+          <NextLink href="/#portals" className="btn-press ml-1 rounded-full px-4 py-1.5 font-medium text-slate-900 ring-1 ring-inset ring-slate-900/15 transition-colors duration-200 hover:bg-slate-900/5" data-testid="enter-demo-header">
+            Enter a portal
           </NextLink>
         </nav>
       </div>
@@ -30,16 +29,17 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   return (
-    <footer className="mt-auto border-t border-white/60 bg-white/40 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
-        <p>
-          <span className="font-semibold text-slate-900">{BRAND.name}</span> · {BRAND.tagline}. Demo with synthetic data.
+    <footer className="mt-auto border-t border-slate-900/[0.07]">
+      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-10 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <p className="flex items-center gap-2.5">
+          <Mark className="h-5 w-5" />
+          <span className="text-slate-800">{BRAND.name}</span>
+          <span>· Demo with synthetic data</span>
         </p>
-        <nav aria-label="Footer" className="flex flex-wrap gap-x-4 gap-y-1">
-          <NextLink href="/how-it-works" className="hover:text-slate-900 hover:underline">How it works</NextLink>
-          <NextLink href="/about" className="hover:text-slate-900 hover:underline">About</NextLink>
-          <NextLink href="/verify" className="hover:text-slate-900 hover:underline">Verify a document</NextLink>
-          <NextLink href="/#portals" className="hover:text-slate-900 hover:underline">Portals</NextLink>
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2">
+          <NextLink href="/how-it-works" className="transition-colors duration-200 hover:text-slate-900">How it works</NextLink>
+          <NextLink href="/about" className="transition-colors duration-200 hover:text-slate-900">About</NextLink>
+          <NextLink href="/verify" className="transition-colors duration-200 hover:text-slate-900">Verify a document</NextLink>
         </nav>
       </div>
     </footer>
