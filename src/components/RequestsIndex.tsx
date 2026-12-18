@@ -4,6 +4,7 @@ import type { RequestStatus, RequestType } from "@/lib/engine";
 import { STATUS_LABELS, TYPE_LABELS } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
 import { filterRequests, requestsVisibleTo } from "@/lib/requests/list";
+import { ExportMenu } from "./ExportMenu";
 import { RequestList } from "./RequestList";
 import { Card, PageHeader, cx, inputClass } from "./ui";
 
@@ -25,7 +26,11 @@ export function RequestsIndex() {
   const filtered = status !== "all" || type !== "all";
   return (
     <>
-      <PageHeader title="Requests" subtitle={`${SCOPE[session.role]} · ${actor.name}`} />
+      <PageHeader
+        title="Requests"
+        subtitle={`${SCOPE[session.role]} · ${actor.name}`}
+        actions={<ExportMenu sources={["requests"]} filter={{ status: status === "all" ? undefined : status, type: type === "all" ? undefined : type }} />}
+      />
       <Card title={filtered ? `${shown.length} of ${all.length}` : `${all.length} total`}>
         <div className="mb-3 grid grid-cols-2 gap-2 sm:flex sm:justify-end">
           <select aria-label="Filter by status" data-testid="filter-status" className={cx(inputClass, "py-1.5 sm:w-auto")} value={status} onChange={(e) => setStatus(e.target.value as RequestStatus | "all")}>

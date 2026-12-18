@@ -1,5 +1,6 @@
 "use client";
 // HR / Admin: what to sort out before payroll (attendance), plus staffing and finance cards (Phase 7b/7c).
+import { ExportMenu } from "@/components/ExportMenu";
 import Link from "@/components/AppLink";
 import { LATE_FLAG_COUNT } from "@/data/workforce";
 import { dateOf } from "@/lib/engine/dates";
@@ -28,7 +29,11 @@ export function WorkforcePage() {
   }
   return (
     <>
-      <PageHeader title="Workforce" subtitle="Attendance before payroll · staffing · budgets and pay" />
+      <PageHeader
+        title="Workforce"
+        subtitle="Attendance before payroll · staffing · budgets and pay"
+        actions={<ExportMenu sources={["employees", "attendance", "leave_balances", "payroll"]} />}
+      />
       <AttendanceBeforePayroll />
       <StaffingCard />
       <FinanceCard />

@@ -1,6 +1,7 @@
 "use client";
 // Browser-side demo store: the engine state and the session (role + who you are) live in localStorage.
 // Components read them with useSyncExternalStore; every change goes through an engine command.
+import { deliverDueReports } from "@/lib/reports/schedule";
 import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import { agentTick, publishExternal } from "@/lib/agents/external";
 import { runScenario, runScenarioStep, scenarioById } from "@/lib/agents/scenarios";
@@ -223,13 +224,15 @@ export function nowISO(): string {
 }
 
 /** Move the demo clock forward: overdue steps get a reminder; very overdue ones escalate. */
-export function passTime(hours: number): { reminders: number; escalated: number; calls: number } {
+export function passTime(hours: number): { reminders: number; escalated: number; calls: number; reports: number } {
   const { state, escalated, reminders, calls = 0 } = advanceClock(stateStore.get(), hours, {
     now: nowISO(),
     actor: currentActor(stateStore.get(), sessionStore.get()),
   });
-  commit(state);
-  return { reminders, escalated, calls };
+  // Scheduled reports that fell due while the clock moved go out (SIMULATED email).
+  const delivered = deliverDueReports(state, new Date(Date.now() + state.clockOffsetMs).toISOString());
+  commit(delivered.state);
+  return { reminders, escalated, calls, reports: delivered.sent };
 }
 
 export function simulate(count = 20): number {

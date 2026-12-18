@@ -1,6 +1,7 @@
 "use client";
 // Attendance for employees (check in, see the last 10 days, ask for a correction) and managers (decide corrections).
 // Attendance only: no tracking and no CCTV. Location is read once when you tap; only the distance to your site is kept.
+import { ExportMenu } from "@/components/ExportMenu";
 import { useState } from "react";
 import { LATE_GRACE_MIN } from "@/data/workforce";
 import { dateOf } from "@/lib/engine/dates";
@@ -91,7 +92,7 @@ function EmployeeAttendance() {
 
   return (
     <>
-      <PageHeader title="Attendance" subtitle={`${shift.name} shift ${shift.start}–${shift.end} IST`} />
+      <PageHeader title="Attendance" subtitle={`${shift.name} shift ${shift.start}–${shift.end} IST`} actions={<ExportMenu sources={["attendance"]} />} />
       {offers.length > 0 && (
         <Card title="Extra shift offered" className="mb-4">
           <ul className="space-y-2" data-testid="my-offers">
@@ -209,7 +210,7 @@ function ManagerAttendance() {
   };
   return (
     <>
-      <PageHeader title="Team attendance" subtitle={`${team.length} people report to you`} />
+      <PageHeader title="Team attendance" subtitle={`${team.length} people report to you`} actions={<ExportMenu sources={["employees", "attendance", "leave_balances"]} />} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={`Corrections to decide (${pending.length})`}>
           {pending.length ? (

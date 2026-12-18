@@ -10,6 +10,7 @@ import { raiseAgentEvent, runScenarioNow } from "@/lib/store/store";
 import { toast } from "../Toaster";
 import { Badge, Button, ButtonLink, Card, EmptyState, PageHeader, SimulatedTag, Tip, cx } from "../ui";
 import { SwitchPortal } from "@/components/portal/SwitchPortal";
+import { ExportMenu } from "../ExportMenu";
 
 export function HiringGate({ children }: { children: React.ReactNode }) {
   const { session } = useCurrent();
@@ -70,9 +71,12 @@ export function HiringBoard() {
         subtitle={`${job.title} · 8 synthetic candidates`}
         help="Agents rank, schedule, interview and verify. They recommend; HR decides. Every step is on the event board."
         actions={
-          <Button variant="secondary" onClick={runScenario} data-testid="run-scenario-6">
-            ▶ Run Scenario 6
-          </Button>
+          <>
+            <ExportMenu sources={["hiring"]} />
+            <Button variant="secondary" onClick={runScenario} data-testid="run-scenario-6">
+              ▶ Run Scenario 6
+            </Button>
+          </>
         }
       />
       <div className="mb-4 space-y-2">

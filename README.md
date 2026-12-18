@@ -97,7 +97,7 @@ Each portal header has the **Pravah** logo (back to the landing page; demo data 
 | HR | `/app/hr` | Today: shortcuts, tasks grouped overdue / today / later, review cards escalated by agents |
 | HR | `/app/hr/reviews`, `/requests`, `/hiring` (+ `/hiring/interview`, `/hiring/report`), `/onboarding`, `/learning`, `/performance`, `/workforce`, `/compliance`, `/policy` | Review cards with votes and reasons, all requests, hiring pipeline, joiner tracker, module assignments and completion, review cycle status, staffing and finance, compliance and audit pack, policy studio and gaps |
 | Admin | `/app/admin` | Overview metrics with “Why?” |
-| Admin | `/app/admin/office`, `/policy`, `/requests`, `/workforce`, `/compliance`, `/templates`, `/assistant`, `/log`, `/settings` | Full Agent Office, policy, requests, workforce, compliance, letter templates, Help bot answers, Activity log, SLA and agent settings |
+| Admin | `/app/admin/office`, `/policy`, `/requests`, `/workforce`, `/compliance`, `/templates`, `/assistant`, `/reports`, `/log`, `/settings` | Full Agent Office, policy, requests, workforce, compliance, letter templates, Help bot answers, scheduled reports and the Google Sheets feed, Activity log, SLA and agent settings |
 | Platform | `/app/platform` | Console: event board and hash-chain check, agent health, red-team, API health, load test, self-healing log, LLM provider |
 | Platform | `/app/platform/events`, `/app/platform/api` | Event board feed and incident replay; API reference, demo key and Try-it |
 <!-- route-map:end -->
@@ -206,6 +206,7 @@ Reminder logic:
 
 - Each request has an **Activity log**: who, action, from-status → to-status, time and comment.
 - Admin has a **global Activity log** (`/app/admin/log`) with search and a "status changes only" filter.
+- Every export and every scheduled report is logged too: who, what, format, row count, scope and masked columns, never the values.
 
 ## How to demo
 
@@ -227,6 +228,7 @@ Reminder logic:
 
 - Every connected system (HRMS, payroll, attendance, email, IT) is simulated in the browser; the calls and their results are logged but nothing leaves your machine.
 - Notifications are in-app only (the bell); no emails or messages are sent.
+- Scheduled reports are **SIMULATED** emails: the outbox records who would get which .xlsx; nothing is sent.
 - Data lives in your browser's localStorage. "Reset demo data" starts over.
 - The clock is a demo clock: "Simulate time passing" moves it forward without waiting.
 - "Simulate events" generates random, realistic requests and decisions; people are from a made-up seed of 30 employees across three companies.
@@ -245,9 +247,73 @@ Employee → **Documents**: one click fills a letter from the employee's record,
 - Issued letters are listed under **My documents** and can be opened from the request page. The activity log records the reference number only, never the letter text.
 - Admin → **Templates**: edit the text with `{{placeholders}}` (`name`, `employeeId`, `role`, `department`, `company`, `city`, `joinedOn`, `lastDay`, `ctcMasked`, `purpose`, `date`, `refNo`) and a live preview; unknown placeholders are flagged. Letters already issued keep their text.
 
+## Exports, scheduled reports, Google Sheets and MCP
+
+Every way data leaves the app goes through one module (`src/lib/reports`), so the same scope and masking rules apply everywhere.
+
+**Who gets which rows**
+
+| Export | Employee | Manager | HR | Admin |
+|---|---|---|---|---|
+| Employees, requests, attendance, leave balances | own | own + direct reports | everyone | everyone |
+| Payroll summary | own | not allowed | everyone | everyone (amounts masked) |
+| Hiring pipeline | not allowed | not allowed | everyone | everyone |
+| Activity log | not allowed | not allowed | not allowed | everyone |
+| Report templates (headcount, attendance exceptions) | not allowed | team | everyone | everyone |
+| Report templates (leave liability, hiring funnel) | not allowed | not allowed | everyone | everyone |
+
+**Masking.** Salary and email are shown only to HR and to the person they belong to, and only in a download. Admin, managers and scheduled attachments get `masked` / `k•••@company.example`. Outside the app (the Sheets feed and MCP), names become initials (`K.I.`), and salary and contact details are never included. Text people typed (leave reasons, help-chat messages, correction reasons) is never exported. The seed has no government ID numbers. The leave-liability report leaves the amount blank for departments with fewer than 3 people, so no one's pay can be worked out from a total.
+
+**Export (.xlsx and CSV).** An **Export** button sits on Requests (every portal; it keeps the on-screen status/type filter), Workforce (HR/Admin: employees, attendance, leave balances, payroll), Team attendance (Manager), Attendance, Apply leave and Pay (Employee), Hiring (HR) and the Activity log (Admin). Files are made in the browser with exceljs; nothing is uploaded.
+- Columns: what the page shows, plus ids.
+- The header row is frozen with filters, and dates are real Excel dates in IST. Rupee amounts use Indian grouping.
+- A `Generated by Pravah · synthetic data` footer row, plus an **About** sheet: who it was made for, scope, filters, masked columns, rows and notes.
+- CSV is RFC 4180 with the same footer row. Any text cell starting with `= + - @` gets a leading `'`, so a value can't run as a formula.
+
+**Scheduled reports (Admin → Reports, `/app/admin/reports`).** Templates: Headcount weekly, Attendance exceptions daily, Leave liability monthly, Hiring funnel weekly.
+- Set the schedule (IST) and recipients. Recipients are picked from the synthetic directory; addresses can't be typed in.
+- Schedules start **off**, like every automation added after launch.
+- **Run now** downloads the .xlsx. Due reports go out when the demo clock moves (**Simulate time passing**) or with **Send due reports now**: one **SIMULATED** email per report in the outbox, covering any missed slots.
+- Attachments use Admin's scope with salary and contact details masked.
+
+**Live Google Sheets feed.** `GET /api/reports/<name>.csv?key=demo-read-key`, where `<name>` is `headcount`, `attendance-exceptions`, `leave-liability` or `hiring-funnel`. In Google Sheets: `=IMPORTDATA("https://<your-host>/api/reports/headcount.csv?key=demo-read-key")`.
+- The **Connect Google Sheets** panel on Admin → Reports builds the formula and copies it.
+- Read-only (GET only; anything else is 405). 30 requests a minute per client, counted before the key is checked.
+- Masked as above. Payroll and the activity log are not on the feed.
+- The server keeps no HR data, so the feed shows the seeded synthetic company, not changes made in a browser.
+- Google fetches from its own servers, so the app must be on a public address.
+- Set `PRAVAH_READ_KEY` to change the key. *Demo uses a read-only key in the URL; production uses Google Sheets API with a service account (OAuth).*
+
+**MCP server (`/api/mcp`).** Built with the official MCP TypeScript SDK, streamable HTTP, stateless (JSON responses).
+
+| Tool | Returns |
+|---|---|
+| `list_employees` | People in the key's scope: id, initials, title, department, manager id, location, band, status (optional department filter) |
+| `get_requests` | Requests in scope, newest first; optional status, type and limit (≤ 50); never typed text |
+| `run_report` | A report template as CSV, if the key's role may run it |
+| `get_policy_section` | Policy text with the current rule values filled in; by id (e.g. `LV-2`) or search words; no arguments lists the sections |
+
+- **Auth:** send `Authorization: Bearer <key>` (or `x-api-key`). The demo keys are `demo-mcp-hr` (HR, everyone), `demo-mcp-manager` (Priya Sharma's team) and `demo-mcp-employee` (Kavya, own data). A tool or report outside the key's role is refused.
+- **Limits:** 60 calls a minute. All tools are marked read-only.
+- **Access log:** each call (and each Sheets request) is recorded with key label, tool or report, row count and result, never the data. Platform → **API & keys** shows it; `GET /api/access-log?key=demo-read-key` returns it. It is in-memory per server instance, and each access is also printed as one JSON line.
+
+Connect from an MCP client:
+
+```bash
+# Claude Code
+claude mcp add --transport http pravah https://<your-host>/api/mcp --header "Authorization: Bearer demo-mcp-hr"
+
+# MCP Inspector: npx @modelcontextprotocol/inspector → Transport "Streamable HTTP",
+# URL https://<your-host>/api/mcp, header Authorization: Bearer demo-mcp-hr
+```
+
+Or in a client's JSON config: `{"mcpServers": {"pravah": {"type": "http", "url": "https://<your-host>/api/mcp", "headers": {"Authorization": "Bearer demo-mcp-hr"}}}}`.
+
+Tests: `src/lib/reports/__tests__/reports.test.ts` (scope, masking, CSV/XLSX, schedules, log) and `src/lib/__tests__/api-reports-mcp.test.ts` (feed and MCP over HTTP requests). The browser sweep downloads an export in every portal at desktop and phone size.
+
 ## Stateless API
 
-A small REST API over the same engine. The server keeps no HR data (only Idempotency-Key replies, in memory for 15 minutes): each call starts from the seeded demo data, or from the `state` you send back from an earlier call. Nothing is logged. The **API & keys** page (`/app/platform/api`, Platform portal) has Try-it buttons.
+A small REST API over the same engine. The server keeps no HR data (only Idempotency-Key replies, in memory for 15 minutes): each call starts from the seeded demo data, or from the `state` you send back from an earlier call. These endpoints log nothing; the Sheets feed and the MCP server (above) keep an access log. The **API & keys** page (`/app/platform/api`, Platform portal) has Try-it buttons.
 
 | Endpoint | What it does | Codes |
 |---|---|---|
@@ -531,6 +597,10 @@ For comparison, measured: the demo API on one laptop process held 100 requests/s
 | Phone calls and voice | SIMULATED call widget; browser speech | Exotel or Twilio + self-hosted Whisper |
 | Messaging | In-app bell + SIMULATED email | WhatsApp Business API + email |
 | Idempotency keys | Server memory, 15 minutes | Redis (SET NX EX), shared by every instance |
+| Scheduled report delivery | SIMULATED outbox in the browser (the .xlsx is named, not sent) | A scheduler job + email with the attachment (or an expiring link) |
+| Google Sheets feed | CSV for =IMPORTDATA with a read-only key in the URL | Google Sheets API with a service account (OAuth) |
+| MCP server auth | Shared demo API keys, one per role | OAuth per user (MCP authorization), scopes per role |
+| Access log and rate limits (feed, MCP) | Server memory, per instance | Redis for limits; the access log in the audit store |
 
 ### Designed features (not built)
 
@@ -570,6 +640,11 @@ Built = in this demo and tested. Designed = specified, not built yet. Roadmap = 
 | Described processes as live request types employees submit (today: designed, tested, versioned) | Designed |
 | Agent red-team report card: the Auditor runs 9 attacks (prompt injection in a ticket and in the Help bot, out-of-permission tools, conflicting votes, replayed events, loop, action flood, log tampering, red-zone bypass) on a sandbox copy through the real runtime — nightly (first visit of the demo day; production: a cron job) and on demand; pass/fail per attack with the safeguard that stopped it and the evidence, plus a trend over runs; anything that gets through is flagged (`/app/admin/office`) | Built |
 | “Why?” trace on numbers: leave balances (employee home), payslip lines (Pay, once amounts are shown), department budget burn (Workforce), No-touch and Exception rate tiles (Admin overview), Resolved by agents (Office) → formula with the inputs, every record it comes from (linked), the rule and policy version, and an “adds up” check; anything unexplained is shown (`/app/employee, /app/employee/pay, /app/hr/workforce, /app/admin, /app/admin/office`) | Built |
+| Data export: Excel (.xlsx) and CSV on every list and report (employees, requests, attendance, leave balances, payroll summary, hiring pipeline, activity log), made in the browser with exceljs; header row frozen with filters, real dates (IST), rupee formats, a “Generated by Pravah · synthetic data” footer row and an About sheet; employee = own data, manager = team, HR/Admin = everyone; salary and email masked unless the role allows them; every export in the activity log (who, what, rows, when; no values) (`/app/hr/workforce, /app/admin/log`) | Built |
+| Scheduled reports: Headcount weekly, Attendance exceptions daily, Leave liability monthly (no amount for departments under 3 people), Hiring funnel weekly; schedule (IST) and recipients from the directory; off until Admin turns them on; Run now downloads; due reports go out as a SIMULATED email with the .xlsx named as the attachment; logged (`/app/admin/reports`) | Built |
+| Live Google Sheets feed: GET /api/reports/<name>.csv?key=… for =IMPORTDATA; read-only key, 30 requests a minute, masked (initials, no salary or contact details), synthetic seed data; Connect Google Sheets panel with the formula to copy (`/app/admin/reports`) | Built |
+| MCP server (official MCP TypeScript SDK, streamable HTTP, stateless): list_employees, get_requests, run_report, get_policy_section; read-only; API key per role with that role's scope; names as initials, no salary or contact details; every call in the access log (metadata only) (`/app/platform/api`) | Built |
+| Production delivery for reports: Google Sheets API with a service account (OAuth), real email with attachments, OAuth per user for MCP, access log and rate limits in shared storage | Designed |
 | “Why?” on the remaining numbers (charts, hiring scores, Monday brief counts) | Roadmap |
 | Day-1 Ready score (see Designed features) | Designed |
 | Exit autopilot | Designed |
@@ -624,6 +699,8 @@ An automation added later starts **off** until Admin turns it on: an unknown swi
 | Zod 4 | Form, saved-data and API validation | MIT |
 | Mermaid | Workflow, architecture and data-model diagrams | MIT |
 | pdf-lib | Sample letters as PDF, made in the browser | MIT |
+| exceljs | Excel (.xlsx) exports, made in the browser | MIT |
+| MCP TypeScript SDK (`@modelcontextprotocol/sdk`) | The read-only MCP server at `/api/mcp` | MIT |
 | Geist font | Typeface | SIL OFL 1.1 |
 | Vitest, ESLint | Tests and code checks (dev only) | MIT |
 | k6 | API load test (dev only; not shipped) | AGPL-3.0 |
@@ -649,6 +726,7 @@ An automation added later starts **off** until Admin turns it on: an unknown swi
   - `demo.ts`: the one-click demos.
 - `src/components/workflow.tsx`: status stepper, steps card, next-task banner, approve/reject/record panel and activity log.
 - `src/app/`: `(site)/` holds the public pages (`/`, `/how-it-works` with the same diagrams as this README, `/about`, `/verify`); `app/<portal>/` holds each portal's layout and pages; the old top-level routes are redirects.
+- `src/lib/reports/`: exports, scheduled reports and the shared scope and masking rules (`scope.ts`); `sources.ts` defines each list and report, `xlsx.ts` writes Excel files with exceljs. `src/lib/api/sheetsFeed.ts` and `src/lib/api/mcp.ts` serve the Google Sheets feed and the MCP server.
 - `src/lib/controls/`: off switches per automation and per agent (owners, change log, defaults OFF for anything new) and the human queue they route to.
 - `src/lib/talent/`: views for the Onboarding, Learning and Performance pages, built from the agents' artifacts and engine tasks.
 - `src/lib/portals.ts`: portals, their pages and accents, the old-path map and link resolver, and what employees and managers see of agents.

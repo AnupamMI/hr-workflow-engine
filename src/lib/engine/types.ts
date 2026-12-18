@@ -605,6 +605,8 @@ export interface AppState {
   compliance: import("@/lib/compliance/calendar").ComplianceState;
   /** Off switches per automation and per agent, with owners and a change log (src/lib/controls). Absent = launch defaults. */
   controls?: import("@/lib/controls/switches").ControlsState;
+  /** Scheduled reports and their SIMULATED outbox (src/lib/reports). Absent = defaults, all off. */
+  reports?: import("@/lib/reports/schedule").ReportsState;
   itAccounts: ITAccount[];
   payroll: PayrollRecord[];
   dismissedSuggestions: string[];

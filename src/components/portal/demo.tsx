@@ -44,9 +44,9 @@ export function useDemoActions(): DemoAction[] {
     toast({ tone: "success", title: `Simulated ${n} events`, body: `No-touch rate ${Math.round(before.noTouchRate * 100)}% → ${Math.round(after.noTouchRate * 100)}%` });
   };
   const passTwelveHours = () => {
-    const { reminders, escalated, calls } = passTime(12);
+    const { reminders, escalated, calls, reports } = passTime(12);
     const offsetH = Math.round(getState().clockOffsetMs / 3_600_000);
-    const body = [calls && `${calls} auto-call${calls === 1 ? "" : "s"} for urgent steps (simulated)`, reminders && `${reminders} overdue reminder${reminders === 1 ? "" : "s"} sent`, escalated && `${escalated} escalated`].filter(Boolean).join(" · ");
+    const body = [calls && `${calls} auto-call${calls === 1 ? "" : "s"} for urgent steps (simulated)`, reminders && `${reminders} overdue reminder${reminders === 1 ? "" : "s"} sent`, escalated && `${escalated} escalated`, reports && `${reports} scheduled report${reports === 1 ? "" : "s"} emailed (simulated)`].filter(Boolean).join(" · ");
     toast({ tone: reminders || escalated || calls ? "warning" : "info", title: `+12 h (demo clock +${offsetH} h)`, body: body || "Nothing overdue." });
   };
   const reset = async () => {

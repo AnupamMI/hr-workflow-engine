@@ -16,6 +16,8 @@ export const RUNTIME_TOOLS: Tool[] = [
   { name: "Zod 4", use: "Form, saved-data and API input validation", licence: "MIT" },
   { name: "Mermaid", use: "Workflow, architecture and data-model diagrams on “How it works”", licence: "MIT" },
   { name: "pdf-lib", use: "Sample letters as PDF, made in your browser (nothing is uploaded)", licence: "MIT" },
+  { name: "exceljs", use: "Excel (.xlsx) exports, made in your browser (nothing is uploaded)", licence: "MIT" },
+  { name: "MCP TypeScript SDK", use: "The read-only MCP server at /api/mcp", licence: "MIT" },
   { name: "Geist font", use: "Typeface (via next/font)", licence: "SIL OFL 1.1" },
 ];
 
@@ -34,6 +36,7 @@ export const DATA_NOTES: string[] = [
   "All people, salaries, phone numbers and requests are synthetic: 30 made-up employees. The three company names are only labels for the demo; no real company data is used.",
   "Data lives only in your browser (localStorage). Nothing is sent anywhere; “Reset demo data” starts over.",
   "Phone numbers are fake (+91-90000-0xxxx) and shown masked; logs never hold a full number.",
+  "The Google Sheets feed and the MCP server answer from the server's own seeded synthetic data, masked; they never see what is in your browser.",
 ];
 
 export const BOT_NOTES: string[] = [

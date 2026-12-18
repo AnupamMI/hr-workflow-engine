@@ -1,6 +1,7 @@
 "use client";
 // Pay & expenses. Employee: claim an expense, see your claims, and why your pay changed (amounts hidden until you
 // ask). Manager: expenses waiting for you. Finance (Admin) decides on /workforce.
+import { ExportMenu } from "@/components/ExportMenu";
 import { useState, type FormEvent } from "react";
 import { WhyButton } from "../WhyTrace";
 import { payLineTrace } from "@/lib/why/trace";
@@ -64,7 +65,11 @@ function EmployeePay() {
 
   return (
     <>
-      <PageHeader title="Pay & expenses" subtitle={`Claims up to ${inr(EXPENSE_AUTO_LIMIT)} spent in the last ${EXPENSE_AUTO_MAX_AGE_DAYS} days are approved at once`} />
+      <PageHeader
+        title="Pay & expenses"
+        subtitle={`Claims up to ${inr(EXPENSE_AUTO_LIMIT)} spent in the last ${EXPENSE_AUTO_MAX_AGE_DAYS} days are approved at once`}
+        actions={<ExportMenu sources={["payroll"]} label="Export pay summary" />}
+      />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Claim an expense">
           <form onSubmit={claim} className="grid gap-3 sm:grid-cols-2" noValidate>

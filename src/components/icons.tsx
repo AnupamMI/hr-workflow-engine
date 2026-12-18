@@ -6,6 +6,7 @@ import {
   Briefcase,
   Bell,
   CalendarDays,
+  Download,
   ChartColumn,
   Check,
   ChevronDown,
@@ -104,6 +105,7 @@ const ICONS: Record<string, LucideIcon> = {
   sun: Sun,
   home: House,
   moon: Moon,
+  download: Download,
 };
 
 export function Icon({ name, className, ...p }: { name: string } & LucideProps) {

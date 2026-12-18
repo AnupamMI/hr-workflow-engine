@@ -12,7 +12,7 @@ export const ROUTE_MAP: Array<{ portal: string; route: string; what: string }> =
   { portal: "HR", route: "`/app/hr`", what: "Today: shortcuts, tasks grouped overdue / today / later, review cards escalated by agents" },
   { portal: "HR", route: "`/app/hr/reviews`, `/requests`, `/hiring` (+ `/hiring/interview`, `/hiring/report`), `/onboarding`, `/learning`, `/performance`, `/workforce`, `/compliance`, `/policy`", what: "Review cards with votes and reasons, all requests, hiring pipeline, joiner tracker, module assignments and completion, review cycle status, staffing and finance, compliance and audit pack, policy studio and gaps" },
   { portal: "Admin", route: "`/app/admin`", what: "Overview metrics with “Why?”" },
-  { portal: "Admin", route: "`/app/admin/office`, `/policy`, `/requests`, `/workforce`, `/compliance`, `/templates`, `/assistant`, `/log`, `/settings`", what: "Full Agent Office, policy, requests, workforce, compliance, letter templates, Help bot answers, Activity log, SLA and agent settings" },
+  { portal: "Admin", route: "`/app/admin/office`, `/policy`, `/requests`, `/workforce`, `/compliance`, `/templates`, `/assistant`, `/reports`, `/log`, `/settings`", what: "Full Agent Office, policy, requests, workforce, compliance, letter templates, Help bot answers, scheduled reports and the Google Sheets feed, Activity log, SLA and agent settings" },
   { portal: "Platform", route: "`/app/platform`", what: "Console: event board and hash-chain check, agent health, red-team, API health, load test, self-healing log, LLM provider" },
   { portal: "Platform", route: "`/app/platform/events`, `/app/platform/api`", what: "Event board feed and incident replay; API reference, demo key and Try-it" },
 ];

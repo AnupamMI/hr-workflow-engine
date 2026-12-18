@@ -1,13 +1,13 @@
 # Pravah: deck facts
 
-Generated 2026-12-18 from commit `97a42df` by `docs/deck/tools/facts.mts`. Every number below is read from the code, the data the README is built from, the `app/` folder, `load/k6-summary.json` or `package.json`, not typed in by hand. Regenerate it instead of editing it.
+Generated 2026-12-18 from commit `7904b3d` by `docs/deck/tools/facts.mts`. Every number below is read from the code, the data the README is built from, the `app/` folder, `load/k6-summary.json` or `package.json`, not typed in by hand. Regenerate it instead of editing it.
 
 All data in the demo is synthetic. Integrations marked SIMULATED do not call any outside system.
 
 ## Tests
 
-- **483 tests passing** in **44 test files** (0 failing, 0 skipped), Vitest 5.1.2, run while generating this file.
-- Plus a browser sweep (`npm run qa:sweep`, `qa:sweep:prod`): every page at desktop and 390 px in dev and production mode, checking console errors, overflow, one `<main>`, and that no agent name appears on Employee or Manager pages.
+- **517 tests passing** in **46 test files** (0 failing, 0 skipped), Vitest 5.1.2, run while generating this file.
+- Plus a browser sweep (`npm run qa:sweep`, `qa:sweep:prod`): every page at desktop and 390 px in dev and production mode, checking console errors, overflow and content cut off at the edge, one `<main>`, and that no agent name appears on Employee or Manager pages; it also walks the navigation (logo, portal switcher, Back/Forward) and downloads an export in every portal.
 
 ## Agents: 18 in 4 groups
 
@@ -25,17 +25,17 @@ Agents are rule-based: each decides from its own visible rule table and acts onl
 - **Employee** (8): `/app/employee`, `/app/employee/assistant`, `/app/employee/attendance`, `/app/employee/documents`, `/app/employee/learning`, `/app/employee/leave`, `/app/employee/pay`, `/app/employee/requests`
 - **Manager** (6): `/app/manager`, `/app/manager/attendance`, `/app/manager/brief`, `/app/manager/expenses`, `/app/manager/performance`, `/app/manager/requests`
 - **HR** (12): `/app/hr`, `/app/hr/compliance`, `/app/hr/hiring`, `/app/hr/hiring/interview`, `/app/hr/hiring/report`, `/app/hr/learning`, `/app/hr/onboarding`, `/app/hr/performance`, `/app/hr/policy`, `/app/hr/requests`, `/app/hr/reviews`, `/app/hr/workforce`
-- **Admin** (10): `/app/admin`, `/app/admin/assistant`, `/app/admin/compliance`, `/app/admin/log`, `/app/admin/office`, `/app/admin/policy`, `/app/admin/requests`, `/app/admin/settings`, `/app/admin/templates`, `/app/admin/workforce`
+- **Admin** (11): `/app/admin`, `/app/admin/assistant`, `/app/admin/compliance`, `/app/admin/log`, `/app/admin/office`, `/app/admin/policy`, `/app/admin/reports`, `/app/admin/requests`, `/app/admin/settings`, `/app/admin/templates`, `/app/admin/workforce`
 - **Platform** (3): `/app/platform`, `/app/platform/api`, `/app/platform/events`
 - **Public** (4): `/`, `/about`, `/how-it-works`, `/verify`
-- **API** (7 endpoints): `/api/events`, `/api/health`, `/api/llm`, `/api/process/tidy`, `/api/requests`, `/api/requests/decision`, `/api/webhooks/inbound`
+- **API** (10 endpoints): `/api/access-log`, `/api/events`, `/api/health`, `/api/llm`, `/api/mcp`, `/api/process/tidy`, `/api/reports/[file]`, `/api/requests`, `/api/requests/decision`, `/api/webhooks/inbound`
 - **Legacy redirects** (18): old top-level URLs that forward into a portal: `/admin/bot`, `/admin/log`, `/admin/templates`, `/api-docs`, `/attendance`, `/brief`, `/compliance`, `/employee/ask`, `/employee/document`, `/employee/leave`, `/hiring`, `/hiring/interview`, `/hiring/report`, `/office`, `/pay`, `/policy`, `/requests`, `/workforce`. The browser sweep follows 6 of them at 2 sizes (its "12 redirects").
 
-Total: 43 pages, 18 redirects, 7 API endpoints.
+Total: 44 pages, 18 redirects, 10 API endpoints.
 
 ## Built, Designed, Roadmap
 
-**Built** (19)
+**Built** (23)
 - Workflow engine: leave, documents, joiners, leavers, SLAs, reminders, audit log (`/app/employee`)
 - Event board, 18 agents, safety rails (`/app/admin/office`)
 - Consensus votes, escalation review cards, SIMULATED call widget (`/app/admin/office`)
@@ -55,9 +55,14 @@ Total: 43 pages, 18 redirects, 7 API endpoints.
 - Describe a process → tested workflow: deterministic parser with a visible vocabulary (lists what it could not read or assumed) → editable config (request type, steps, owners, time limits, limits, notice, auto-approve) + Mermaid diagram → golden boundary cases written from the description + replay over past requests (SIMULATED WFH history) + impact → Admin publishes as a policy version (retire / roll back). Optional LLM (POST /api/process/tidy) only rewords, masked and number-checked; off by default (`/app/hr/policy#process`)
 - Agent red-team report card: the Auditor runs 9 attacks (prompt injection in a ticket and in the Help bot, out-of-permission tools, conflicting votes, replayed events, loop, action flood, log tampering, red-zone bypass) on a sandbox copy through the real runtime — nightly (first visit of the demo day; production: a cron job) and on demand; pass/fail per attack with the safeguard that stopped it and the evidence, plus a trend over runs; anything that gets through is flagged (`/app/admin/office`)
 - “Why?” trace on numbers: leave balances (employee home), payslip lines (Pay, once amounts are shown), department budget burn (Workforce), No-touch and Exception rate tiles (Admin overview), Resolved by agents (Office) → formula with the inputs, every record it comes from (linked), the rule and policy version, and an “adds up” check; anything unexplained is shown (`/app/employee, /app/employee/pay, /app/hr/workforce, /app/admin, /app/admin/office`)
+- Data export: Excel (.xlsx) and CSV on every list and report (employees, requests, attendance, leave balances, payroll summary, hiring pipeline, activity log), made in the browser with exceljs; header row frozen with filters, real dates (IST), rupee formats, a “Generated by Pravah · synthetic data” footer row and an About sheet; employee = own data, manager = team, HR/Admin = everyone; salary and email masked unless the role allows them; every export in the activity log (who, what, rows, when; no values) (`/app/hr/workforce, /app/admin/log`)
+- Scheduled reports: Headcount weekly, Attendance exceptions daily, Leave liability monthly (no amount for departments under 3 people), Hiring funnel weekly; schedule (IST) and recipients from the directory; off until Admin turns them on; Run now downloads; due reports go out as a SIMULATED email with the .xlsx named as the attachment; logged (`/app/admin/reports`)
+- Live Google Sheets feed: GET /api/reports/<name>.csv?key=… for =IMPORTDATA; read-only key, 30 requests a minute, masked (initials, no salary or contact details), synthetic seed data; Connect Google Sheets panel with the formula to copy (`/app/admin/reports`)
+- MCP server (official MCP TypeScript SDK, streamable HTTP, stateless): list_employees, get_requests, run_report, get_policy_section; read-only; API key per role with that role's scope; names as initials, no salary or contact details; every call in the access log (metadata only) (`/app/platform/api`)
 
-**Designed, not built** (6; how each would reuse built parts is in the README; no numbers are claimed)
+**Designed, not built** (7; how each would reuse built parts is in the README; no numbers are claimed)
 - Described processes as live request types employees submit (today: designed, tested, versioned)
+- Production delivery for reports: Google Sheets API with a service account (OAuth), real email with attachments, OAuth per user for MCP, access log and rate limits in shared storage
 - Day-1 Ready score (see Designed features)
 - Exit autopilot
 - Payroll dispute resolver
@@ -69,6 +74,30 @@ Designed in detail: Day-1 Ready score · Exit autopilot · Payroll dispute resol
 **Roadmap** (2)
 - “Why?” on the remaining numbers (charts, hiring scores, Monday brief counts)
 - Real telephony, WhatsApp, SSO, Postgres, Temporal (see the production table)
+
+## Exports, scheduled reports, Google Sheets feed, MCP (from `src/lib/reports`, `src/lib/api`)
+
+**Who may export what** (self = own data, team = own + direct reports, all = everyone; blank = not allowed)
+
+| Export | Employee | Manager | HR | Admin |
+|---|---|---|---|---|
+| Employees | self | team | all | all |
+| Requests | self | team | all | all |
+| Attendance | self | team | all | all |
+| Leave balances | self | team | all | all |
+| Payroll summary | self |  | all | all |
+| Hiring pipeline |  |  | all | all |
+| Activity log |  |  |  | all |
+| Headcount |  | team | all | all |
+| Attendance exceptions |  | team | all | all |
+| Leave liability |  |  | all | all |
+| Hiring funnel |  |  | all | all |
+
+- **Exports** (7): Employees, Requests, Attendance, Leave balances, Payroll summary, Hiring pipeline, Activity log. Excel (.xlsx, exceljs 4.4.0) and CSV, made in the browser; frozen header, filters, IST dates, footer row "Generated by Pravah · synthetic data", About sheet. Every export is logged (who, what, rows, when), without values.
+- **Masking:** salary and email shown only to HR and to the person themselves, in a download; masked for everyone else and in scheduled attachments. Outside the app (Sheets, MCP): names as initials, no salary or contact details. Leave liability shows no amount for departments under 3 people (day rate = annual CTC ÷ 260).
+- **Report templates** (4): Headcount weekly, Attendance exceptions daily, Leave liability monthly, Hiring funnel weekly. Off until Admin turns them on; delivery is a SIMULATED email.
+- **Google Sheets feed:** `GET /api/reports/<name>.csv?key=…` for `headcount.csv`, `attendance-exceptions.csv`, `leave-liability.csv`, `hiring-funnel.csv`; read-only, 30 requests a minute per client, masked, synthetic seed data.
+- **MCP server** (`/api/mcp`, MCP TypeScript SDK 1.32.3, streamable HTTP, stateless): 4 read-only tools `list_employees`, `get_requests`, `run_report`, `get_policy_section`; 3 demo keys (hr, manager, employee); 60 calls a minute; every call in the access log (metadata only).
 
 ## Load test (k6)
 
@@ -136,6 +165,8 @@ Runs through the real runtime on a sandbox copy, nightly and on demand. A run on
 | zod | 4.6.7 |
 | mermaid | 11.17.2 |
 | pdf-lib | 1.17.1 |
+| exceljs | 4.4.0 |
+| @modelcontextprotocol/sdk | 1.32.3 |
 | lucide-react | 1.94.0 |
 | @fontsource-variable/inter | 5.3.2 |
 | vitest | 5.1.2 |
@@ -156,6 +187,10 @@ Runs through the real runtime on a sandbox copy, nightly and on demand. A run on
 | Phone calls and voice | SIMULATED call widget; browser speech | Exotel or Twilio + self-hosted Whisper |
 | Messaging | In-app bell + SIMULATED email | WhatsApp Business API + email |
 | Idempotency keys | Server memory, 15 minutes | Redis (SET NX EX), shared by every instance |
+| Scheduled report delivery | SIMULATED outbox in the browser (the .xlsx is named, not sent) | A scheduler job + email with the attachment (or an expiring link) |
+| Google Sheets feed | CSV for =IMPORTDATA with a read-only key in the URL | Google Sheets API with a service account (OAuth) |
+| MCP server auth | Shared demo API keys, one per role | OAuth per user (MCP authorization), scopes per role |
+| Access log and rate limits (feed, MCP) | Server memory, per instance | Redis for limits; the access log in the audit store |
 
 ## Safety rails
 

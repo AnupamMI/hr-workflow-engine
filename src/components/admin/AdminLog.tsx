@@ -5,6 +5,7 @@ import { useCurrent } from "@/lib/store/hooks";
 import { Card, EmptyState, PageHeader, cx, inputClass } from "../ui";
 import { ActivityLog } from "../workflow";
 import { SwitchPortal } from "@/components/portal/SwitchPortal";
+import { ExportMenu } from "../ExportMenu";
 
 const PAGE = 100;
 
@@ -33,7 +34,7 @@ export function AdminLog() {
 
   return (
     <>
-      <PageHeader title="Activity log" subtitle={`${statusChanges} status changes · ${state.audit.length} entries`} />
+      <PageHeader title="Activity log" subtitle={`${statusChanges} status changes · ${state.audit.length} entries`} actions={<ExportMenu sources={["audit"]} />} />
       <Card>
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <label htmlFor="log-search" className="sr-only">Search</label>

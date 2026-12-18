@@ -78,7 +78,7 @@ const fail = (where, what) => failures.push(`${where}: ${what}`);
 
 async function sweep(browser) {
   for (const vp of VIEWPORTS) {
-    const ctx = await browser.newContext(vp.options);
+    const ctx = await browser.newContext({ ...vp.options, acceptDownloads: true });
     const page = await ctx.newPage();
     let problems = [];
     page.on("console", (m) => {
@@ -149,6 +149,7 @@ async function sweep(browser) {
         process.stdout.write(ok ? "." : "✗");
       }
       navChecks += await navigation(page, vp, () => problems, () => (problems = []));
+      exportChecks += await exports(page, vp, () => problems, () => (problems = []));
     }
     await ctx.close();
   }
@@ -160,6 +161,40 @@ async function sweep(browser) {
 // home"; browser Back and Forward land where they should and stay there (no redirect loop between "/" and a portal).
 const PORTAL_IDS = ["employee", "manager", "hr", "admin", "platform"];
 let navChecks = 0;
+
+// Export: each portal's Export menu downloads a file with the right name, and the download is logged.
+const EXPORTS = [
+  ["/app/employee/pay", "payroll", "xlsx"],
+  ["/app/employee/requests", "requests", "csv"],
+  ["/app/manager/attendance", "attendance", "xlsx"],
+  ["/app/hr/workforce", "leave_balances", "csv"],
+  ["/app/hr/hiring", "hiring", "xlsx"],
+  ["/app/admin/log", "audit", "xlsx"],
+];
+let exportChecks = 0;
+async function exports(page, vp, getProblems, resetProblems) {
+  let n = 0;
+  for (const [path, source, format] of EXPORTS) {
+    const at = `${mode} ${vp.name}px export: ${path} ${source}.${format}`;
+    resetProblems();
+    await page.goto(BASE + path);
+    await page.waitForLoadState("networkidle").catch(() => {});
+    const before = await page.evaluate(() => JSON.parse(localStorage.getItem("hr-demo:state") ?? "{}").audit?.length ?? 0);
+    await page.locator('[data-testid="export-menu"]:visible').first().click();
+    const download = await Promise.all([page.waitForEvent("download", { timeout: 20_000 }), page.getByTestId(`export-${source}-${format}`).click()]).then(([d]) => d, () => null);
+    const want = new RegExp(`^pravah-${source.replace(/_/g, "-")}-\\d{4}-\\d{2}-\\d{2}\\.${format}$`);
+    if (!download) fail(at, "no download");
+    else if (!want.test(download.suggestedFilename())) fail(at, `file name ${download.suggestedFilename()}`);
+    await page.waitForTimeout(300);
+    const after = await page.evaluate(() => JSON.parse(localStorage.getItem("hr-demo:state") ?? "{}").audit?.at(-1));
+    if (after?.action !== "Exported data") fail(at, "the export was not logged");
+    else if (before === 0) fail(at, "no activity log before the export");
+    for (const p of new Set(getProblems())) fail(at, p.slice(0, 400));
+    n++;
+    process.stdout.write(download ? "." : "✗");
+  }
+  return n;
+}
 async function navigation(page, vp, getProblems, resetProblems) {
   const phone = vp.name === "390";
   let n = 0;
@@ -300,4 +335,4 @@ if (failures.length) {
   for (const f of failures) console.error("  " + f);
   process.exit(1);
 }
-console.log(`OK: ${PAGES.length * VIEWPORTS.length} page views${only ? "" : ` + ${Object.keys(LEGACY).length * VIEWPORTS.length} redirects + ${navChecks} navigation steps`}, no console errors, React warnings, page errors, agent names for employees/managers, or overflow.`);
+console.log(`OK: ${PAGES.length * VIEWPORTS.length} page views${only ? "" : ` + ${Object.keys(LEGACY).length * VIEWPORTS.length} redirects + ${navChecks} navigation steps + ${exportChecks} exports`}, no console errors, React warnings, page errors, agent names for employees/managers, or overflow.`);

@@ -1,4 +1,5 @@
 "use client";
+import { ExportMenu } from "@/components/ExportMenu";
 import { useAppRouter } from "@/components/AppLink";
 import { useState, type FormEvent } from "react";
 import {
@@ -92,7 +93,7 @@ export function LeaveForm() {
 
   return (
     <>
-      <PageHeader title="Apply for leave" subtitle={`As ${me.name}`} />
+      <PageHeader title="Apply for leave" subtitle={`As ${me.name}`} actions={<ExportMenu sources={["leave_balances"]} label="Export balances" />} />
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <form onSubmit={onSubmit} noValidate className="space-y-4" aria-busy={busy}>
