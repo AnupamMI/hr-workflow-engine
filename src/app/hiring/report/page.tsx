@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ClientArea } from "@/components/ClientArea";
 import { CandidateReport } from "@/components/hiring/CandidateReport";
 
-export const metadata: Metadata = { title: "Candidate report · No-touch HR" };
+export const metadata: Metadata = { title: "Candidate report" };
 
 export default function Page() {
   return (

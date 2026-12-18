@@ -29,7 +29,7 @@ describe("Scenario 1 — emergency leave during a sale surge", () => {
     const card = cards(s).find((c) => c.data.ballotId === b.id)!;
     expect(card.status).toBe("human_review");
     expect(card.data).toMatchObject({ provisional: true, reasonKind: "threshold", recommendedAction: expect.stringMatching(/arranges cover/), call: { status: "ringing", to: "e29", attempts: 1 } });
-    expect(String((card.data.call as { script: string }).script)).toMatch(/^AgentOS escalation\./);
+    expect(String((card.data.call as { script: string }).script)).toMatch(/^Pravah escalation\./);
     expect((card.data.evidence as Array<{ label: string }>).some((e) => /Shift: Gurugram WH-1 morning/.test(e.label))).toBe(true);
   });
   it("agents never override the engine: both leaves stay approved provisionally", () => {

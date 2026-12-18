@@ -201,7 +201,7 @@ function sameKey(a: string, b: string): boolean {
 // ---- Endpoints ----------------------------------------------------------------------------------
 
 export function health(): Response {
-  return json(200, { ok: true, service: "No-touch HR demo API", stateless: true, schemaVersion: SCHEMA_VERSION, time: new Date().toISOString() });
+  return json(200, { ok: true, service: "Pravah demo API", stateless: true, schemaVersion: SCHEMA_VERSION, time: new Date().toISOString() });
 }
 
 /** POST /api/requests: submit a leave or document request; the rules decide straight away. */

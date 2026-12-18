@@ -3,7 +3,7 @@ import { ApiTryIt } from "@/components/ApiTryIt";
 import { Card, PageHeader, SimulatedTag } from "@/components/ui";
 import { DEMO_WEBHOOK_KEY } from "@/lib/api/keys";
 
-export const metadata: Metadata = { title: "API · No-touch HR" };
+export const metadata: Metadata = { title: "API" };
 
 const ENDPOINTS = [
   { method: "GET", path: "/api/health", what: "Is the API up?", codes: "200" },

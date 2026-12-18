@@ -247,7 +247,7 @@ export interface EscalationCall {
 }
 
 export function callScript(subject: string, why: string, action: string): string {
-  return `AgentOS escalation. ${subject}. ${why} Recommended: ${action} Press Acknowledge to take it, or Later.`;
+  return `Pravah escalation. ${subject}. ${why} Recommended: ${action} Press Acknowledge to take it, or Later.`;
 }
 
 const CALL_ROLES = ["hr", "admin"];

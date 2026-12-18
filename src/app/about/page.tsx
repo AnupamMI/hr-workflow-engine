@@ -3,8 +3,9 @@ import { AgentOSAbout } from "@/components/AgentOSDocs";
 import { Card, PageHeader, SimulatedTag } from "@/components/ui";
 import { BOT_NOTES, COST_NOTE, DATA_NOTES, DEV_TOOLS, REFERENCES, RUNTIME_TOOLS, type Tool } from "@/data/about";
 import { SIMULATED } from "@/data/howItWorks";
+import { BRAND } from "@/data/brand";
 
-export const metadata: Metadata = { title: "About · No-touch HR" };
+export const metadata: Metadata = { title: "About" };
 
 function ToolTable({ tools }: { tools: Tool[] }) {
   return (
@@ -42,7 +43,8 @@ const List = ({ items }: { items: string[] }) => (
 export default function Page() {
   return (
     <>
-      <PageHeader title="About this demo" subtitle="How it was built, what it costs, and what is simulated." />
+      <PageHeader title="About this demo" subtitle={`${BRAND.name}: ${BRAND.tagline}. How it was built, what it costs, and what is simulated.`} />
+      <p className="-mt-4 mb-6 text-sm text-slate-600">{BRAND.origin}</p>
       <div className="space-y-4">
         <Card title="Cost: ₹0">
           <p className="text-sm text-slate-700">{COST_NOTE}</p>

@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { computeMetrics, runDemoScenario } from "@/lib/engine";
 import { dispatch, getSession, getState, nowISO, passTime, resetDemo, setSession, simulate, useAppState, useSession, type Role } from "@/lib/store/store";
+import { BRAND } from "@/data/brand";
 import { ClientArea } from "./ClientArea";
 import { NotificationBell } from "./NotificationBell";
 import { RESET_CONFIRM, confirmAction } from "./ConfirmDialog";
@@ -73,11 +74,11 @@ export function Header() {
   return (
     <header className="glass-bar sticky top-0 z-40">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
-        <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="No-touch HR Workflow Engine — home">
+        <Link href="/" className="flex shrink-0 items-center gap-2" aria-label={`${BRAND.name} — home`}>
           <span aria-hidden className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-md shadow-indigo-500/30">
-            HR
+            P
           </span>
-          <span className="hidden text-sm font-semibold text-slate-900 lg:block">No-touch HR</span>
+          <span className="hidden text-sm font-semibold text-slate-900 lg:block">{BRAND.name}</span>
         </Link>
         <ClientArea fallback={<div className="h-9 flex-1" />}>
           <div className="hidden min-w-0 flex-1 md:block">

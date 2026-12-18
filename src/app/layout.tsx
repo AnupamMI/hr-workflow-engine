@@ -9,6 +9,7 @@ import { MotionRoot } from "@/components/motion";
 import { StorageNotices } from "@/components/StorageNotices";
 import { WidgetBoundary } from "@/components/WidgetBoundary";
 import { Toaster } from "@/components/Toaster";
+import { BRAND } from "@/data/brand";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -22,8 +23,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "No-touch HR Workflow Engine",
-  description: "Rules automate, AI assists, humans decide.",
+  title: { default: `${BRAND.name} — ${BRAND.tagline}`, template: `%s · ${BRAND.name}` },
+  description: `${BRAND.name}: ${BRAND.tagline}. Rules automate, agents assist, people decide.`,
+  applicationName: BRAND.name,
 };
 
 export const viewport: Viewport = {

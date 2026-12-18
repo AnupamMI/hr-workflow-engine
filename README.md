@@ -1,8 +1,11 @@
-# No-touch HR Workflow Engine
+# Pravah
 
-A demo of an HR workflow engine where **rules automate, AI assists and people decide**. Leave requests run through an
-explicit lifecycle with an owner and a due date for every step, manager approvals, HR completion, in-app
-notifications, overdue reminders and a full activity log.
+**The people platform that runs itself.** A demo where **rules automate, agents assist and people decide**. Requests run
+through an explicit lifecycle with an owner and a due date for every step; 18 rule-based agents watch, route, repair and
+escalate; a person decides anything risky. Portals for Employee, Manager, HR, Admin and Platform (engineering).
+
+*Origin: Pravah (Sanskrit/Hindi for "flow") began as the **No-touch HR Workflow Engine** built for brief #7, then grew the
+agent layer on the `agentos` branch.* All people and records are synthetic; letters are issued by the fictional sample company *Acme Ventures Pvt. Ltd.*
 
 Everything runs in the browser: no database, no API keys, no external services.
 
@@ -238,7 +241,7 @@ curl -X POST localhost:3000/api/requests -H "content-type: application/json" \
   -d '{"type":"leave","employeeId":"e04","leaveType":"annual","startDate":"2027-01-18","endDate":"2027-01-26"}'
 ```
 
-## AgentOS (branch `agentos`)
+## The agent layer (branch `agentos`)
 
 A layer of 18 rule-based agents runs on top of the workflow engine. They read engine events from a hash-chained event board and act only through permission-checked tools. Decisions are deterministic: versioned rules and visible scores. Plan and progress: [`docs/AGENTOS_PLAN.md`](docs/AGENTOS_PLAN.md).
 

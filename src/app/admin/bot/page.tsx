@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AdminBot } from "@/components/admin/AdminBot";
 import { ClientArea } from "@/components/ClientArea";
 
-export const metadata: Metadata = { title: "Help bot · No-touch HR" };
+export const metadata: Metadata = { title: "Help bot" };
 
 export default function Page() {
   return (

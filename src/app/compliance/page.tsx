@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ClientArea } from "@/components/ClientArea";
 import { CompliancePage } from "@/components/compliance/CompliancePage";
 
-export const metadata: Metadata = { title: "Compliance · No-touch HR" };
+export const metadata: Metadata = { title: "Compliance" };
 
 export default function Page() {
   return (

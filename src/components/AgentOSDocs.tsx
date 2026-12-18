@@ -17,7 +17,7 @@ export function AgentOSHowItWorks() {
   return (
     <section className="space-y-4" aria-labelledby="agentos-h">
       <h2 id="agentos-h" className="pt-4 text-lg font-semibold text-slate-900">
-        AgentOS: three layers
+        The agent layer: three layers
       </h2>
       <div className="grid gap-4 lg:grid-cols-3">
         {LAYERS.map((l) => (

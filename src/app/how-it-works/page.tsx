@@ -5,7 +5,7 @@ import { MermaidDiagram } from "@/components/MermaidDiagram";
 import { Card, PageHeader } from "@/components/ui";
 import { REMINDER_RULES, SIMULATED, STATE_TABLE, WORKFLOW_MERMAID } from "@/data/howItWorks";
 
-export const metadata: Metadata = { title: "How it works · No-touch HR" };
+export const metadata: Metadata = { title: "How it works" };
 
 export default function Page() {
   return (

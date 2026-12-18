@@ -57,7 +57,7 @@ export function auditPackHtml(p: AuditPack, nameOf: (id: string) => string): str
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Audit pack ${esc(p.from)} to ${esc(p.to)} (SAMPLE)</title>
 <style>body{font:14px/1.5 system-ui,sans-serif;color:#18212f;max-width:960px;margin:32px auto;padding:0 16px}h1{font-size:22px}h2{font-size:16px;margin-top:28px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #d7dbe3;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f2f4f8}.ok{color:#11733a}.bad{color:#b42318}.note{color:#5b6475;font-size:12px}</style></head><body>
 <h1>Audit pack · ${esc(p.from)} to ${esc(p.to)}</h1>
-<p class="note">SAMPLE from the No-touch HR demo (synthetic data). Generated ${esc(p.generatedAt)}. Contains metadata only: no message text, no exception or correction reasons, no ID or phone numbers.</p>
+<p class="note">SAMPLE from the Pravah demo (synthetic data). Generated ${esc(p.generatedAt)}. Contains metadata only: no message text, no exception or correction reasons, no ID or phone numbers.</p>
 <h2>Integrity</h2>
 <p class="${p.integrity.ok ? "ok" : "bad"}">${p.integrity.ok ? `Hash chain intact: ${p.integrity.events} events, every link verified.` : `Hash chain BROKEN at event #${p.integrity.brokenAt + 1} of ${p.integrity.events}.`}</p>
 <p class="note">Last event hash: <code>${esc(p.integrity.head)}</code>. ${p.auditEntries} activity-log entries in this period.</p>
