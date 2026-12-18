@@ -467,3 +467,50 @@ describe("admin and metrics", () => {
     expect(m.topQuestions[0]).toMatchObject({ intent: "leave_balance", count: 2 });
   });
 });
+
+describe("who can read help-chat text (the README's “who sees what” row)", () => {
+  it("employee: own chat; HR: only while assigned; manager: only once a non-confidential chat escalates to them; Admin and Platform: never", async () => {
+    const { escalateOverdue } = await import("../routing");
+    const { requestSummary } = await import("@/lib/format");
+    const c = chat();
+    const secret = "can I move my joining bonus to next quarter";
+    c.say(secret);
+    c.chip("talk_to_person");
+    let conv = c.conv();
+    const t0 = ticketOf(c.state, conv);
+    expect(conv.handoff?.confidential).toBe(false);
+    expect(t0.assignee?.id).toBe("e27"); // HR partner first
+
+    const viewers = (s: AppState) => ["e04", "e27", "e26", "e02", "admin", "platform"].filter((v) => canViewConversation(s, s.conversations.find((x) => x.id === c.id)!, v));
+    expect(viewers(c.state)).toEqual(["e04", "e27"]);
+
+    // HR misses the deadline more than once: the chat escalates along the chain until it reaches the manager.
+    let s = c.state;
+    let hour = 0;
+    while (ticketOf(s, s.conversations.find((x) => x.id === c.id)!).assignee?.id !== "e02" && hour < 24 * 14) {
+      hour += 12;
+      s = escalateOverdue(s, { now: new Date(Date.parse(NOW) + hour * 3_600_000).toISOString(), actor: HR }).state;
+    }
+    conv = s.conversations.find((x) => x.id === c.id)!;
+    expect(ticketOf(s, conv).assignee?.id).toBe("e02");
+    expect(viewers(s)).toEqual(["e04", "e02"]); // the previous handler loses access
+
+    // Lists (what Admin and Platform see of requests) carry the topic, never the text.
+    expect(requestSummary(s, ticketOf(s, conv))).toMatch(/^Help chat · /);
+    expect(requestSummary(s, ticketOf(s, conv))).not.toContain("bonus");
+    expect(JSON.stringify(computeBotMetrics(s))).not.toContain("bonus");
+  });
+
+  it("a confidential chat never reaches the manager, however long it waits", async () => {
+    const { escalateOverdue } = await import("../routing");
+    const c = chat();
+    c.say("I am being bullied at work");
+    let s = c.state;
+    for (let h = 12; h <= 24 * 14; h += 12) s = escalateOverdue(s, { now: new Date(Date.parse(NOW) + h * 3_600_000).toISOString(), actor: HR }).state;
+    const conv = s.conversations.find((x) => x.id === c.id)!;
+    const assignee = ticketOf(s, conv).assignee!.id;
+    expect(s.employees.find((e) => e.id === assignee)?.isHR).toBe(true);
+    expect(canViewConversation(s, conv, "e02")).toBe(false);
+    expect(canViewConversation(s, conv, "admin")).toBe(false);
+  });
+});

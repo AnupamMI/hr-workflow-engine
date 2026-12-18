@@ -112,12 +112,14 @@ Old addresses (`/employee/leave`, `/office`, `/hiring`, `/brief`, `/api-docs`, `
 | Requests | Own | Own + direct reports | All | All | — (opens Admin) |
 | Outcomes and “Why?” | Yes | Yes | Yes | Yes | — |
 | Agent names, votes, feed | **Never**: shown as “Pravah (automatic)” | **Never**: recommendations with reasons only | Review cards with votes and reasons | Full Agent Office | Event board, agent health |
-| Help chat text | Own chats | Only if assigned as handler (never confidential topics) | Assigned handler only | — (bot answers and topics, no chat text) | — |
+| Help chat text | Own chats | Only while a non-confidential chat is escalated to them; never confidential topics | Only while they are the assigned handler (incl. escalations and backup) | Never: topic labels and bot metrics only | Never |
 | Pay amounts | Own payslip, hidden until asked | — | Payroll pre-flight and budgets | Payroll pre-flight and budgets | — |
 | Team pulse themes | — | Team level, hidden below 5 responses | — | — | — |
 | Activity log | Own requests | Own + team's requests | All requests | All requests + global log | Hash-chained event board |
 | API keys, LLM provider | — | — | — | — | Demo key; provider and model only, never secrets |
 <!-- visibility:end -->
+
+Help-chat text follows the current handler: when a chat is re-assigned, the previous handler loses access. Request lists show “Help chat · <topic>” (confidential ones: “Confidential help chat”), never the text. Tested in `src/lib/engine/__tests__/bot.test.ts` (“who can read help-chat text”).
 
 The audit log stores metadata only: never chat text, exception or correction reasons, full phone numbers or coordinates.
 
