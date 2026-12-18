@@ -23,6 +23,7 @@ const ROLES: Array<{ id: Role; label: string; icon: ReactNode }> = [
 export const NAV: Record<Role, Array<{ href: string; label: string }>> = {
   employee: [
     { href: "/", label: "My dashboard" },
+    { href: "/requests", label: "Requests" },
     { href: "/employee/leave", label: "Apply leave" },
     { href: "/employee/document", label: "Documents" },
     { href: "/employee/ask", label: "Ask HR" },
@@ -33,6 +34,7 @@ export const NAV: Record<Role, Array<{ href: string; label: string }>> = {
   ],
   manager: [
     { href: "/", label: "My approvals" },
+    { href: "/requests", label: "Requests" },
     { href: "/brief", label: "Monday brief" },
     { href: "/attendance", label: "Attendance" },
     { href: "/pay", label: "Expenses" },
@@ -41,6 +43,7 @@ export const NAV: Record<Role, Array<{ href: string; label: string }>> = {
   ],
   hr: [
     { href: "/", label: "My tasks" },
+    { href: "/requests", label: "Requests" },
     { href: "/office", label: "Office" },
     { href: "/policy", label: "Policy" },
     { href: "/workforce", label: "Workforce" },
@@ -51,6 +54,7 @@ export const NAV: Record<Role, Array<{ href: string; label: string }>> = {
   ],
   admin: [
     { href: "/", label: "Overview" },
+    { href: "/requests", label: "Requests" },
     { href: "/office", label: "Office" },
     { href: "/policy", label: "Policy" },
     { href: "/workforce", label: "Workforce" },
