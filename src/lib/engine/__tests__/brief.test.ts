@@ -232,3 +232,25 @@ describe("9–10. README and How it works share the diagram", () => {
     for (const n of grouped) expect(OVERVIEW_MERMAID).toContain(n);
   });
 });
+
+describe("README and /how-it-works share the portal tables", () => {
+  it("the route map and visibility table in the README match src/data/portalDocs.ts", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { ROUTE_MAP, VISIBILITY } = await import("@/data/portalDocs");
+    const readme = readFileSync("README.md", "utf8");
+    for (const r of ROUTE_MAP) expect(readme).toContain(`| ${r.portal} | ${r.route} | ${r.what} |`);
+    for (const v of VISIBILITY) expect(readme).toContain(`| ${v.what} | ${v.cells.join(" | ")} |`);
+    expect(readFileSync("src/app/(site)/(docs)/how-it-works/page.tsx", "utf8")).toContain("<PortalDocs />");
+  });
+  it("every portal route in the map exists", async () => {
+    const { existsSync } = await import("node:fs");
+    const { ROUTE_MAP } = await import("@/data/portalDocs");
+    for (const r of ROUTE_MAP.filter((x) => x.portal !== "Public")) {
+      const base = /`(\/app\/[a-z]+)/.exec(r.route)![1]!;
+      for (const [, path] of r.route.matchAll(/`([^`]+)`/g)) {
+        const full = path!.startsWith("/app/") ? path! : base + path!;
+        expect(existsSync(`src/app${full}/page.tsx`), full).toBe(true);
+      }
+    }
+  });
+});

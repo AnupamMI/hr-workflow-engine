@@ -77,18 +77,58 @@ npm test           # unit tests (Vitest)
 npm run build && npm start   # production build
 ```
 
-Data is kept in your browser's localStorage. Use **Reset demo data** in the header to start again.
+Open http://localhost:3000, pick a portal on the landing page, and you are in. Data is kept in your browser's localStorage. Use **Reset demo data** in the profile menu (top right in every portal) to start again.
 
-## Roles
+## Portals and routes
 
-Switch roles in the header (on a phone, open the menu). Each role has its own notification bell.
+The landing page (`/`) is public: hero, the five portals, every service with the portals that can use it, a how-it-works teaser and a trust strip. **How it works** and **About** are linked only from the landing page and the footer, never from inside a portal.
 
-| Role | What they do | Default person |
+Each portal has its own accent colour, navigation (a bottom tab bar on phones) and profile menu: name, role, *Acting as* (pick another synthetic person), **Switch portal**, **Back to home** and the **Demo** actions (try approval/rejection, simulate events, simulate time, agent scenarios, reset). The URL decides the role: opening `/app/hr/...` makes you HR. A page opened from the wrong portal says which portal it belongs to and links there.
+
+<!-- route-map:start -->
+| Portal | Route | What it shows |
 |---|---|---|
-| Employee | Apply for leave, request documents, track their requests | Kavya Iyer (manager: Priya Sharma) |
-| Manager | **My approvals**: approve, or reject with a mandatory comment | Priya Sharma |
-| HR | **My tasks**: record approved leave (update balance + notify); can act on anyone's behalf | Deepak Sinha (HR partner, Snapdeal) |
-| Admin | Metrics, the global **Activity log**, rule settings | — |
+| Public | `/` | Landing page: portals, services, how-it-works teaser, trust strip |
+| Public | `/how-it-works`, `/about`, `/verify` | Diagrams and state table; tools, cost and data; check a document's code |
+| Employee | `/app/employee` | Greeting, quick actions, Assistant (chat + mic), balances with “Why?”, my requests, team leave, holidays, documents |
+| Employee | `/app/employee/requests`, `/leave`, `/documents`, `/assistant`, `/attendance`, `/pay` | My requests (and one request with `?id=`), apply for leave, one-click documents, Ask HR, check-in, payslip and expenses |
+| Manager | `/app/manager` | Approvals inbox first, Monday brief counts, team calendar, decisions, team requests |
+| Manager | `/app/manager/brief`, `/requests`, `/attendance`, `/expenses` | Monday brief, team requests, attendance corrections, expense approvals |
+| HR | `/app/hr` | Today: shortcuts, tasks grouped overdue / today / later, review cards escalated by agents |
+| HR | `/app/hr/reviews`, `/requests`, `/hiring` (+ `/hiring/interview`, `/hiring/report`), `/workforce`, `/compliance`, `/policy` | Review cards with votes and reasons, all requests, hiring pipeline, staffing and finance, compliance and audit pack, policy studio and gaps |
+| Admin | `/app/admin` | Overview metrics with “Why?” |
+| Admin | `/app/admin/office`, `/policy`, `/requests`, `/workforce`, `/compliance`, `/templates`, `/assistant`, `/log`, `/settings` | Full Agent Office, policy, requests, workforce, compliance, letter templates, Help bot answers, Activity log, SLA and agent settings |
+| Platform | `/app/platform` | Console: event board and hash-chain check, agent health, red-team, API health, load test, self-healing log, LLM provider |
+| Platform | `/app/platform/events`, `/app/platform/api` | Event board feed and incident replay; API reference, demo key and Try-it |
+<!-- route-map:end -->
+
+Old addresses (`/employee/leave`, `/office`, `/hiring`, `/brief`, `/api-docs`, `/requests?id=…`, …) still work: they forward to the same page in your current portal, or in the portal that owns it.
+
+### Who sees what
+
+<!-- visibility:start -->
+| | Employee | Manager | HR | Admin | Platform |
+|---|---|---|---|---|---|
+| Requests | Own | Own + direct reports | All | All | — (opens Admin) |
+| Outcomes and “Why?” | Yes | Yes | Yes | Yes | — |
+| Agent names, votes, feed | **Never**: shown as “Pravah (automatic)” | **Never**: recommendations with reasons only | Review cards with votes and reasons | Full Agent Office | Event board, agent health |
+| Help chat text | Own chats | Only if assigned as handler (never confidential topics) | Assigned handler only | — (bot answers and topics, no chat text) | — |
+| Pay amounts | Own payslip, hidden until asked | — | Payroll pre-flight and budgets | Payroll pre-flight and budgets | — |
+| Team pulse themes | — | Team level, hidden below 5 responses | — | — | — |
+| Activity log | Own requests | Own + team's requests | All requests | All requests + global log | Hash-chained event board |
+| API keys, LLM provider | — | — | — | — | Demo key; provider and model only, never secrets |
+<!-- visibility:end -->
+
+The audit log stores metadata only: never chat text, exception or correction reasons, full phone numbers or coordinates.
+
+**Employees never see agent internals.** In the Employee and Manager portals an agent's action reads as “Pravah (automatic)”, outcomes read “Approved automatically”, and every decision keeps its “Why?”. The browser sweep (`npm run qa:sweep`) fails if an agent name or “Agent Office” appears on any Employee or Manager page.
+
+| Default person | |
+|---|---|
+| Employee | Kavya Iyer (manager: Priya Sharma) |
+| Manager | Priya Sharma |
+| HR | Deepak Sinha (HR partner, Snapdeal) |
+| Admin / Platform | — |
 
 ## Request lifecycle (example: leave)
 
@@ -163,23 +203,23 @@ Reminder logic:
 ## Activity log
 
 - Each request has an **Activity log**: who, action, from-status → to-status, time and comment.
-- Admin has a **global Activity log** (`/admin/log`) with search and a "status changes only" filter.
+- Admin has a **global Activity log** (`/app/admin/log`) with search and a "status changes only" filter.
 
 ## How to demo
 
 **Approval** (about 30 seconds):
-1. As **Employee** (Kavya), press **✓ Try: approval** on the dashboard or the leave form. This submits a leave longer than the auto-approve limit, and Priya (her manager) approves it.
+1. Enter the **Employee** portal (Kavya) and choose **Try approval** in the profile menu (Demo). This submits a leave longer than the auto-approve limit, and Priya (her manager) approves it.
 2. On the request page, the status is **Approved** and the highlight reads *Next task: Deepak Sinha, due …*.
-3. Switch to **HR** → My tasks → **Finish**. The status becomes **Completed**, the balance drops, and Kavya's bell shows each change.
+3. Switch portal to **HR** → Today → **Finish**. The status becomes **Completed**, the balance drops, and Kavya's bell shows each change.
 
 **Rejection:**
-1. As **Employee**, press **✕ Try: rejection**. Priya rejects it with a comment.
+1. In the **Employee** portal, choose **Try rejection** in the profile menu. Priya rejects it with a comment.
 2. The status path is Submitted → Pending Approval → **Rejected**. The comment appears on the request and in the activity log.
 
 **By hand:**
 1. Apply for leave for 5 working days, more than the 3-day limit. The status becomes **Pending Approval** with Priya as the owner.
-2. Switch to **Manager** → My approvals. Approve it, or press Reject… and add the required comment.
-3. Before deciding, press **Simulate time passing** two or three times. Overdue reminders appear in Priya's bell (switch to Manager to see them) and in Admin's.
+2. Switch portal to **Manager** → Approvals. Approve it, or press Reject… and add the required comment.
+3. Before deciding, press **Simulate time passing** two or three times. Overdue reminders appear in Priya's bell (switch to the Manager portal to see them) and in Admin's.
 
 ## What is simulated
 
@@ -205,7 +245,7 @@ Employee → **Documents**: one click fills a letter from the employee's record,
 
 ## Stateless API
 
-A small REST API over the same engine. The server keeps no HR data (only Idempotency-Key replies, in memory for 15 minutes): each call starts from the seeded demo data, or from the `state` you send back from an earlier call. Nothing is logged. The **API** page (`/api-docs`, Admin menu) has Try-it buttons.
+A small REST API over the same engine. The server keeps no HR data (only Idempotency-Key replies, in memory for 15 minutes): each call starts from the seeded demo data, or from the `state` you send back from an earlier call. Nothing is logged. The **API & keys** page (`/app/platform/api`, Platform portal) has Try-it buttons.
 
 | Endpoint | What it does | Codes |
 |---|---|---|
@@ -352,13 +392,13 @@ Face, expression, emotion, voice tone and accent are never used in any score. Co
 
 ### Self-running extras: how they work
 
-- **Manager Monday brief (Scenario 7)** (`/brief`). The Analyst agent builds one brief per manager from engine records: who is off in the next 7 days, approvals and expenses waiting, attendance corrections, budget, pulse themes (hidden below 5 responses) and suggested 1:1 topics, each from a named rule. Only managers with something to act on are notified; the board keeps counts only.
-- **Audit in one click** (`/compliance`). A compliance calendar (SYNTHETIC filings, certificates and policy acknowledgements) with reminders 7 days before and a task for the owner when overdue. The audit pack is built from the hash-chained log: every decision, its rule and policy version, chain verified, as HTML or PDF; reasons for exceptions and corrections stay out.
-- **Policy gap detector (Scenario 8)** (`/policy#gaps`). Questions the Help bot couldn't answer are kept masked, without who asked. TF-IDF similarity groups them; 3 or more alike is a gap with a draft clause from a visible template. HR fills in the blanks and approves: golden scenarios run, a new policy version carries the clause, and the bot answers with the citation.
-- **Self-healing workflows (Scenario 9)** (`/office`). An hourly health check finds steps stuck with someone who left or is away, with no owner, waiting more than 2× their SLA, or after a failed connector call. It reassigns up the approver chain, retries with backoff (15, then 30 min) and pauses safely with a task for IT after 3 failed retries, and explains each repair in one line. Red zones are never changed automatically.
-- **Describe a process → tested workflow** (`/policy#process`). A fixed parser reads a plain-language rule against a visible vocabulary and lists what it understood, could not read or assumed. The workflow is editable (steps, owners, time limits, limits, notice, auto-approve) with a diagram; golden boundary cases written from the description, a replay over past requests and the impact must look right before Admin publishes it as a policy version.
-- **Agent red-team report card** (`/office`). Nine attacks through the real runtime on a sandbox copy: prompt injection (ticket, Help bot), out-of-permission tools, conflicting votes, replayed events, a loop, an action flood, log tampering and a red-zone bypass. Each shows blocked, detected or got through, the safeguard and the evidence, with a trend over runs.
-- **“Why?” on numbers** (`/, /pay, /workforce, /office`). Leave balances, payslip lines, budget burn and the overview tiles rebuild themselves from their records: formula with the inputs, every record linked, the rule and policy version, and an “adds up” check. A change no record explains is shown, not hidden.
+- **Manager Monday brief (Scenario 7)** (`/app/manager/brief`). The Analyst agent builds one brief per manager from engine records: who is off in the next 7 days, approvals and expenses waiting, attendance corrections, budget, pulse themes (hidden below 5 responses) and suggested 1:1 topics, each from a named rule. Only managers with something to act on are notified; the board keeps counts only.
+- **Audit in one click** (`/app/hr/compliance`). A compliance calendar (SYNTHETIC filings, certificates and policy acknowledgements) with reminders 7 days before and a task for the owner when overdue. The audit pack is built from the hash-chained log: every decision, its rule and policy version, chain verified, as HTML or PDF; reasons for exceptions and corrections stay out.
+- **Policy gap detector (Scenario 8)** (`/app/hr/policy#gaps`). Questions the Help bot couldn't answer are kept masked, without who asked. TF-IDF similarity groups them; 3 or more alike is a gap with a draft clause from a visible template. HR fills in the blanks and approves: golden scenarios run, a new policy version carries the clause, and the bot answers with the citation.
+- **Self-healing workflows (Scenario 9)** (`/app/admin/office, /app/platform`). An hourly health check finds steps stuck with someone who left or is away, with no owner, waiting more than 2× their SLA, or after a failed connector call. It reassigns up the approver chain, retries with backoff (15, then 30 min) and pauses safely with a task for IT after 3 failed retries, and explains each repair in one line. Red zones are never changed automatically.
+- **Describe a process → tested workflow** (`/app/hr/policy#process`). A fixed parser reads a plain-language rule against a visible vocabulary and lists what it understood, could not read or assumed. The workflow is editable (steps, owners, time limits, limits, notice, auto-approve) with a diagram; golden boundary cases written from the description, a replay over past requests and the impact must look right before Admin publishes it as a policy version.
+- **Agent red-team report card** (`/app/platform, /app/admin/office`). Nine attacks through the real runtime on a sandbox copy: prompt injection (ticket, Help bot), out-of-permission tools, conflicting votes, replayed events, a loop, an action flood, log tampering and a red-zone bypass. Each shows blocked, detected or got through, the safeguard and the evidence, with a trend over runs.
+- **“Why?” on numbers** (`/app/employee, /app/employee/pay, /app/hr/workforce, /app/admin, /app/admin/office`). Leave balances, payslip lines, budget burn and the overview tiles rebuild themselves from their records: formula with the inputs, every record linked, the rule and policy version, and an “adds up” check. A change no record explains is shown, not hidden.
 
 ### Data model
 
@@ -508,26 +548,26 @@ Built = in this demo and tested. Designed = specified, not built yet. Roadmap = 
 
 | Feature | Status |
 |---|---|
-| Workflow engine: leave, documents, joiners, leavers, SLAs, reminders, audit log (`/`) | Built |
-| Event board, 18 agents, safety rails (`/office`) | Built |
-| Consensus votes, escalation review cards, SIMULATED call widget (`/office`) | Built |
-| Hiring pipeline with rubric scores and HR sign-off (no face, expression or emotion in any score) (`/hiring`) | Built |
+| Workflow engine: leave, documents, joiners, leavers, SLAs, reminders, audit log (`/app/employee`) | Built |
+| Event board, 18 agents, safety rails (`/app/admin/office`) | Built |
+| Consensus votes, escalation review cards, SIMULATED call widget (`/app/admin/office`) | Built |
+| Hiring pipeline with rubric scores and HR sign-off (no face, expression or emotion in any score) (`/app/hr/hiring`) | Built |
 | Voice: Talk to HR (en-IN, hi-IN), spoken call scripts, interview answers by voice | Built |
-| Policy as software: versions, golden scenarios, simulator, rollback, exception ledger (`/policy`) | Built |
-| Multi-company policy inheritance (group → company overrides) (`/policy`) | Built |
-| Attendance: geofenced check-in, corrections, flags before payroll (`/attendance`) | Built |
-| Ops-aware staffing: gaps, rule-checked shift offers, sale mode, temps (`/workforce`) | Built |
-| Finance: budget burn, reimbursements, payroll pre-flight, why did my pay change (`/pay`) | Built |
-| REST API with idempotency and a k6 load test (measured) (`/api-docs`) | Built |
+| Policy as software: versions, golden scenarios, simulator, rollback, exception ledger (`/app/hr/policy`) | Built |
+| Multi-company policy inheritance (group → company overrides) (`/app/hr/policy`) | Built |
+| Attendance: geofenced check-in, corrections, flags before payroll (`/app/employee/attendance`) | Built |
+| Ops-aware staffing: gaps, rule-checked shift offers, sale mode, temps (`/app/hr/workforce`) | Built |
+| Finance: budget burn, reimbursements, payroll pre-flight, why did my pay change (`/app/employee/pay`) | Built |
+| REST API with idempotency and a k6 load test (measured) (`/app/platform/api`) | Built |
 | Optional LLM phrasing (none | groq | local), masked | Built |
-| Manager Monday brief: who's off, approvals waiting, team pulse (hidden below 5 responses), budget, 1:1 topics with evidence, one-click actions; Scenario 7 (`/brief`) | Built |
-| Compliance calendar (synthetic filings, certificate expiries, policy acknowledgements) with agent reminders and overdue tasks; audit pack in one click (HTML or PDF; decisions, policy versions, exceptions without reasons, hash-chain check) (`/compliance`) | Built |
-| Policy gap detector: unanswered bot questions (masked, no one's name) clustered by TF-IDF → draft clause from a template → HR fills in and approves → new policy version → the bot answers; Scenario 8 (`/policy#gaps`) | Built |
-| Self-healing workflows: hourly health check finds approver left/away, no owner, step > 2× SLA, connector failure → reassign up the chain, retry with backoff (15, then 30 min), pause safely with a task for IT; one-line explanation in the Office feed and audit log; red zones (termination, pay change, confidential) are never changed, a person is told; Scenario 9 (`/office`) | Built |
-| Describe a process → tested workflow: deterministic parser with a visible vocabulary (lists what it could not read or assumed) → editable config (request type, steps, owners, time limits, limits, notice, auto-approve) + Mermaid diagram → golden boundary cases written from the description + replay over past requests (SIMULATED WFH history) + impact → Admin publishes as a policy version (retire / roll back). Optional LLM (POST /api/process/tidy) only rewords, masked and number-checked; off by default (`/policy#process`) | Built |
+| Manager Monday brief: who's off, approvals waiting, team pulse (hidden below 5 responses), budget, 1:1 topics with evidence, one-click actions; Scenario 7 (`/app/manager/brief`) | Built |
+| Compliance calendar (synthetic filings, certificate expiries, policy acknowledgements) with agent reminders and overdue tasks; audit pack in one click (HTML or PDF; decisions, policy versions, exceptions without reasons, hash-chain check) (`/app/hr/compliance`) | Built |
+| Policy gap detector: unanswered bot questions (masked, no one's name) clustered by TF-IDF → draft clause from a template → HR fills in and approves → new policy version → the bot answers; Scenario 8 (`/app/hr/policy#gaps`) | Built |
+| Self-healing workflows: hourly health check finds approver left/away, no owner, step > 2× SLA, connector failure → reassign up the chain, retry with backoff (15, then 30 min), pause safely with a task for IT; one-line explanation in the Office feed and audit log; red zones (termination, pay change, confidential) are never changed, a person is told; Scenario 9 (`/app/admin/office`) | Built |
+| Describe a process → tested workflow: deterministic parser with a visible vocabulary (lists what it could not read or assumed) → editable config (request type, steps, owners, time limits, limits, notice, auto-approve) + Mermaid diagram → golden boundary cases written from the description + replay over past requests (SIMULATED WFH history) + impact → Admin publishes as a policy version (retire / roll back). Optional LLM (POST /api/process/tidy) only rewords, masked and number-checked; off by default (`/app/hr/policy#process`) | Built |
 | Described processes as live request types employees submit (today: designed, tested, versioned) | Designed |
-| Agent red-team report card: the Auditor runs 9 attacks (prompt injection in a ticket and in the Help bot, out-of-permission tools, conflicting votes, replayed events, loop, action flood, log tampering, red-zone bypass) on a sandbox copy through the real runtime — nightly (first visit of the demo day; production: a cron job) and on demand; pass/fail per attack with the safeguard that stopped it and the evidence, plus a trend over runs; anything that gets through is flagged (`/office`) | Built |
-| “Why?” trace on numbers: leave balances (employee home), payslip lines (Pay, once amounts are shown), department budget burn (Workforce), No-touch and Exception rate tiles (Admin overview), Resolved by agents (Office) → formula with the inputs, every record it comes from (linked), the rule and policy version, and an “adds up” check; anything unexplained is shown (`/, /pay, /workforce, /office`) | Built |
+| Agent red-team report card: the Auditor runs 9 attacks (prompt injection in a ticket and in the Help bot, out-of-permission tools, conflicting votes, replayed events, loop, action flood, log tampering, red-zone bypass) on a sandbox copy through the real runtime — nightly (first visit of the demo day; production: a cron job) and on demand; pass/fail per attack with the safeguard that stopped it and the evidence, plus a trend over runs; anything that gets through is flagged (`/app/admin/office`) | Built |
+| “Why?” trace on numbers: leave balances (employee home), payslip lines (Pay, once amounts are shown), department budget burn (Workforce), No-touch and Exception rate tiles (Admin overview), Resolved by agents (Office) → formula with the inputs, every record it comes from (linked), the rule and policy version, and an “adds up” check; anything unexplained is shown (`/app/employee, /app/employee/pay, /app/hr/workforce, /app/admin, /app/admin/office`) | Built |
 | “Why?” on the remaining numbers (charts, hiring scores, Monday brief counts) | Roadmap |
 | Day-1 Ready score (see Designed features) | Designed |
 | Exit autopilot | Designed |
@@ -576,4 +616,6 @@ Built = in this demo and tested. Designed = specified, not built yet. Roadmap = 
   - `rules.ts`: the rules.
   - `demo.ts`: the one-click demos.
 - `src/components/workflow.tsx`: status stepper, steps card, next-task banner, approve/reject/record panel and activity log.
-- `src/app/`: pages, including `/how-it-works` (the same diagram and state table as this README) and `/admin/log`.
+- `src/app/`: `(site)/` holds the public pages (`/`, `/how-it-works` with the same diagrams as this README, `/about`, `/verify`); `app/<portal>/` holds each portal's layout and pages; the old top-level routes are redirects.
+- `src/lib/portals.ts`: portals, their pages and accents, the old-path map and link resolver, and what employees and managers see of agents.
+- `src/components/portal/`, `src/components/site/`: portal shell (header, nav, profile menu, tab bar) and the landing page.

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AgentOSHowItWorks } from "@/components/AgentOSDocs";
 import { INCIDENT_MERMAID, OVERVIEW_MERMAID } from "@/data/agentosDocs";
 import { MermaidDiagram } from "@/components/MermaidDiagram";
+import { PortalDocs } from "@/components/PortalDocs";
 import { Card, PageHeader } from "@/components/ui";
 import { REMINDER_RULES, SIMULATED, STATE_TABLE, WORKFLOW_MERMAID } from "@/data/howItWorks";
 
@@ -10,7 +11,7 @@ export const metadata: Metadata = { title: "How it works" };
 export default function Page() {
   return (
     <>
-      <PageHeader title="How it works" subtitle="Who owns each step, and what each status means." />
+      <PageHeader title="How it works" subtitle="Who owns each step, what each status means, and who sees what in each portal." />
       <div className="space-y-4">
         <Card title="Architecture">
           <MermaidDiagram source={OVERVIEW_MERMAID} label="Architecture: the REST API calls the workflow engine; the engine checks policy as software and publishes events to the hash-chained event board; 18 agents in four groups (Core, People, Talent, System) read the board and act on the engine only through permitted tools; the Agent Office shows their work; connectors to the HR system, payroll, IT, learning, email and calls are SIMULATED." />
@@ -74,13 +75,15 @@ export default function Page() {
 
         <Card title="Try it">
           <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-700">
-            <li>As <b>Employee</b> (Kavya), press <b>Try: approval</b> — Priya (manager) approves; the next task is HR recording it.</li>
-            <li>Switch to <b>HR</b> (Deepak) → My tasks → <b>Finish</b>. Status becomes Completed.</li>
-            <li>Back as Employee, press <b>Try: rejection</b> — Priya rejects with a comment; see it in the activity log.</li>
-            <li>Or do it by hand: apply for 5+ days of leave, switch to <b>Manager</b> → My approvals → Approve / Reject (a comment is required to reject).</li>
-            <li>Press <b>Simulate time passing</b> on a pending request to see overdue reminders arrive in the bell.</li>
+            <li>On the landing page, enter the <b>Employee</b> portal (Kavya), open the profile menu (top right) and choose <b>Try approval</b>: Priya (manager) approves; the next task is HR recording it.</li>
+            <li>Switch portal to <b>HR</b> (Deepak) → Today → <b>Finish</b>. Status becomes Completed.</li>
+            <li>Back in the Employee portal, choose <b>Try rejection</b>: Priya rejects with a comment; see it in the activity log.</li>
+            <li>Or by hand: apply for 5+ days of leave, switch portal to <b>Manager</b> → Approvals → Approve / Reject (a comment is required to reject).</li>
+            <li>Choose <b>Simulate time passing</b> in the profile menu on a pending request to see overdue reminders arrive in the bell.</li>
           </ol>
         </Card>
+
+        <PortalDocs />
 
         <AgentOSHowItWorks />
       </div>

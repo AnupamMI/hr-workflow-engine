@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import * as D from "../src/data/agentosDocs";
+import { ROUTE_MAP, VISIBILITY, VISIBILITY_COLUMNS } from "../src/data/portalDocs";
 const n = (x: number) => x.toLocaleString("en-IN");
 const avg = D.scaleAverage();
 const out = `### Architecture: three layers
@@ -109,5 +110,16 @@ const ti = next.indexOf(TS);
 const tj = next.indexOf(TE);
 if (ti < 0 || tj < ti) throw new Error("README diagram markers missing");
 next = next.slice(0, ti + TS.length) + "\n\n" + TOP + "\n" + next.slice(tj);
+// Portal route map and visibility table (same data as /how-it-works).
+const region = (name: string, body: string) => {
+  const s = `<!-- ${name}:start -->`;
+  const e = `<!-- ${name}:end -->`;
+  const a = next.indexOf(s);
+  const b = next.indexOf(e);
+  if (a < 0 || b < a) throw new Error(`README ${name} markers missing`);
+  next = next.slice(0, a + s.length) + "\n" + body + "\n" + next.slice(b);
+};
+region("route-map", ["| Portal | Route | What it shows |", "|---|---|---|", ...ROUTE_MAP.map((r) => `| ${r.portal} | ${r.route} | ${r.what} |`)].join("\n"));
+region("visibility", [`| | ${VISIBILITY_COLUMNS.join(" | ")} |`, `|${"---|".repeat(VISIBILITY_COLUMNS.length + 1)}`, ...VISIBILITY.map((v) => `| ${v.what} | ${v.cells.join(" | ")} |`)].join("\n"));
 writeFileSync("README.md", next);
 console.log("README section updated");
