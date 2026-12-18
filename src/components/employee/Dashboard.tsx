@@ -116,12 +116,12 @@ export function EmployeeDashboard() {
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <Card title="My requests" action={<span className="text-xs text-slate-500">{requests.length} total</span>}>
-            <RequestList state={state} requests={requests.slice(0, 10)} empty="Nothing yet. Apply for leave or request a document to see the engine at work." />
+            <RequestList state={state} requests={requests.slice(0, 10)} empty="Nothing yet. Your requests and their outcomes appear here." emptyAction={{ href: "/employee/leave", label: "Apply for leave" }} />
           </Card>
 
           <Card title={`My tasks${openTasks.length ? ` (${openTasks.length} open)` : ""}`}>
             {tasks.length === 0 ? (
-              <EmptyState>No tasks. Workflows add tasks here, like courses to complete or a laptop to return.</EmptyState>
+              <EmptyState action={{ href: "/employee/document", label: "Get a document" }}>No tasks. Courses to complete or a laptop to return show up here.</EmptyState>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {tasks.map((t) => (
@@ -189,7 +189,7 @@ export function EmployeeDashboard() {
                         onClick={() => setOpenDoc(d.id)}
                         className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
                       >
-                        <span aria-hidden>📄</span>
+                        <Icon name="doc" className="h-4 w-4 text-slate-500" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-slate-800">{d.title || DOCUMENT_LABELS[d.documentType]}</span>
                           <span className="block font-mono text-[11px] text-slate-500">{d.refNo}</span>

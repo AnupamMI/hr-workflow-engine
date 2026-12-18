@@ -24,6 +24,7 @@ import { LangSelect, MicButton, useSpeechSupport } from "../MicButton";
 import { chatMessageSchema, validate } from "@/lib/validation";
 import { toast } from "../Toaster";
 import { Badge, Button, SimulatedTag, StatusBadge, cx } from "../ui";
+import { Icon } from "../icons";
 
 /** How long the "typing…" dots show. Replies are computed instantly; this only makes the exchange readable. */
 const TYPING_MS = 450;
@@ -89,7 +90,7 @@ function HelpBotInner() {
           aria-controls={panelId}
           className="fixed right-4 bottom-24 z-40 inline-flex items-center gap-2 rounded-full bg-indigo-600 px-3.5 py-3 md:px-5 text-base font-semibold text-white shadow-lg hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:right-6 md:bottom-6"
         >
-          <span aria-hidden>💬</span>
+          <Icon name="chat" className="h-5 w-5" />
           <span className="sr-only md:not-sr-only">Assistant</span>
           {unread > 0 && (
             <span className="rounded-full bg-white px-1.5 text-xs font-bold text-indigo-700" aria-label={`${unread} new repl${unread === 1 ? "y" : "ies"}`}>

@@ -16,6 +16,7 @@ import { RuleResults } from "./RuleResults";
 import { slaLabel } from "./Sla";
 import { Badge, Button, EmptyState, PageHeader, SimulatedTag, StatusBadge, cx } from "./ui";
 import { ActivityLog } from "./workflow";
+import { Icon } from "./icons";
 
 type TabId = "timeline" | "rules" | "systems";
 
@@ -57,7 +58,7 @@ export function RequestDetail() {
           <>
             {doc && (
               <Button size="sm" onClick={() => setShowDoc(true)} data-testid="view-document">
-                📄 View document
+                <Icon name="doc" className="h-4 w-4" /> View document
               </Button>
             )}
             {r.priority === "urgent" && <Badge tone="red">Urgent</Badge>}

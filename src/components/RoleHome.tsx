@@ -58,7 +58,7 @@ function TaskItem({ state, request: r }: { state: AppState; request: HRRequest }
             employeeId={r.employeeId}
             className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-rose-600/25 hover:bg-rose-500"
           >
-            <span aria-hidden>📞</span> Call employee ·
+            <Icon name="phone" className="h-4 w-4" /> Call employee ·
           </CallLink>
         )}
       </div>
@@ -67,21 +67,21 @@ function TaskItem({ state, request: r }: { state: AppState; request: HRRequest }
 }
 
 const GROUP_STYLE: Record<QueueGroupKey, { icon: string; className: string }> = {
-  overdue: { icon: "⏰", className: "bg-rose-50 text-rose-800 ring-rose-200" },
-  today: { icon: "📅", className: "bg-amber-50 text-amber-900 ring-amber-200" },
-  later: { icon: "🗂️", className: "bg-slate-50 text-slate-700 ring-slate-200" },
+  overdue: { icon: "clock", className: "bg-rose-50 text-rose-800 ring-rose-200" },
+  today: { icon: "calendar", className: "bg-amber-50 text-amber-900 ring-amber-200" },
+  later: { icon: "list", className: "bg-slate-50 text-slate-700 ring-slate-200" },
 };
 
 /** A queue grouped Overdue / Due today / Later; urgent first inside each group. */
-function TaskList({ state, requests, empty }: { state: AppState; requests: HRRequest[]; empty: string }) {
-  if (!requests.length) return <EmptyState>{empty}</EmptyState>;
+function TaskList({ state, requests, empty, emptyAction }: { state: AppState; requests: HRRequest[]; empty: string; emptyAction?: { href: string; label: string } }) {
+  if (!requests.length) return <EmptyState action={emptyAction}>{empty}</EmptyState>;
   const groups = groupQueue(state, requests, nowISO());
   return (
     <div className="space-y-4">
       {groups.map((g) => (
         <section key={g.key} aria-label={`${g.label}: ${g.requests.length}`} data-testid={`group-${g.key}`}>
           <h3 className={cx("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset", GROUP_STYLE[g.key].className)}>
-            <span aria-hidden>{GROUP_STYLE[g.key].icon}</span>
+            <Icon name={GROUP_STYLE[g.key].icon} className="h-3.5 w-3.5" />
             {g.label}
             <span className="tabular-nums opacity-70">· {g.requests.length}</span>
           </h3>
@@ -122,7 +122,7 @@ function ManagerHome() {
     <>
       <PageHeader title="Approvals" subtitle={actor.name} help="Only the requests the rules could not decide alone. Each one shows why it needs you. Rejecting needs a comment." />
       <Card title={`Waiting for you · ${mine.length}`} className="mb-4">
-        <TaskList state={state} requests={mine} empty="Nothing waiting for you. Everything your team asked for was decided by the rules." />
+        <TaskList state={state} requests={mine} empty="Nothing waiting for you. Everything your team asked for was decided by the rules." emptyAction={{ href: "/brief", label: "Read the Monday brief" }} />
       </Card>
       <div className="mb-4 grid gap-4 lg:grid-cols-2">
         <Card title={`Monday brief · week of ${shortDate(brief.weekOf)}`} action={<ButtonLink href="/brief" size="sm" variant="secondary">Open the brief</ButtonLink>}>
@@ -138,7 +138,7 @@ function ManagerHome() {
         </Card>
         <Card title="Team calendar · next 30 days">
           {off.length === 0 ? (
-            <EmptyState>Nobody in your team is off in the next 30 days.</EmptyState>
+            <EmptyState action={{ href: "/attendance", label: "See attendance" }}>Nobody in your team is off in the next 30 days.</EmptyState>
           ) : (
             <ul className="space-y-2" data-testid="team-calendar">
               {off.map(({ r, p }) => (
@@ -161,7 +161,7 @@ function ManagerHome() {
           <RequestList state={state} requests={decided} showEmployee empty="No decisions yet." />
         </Card>
         <Card title="Your team's recent requests">
-          <RequestList state={state} requests={team} showEmployee empty="No requests from your team yet." />
+          <RequestList state={state} requests={team} showEmployee empty="No requests from your team yet." emptyAction={{ href: "/requests", label: "See team requests" }} />
         </Card>
       </div>
     </>
@@ -204,7 +204,7 @@ function HRHome() {
         ))}
       </section>
       <Card title={`Assigned to you · ${mine.length}`} className="mb-4">
-        <TaskList state={state} requests={mine} empty="Nothing assigned to you right now." />
+        <TaskList state={state} requests={mine} empty="Nothing assigned to you right now." emptyAction={{ href: "/office", label: "Check review cards" }} />
       </Card>
       <div className="mb-4">
         <ReviewQueue queue={reviews} role="hr" />

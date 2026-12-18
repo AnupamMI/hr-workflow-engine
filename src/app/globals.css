@@ -111,9 +111,14 @@ body {
 .hero-row {
   animation: rise-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
+/* Page transition inside portals and docs pages (see template.tsx). */
+.page-in {
+  animation: rise-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
 @media (prefers-reduced-motion: reduce) {
   .hero-in,
-  .hero-row {
+  .hero-row,
+  .page-in {
     animation: none;
   }
 }

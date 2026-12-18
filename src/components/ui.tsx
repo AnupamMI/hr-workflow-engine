@@ -130,14 +130,20 @@ export function ButtonLink({ variant = "primary", size = "md", className, ...pro
   return <Link className={cx(buttonClass(variant, size), className)} {...props} />;
 }
 
-export function EmptyState({ children }: { children: ReactNode }) {
+/** Nothing to show: say why, and (when there is one) offer the one thing to do next. */
+export function EmptyState({ children, action }: { children: ReactNode; action?: { href: string; label: string } }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-slate-900/10 bg-white/40 px-4 py-6 text-center text-sm text-slate-500">
+    <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-slate-900/10 bg-white/40 px-4 py-6 text-center text-sm text-slate-500" data-testid="empty-state">
       <svg aria-hidden viewBox="0 0 24 24" className="h-7 w-7 text-slate-300" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
         <path d="M3 13l3-8h12l3 8v6H3z" />
         <path d="M3 13h5l1 3h6l1-3h5" />
       </svg>
       <p>{children}</p>
+      {action && (
+        <ButtonLink href={action.href} size="sm" variant="secondary" className="mt-1">
+          {action.label}
+        </ButtonLink>
+      )}
     </div>
   );
 }

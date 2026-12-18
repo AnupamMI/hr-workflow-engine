@@ -119,7 +119,7 @@ export function PlatformConsole() {
         <div className="space-y-4">
           <Card title="Self-healing log">
             {heals.length === 0 ? (
-              <EmptyState>No repairs yet. Run Scenario 9 (Admin → Agent Office) to watch a stuck step heal itself.</EmptyState>
+              <EmptyState action={{ href: "/app/admin/office", label: "Run Scenario 9 in Admin" }}>No repairs yet. Scenario 9 shows a stuck step healing itself.</EmptyState>
             ) : (
               <ul className="space-y-2 text-sm" data-testid="heal-log">
                 {heals.map((h) => (

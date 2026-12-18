@@ -28,7 +28,7 @@ export function ReviewsPage() {
               ))}
             </div>
           ) : (
-            <EmptyState>No votes yet. They appear when two or more agents weigh in on a risky case.</EmptyState>
+            <EmptyState action={{ href: "/hiring", label: "Open hiring" }}>No votes yet. They appear when two or more agents weigh in on a risky case.</EmptyState>
           )}
         </Card>
       </div>
