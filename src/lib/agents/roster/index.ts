@@ -35,3 +35,6 @@ export * from "./core";
 export * from "./hiring";
 export * from "./people";
 export * from "./talent";
+
+// Registers the Auditor's "redteam.run" tool (the module only uses ROSTER inside functions, so the cycle is safe).
+import "../redteam";

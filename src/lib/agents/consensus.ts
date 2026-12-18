@@ -232,7 +232,8 @@ export const ESCALATION_REASONS: Record<string, string> = {
 /** Incident-level metrics from the board. Every number is a count of records, shown with its denominator. */
 export function agentMetrics(state: AppState): AgentMetrics {
   const os = state.agentos;
-  const incidents = new Set([...os.messages.map((m) => m.incidentId), ...os.actions.map((a) => a.incidentId), ...os.ballots.map((b) => b.incidentId)]);
+  // Red-team runs are self-tests, not work: they never count as incidents resolved by agents.
+  const incidents = new Set([...os.messages.map((m) => m.incidentId), ...os.actions.map((a) => a.incidentId), ...os.ballots.map((b) => b.incidentId)].filter((i) => !i.startsWith("INC-REDTEAM")));
   const cards = os.artifacts.filter((a) => a.kind === "escalation");
   const escalated = new Set(cards.map((c) => c.incidentId));
   const autonomous = [...incidents].filter((i) => !escalated.has(i)).length;

@@ -16,6 +16,7 @@ import { Meter, SERIES } from "../charts";
 import { toast } from "../Toaster";
 import { Badge, Button, Card, EmptyState, PageHeader, SimulatedTag, cx, inputClass } from "../ui";
 import { CallWidget } from "./CallWidget";
+import { RedTeamCard } from "./RedTeamCard";
 import { VoteBars } from "./VoteBars";
 
 const agentById = (id: string) => ROSTER.find((a) => a.id === id);
@@ -131,7 +132,7 @@ export function Office() {
             </p>
           </Card>
         </div>
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <Card title={run ? `Votes in this run (threshold ${os.settings.escalateThreshold.toFixed(2)})` : "Latest votes"}>
             {ballots.length ? (
               <div className="space-y-5" data-testid="votes">
@@ -146,6 +147,7 @@ export function Office() {
           <ReviewQueue queue={queue} role={session.role} />
           <Feed agentFilter={agentFilter} setAgentFilter={setAgentFilter} incidentFilter={incidentFilter} setIncidentFilter={setIncidentFilter} />
           <Replay />
+          <RedTeamCard />
         </div>
       </div>
     </>

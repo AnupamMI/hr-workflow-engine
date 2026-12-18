@@ -199,6 +199,8 @@ export interface AgentOSState {
   seq: number;
   ballots: Ballot[];
   settings: AgentSettings;
+  /** Red-team report card runs (Extra B3), newest last. */
+  redteam?: import("./redteam").RedTeamRun[];
 }
 
 export const DEFAULT_AGENT_SETTINGS: AgentSettings = { escalateThreshold: 0.7, quorum: 2, voteTimeoutMinutes: 15 };

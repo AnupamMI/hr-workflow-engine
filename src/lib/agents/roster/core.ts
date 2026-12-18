@@ -367,10 +367,12 @@ export function makeAuditor(getRoster: () => Agent[]): Agent {
     name: "Auditor",
     avatar: "🛡️",
     color: "#ec4647",
-    role: "Checks every agent action against the permission matrix and logs anomalies.",
-    subscribes: ["agent.action", "agent.blocked", "agent.limit"],
-    allowedTools: ["flag", "log"],
+    role: "Checks every agent action against the permission matrix and logs anomalies. Runs the red-team suite (nightly and on demand) against a sandbox copy and keeps the report card.",
+    subscribes: ["agent.action", "agent.blocked", "agent.limit", "redteam.run"],
+    allowedTools: ["flag", "log", "redteam.run"],
     handle(e: AgentEvent, ctx) {
+      // Red-team suite (nightly + on demand): attacks run in a sandbox copy; the report card is kept on the board.
+      if (e.type === "redteam.run") return { actions: [{ tool: "redteam.run", args: { trigger: e.payload.trigger === "nightly" ? "nightly" : "on_demand" }, idempotencyKey: `redteam:${e.id}`, reason: "Red-team suite" }] };
       const agentId = str(e, "agentId");
       const tool = str(e, "tool");
       const matrix = permissionMatrix(getRoster());
@@ -381,7 +383,8 @@ export function makeAuditor(getRoster: () => Agent[]): Agent {
         if (!(matrix[agentId] ?? []).includes(tool)) issues.push(`${agentId} ran “${tool}”, which the matrix does not allow.`);
         if (e.payload.ok === false) issues.push(`${agentId} → ${tool} failed: ${str(e, "result")}`);
         const count = (ctx.state as AppState).agentos.actions.filter((a) => a.agentId === agentId && a.incidentId === e.incidentId).length;
-        if (count > 12) issues.push(`${agentId} took ${count} actions in ${e.incidentId} (more than 12).`);
+        const already = (ctx.state as AppState).agentos.flags.some((f) => f.incidentId === e.incidentId && f.detail.startsWith(`${agentId} took `));
+        if (count > 12 && !already) issues.push(`${agentId} took ${count} actions in ${e.incidentId} (more than 12).`); // once per agent per incident
       }
       const actions: ToolCall[] = issues.map((detail, i) => ({ tool: "flag", args: { detail }, idempotencyKey: `auditor:${e.id}:${i}`, reason: "Anomaly" }));
       return { actions };
