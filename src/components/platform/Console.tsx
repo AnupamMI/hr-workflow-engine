@@ -92,7 +92,7 @@ export function PlatformConsole() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <div id="agent-health" className="scroll-mt-28">
+        <div id="agent-health" className="min-w-0 scroll-mt-28">
           <Card title="Agent health">
             <div className="-mx-4 overflow-x-auto sm:mx-0">
               <table className="w-full min-w-[26rem] text-left text-sm" data-testid="agent-health">
@@ -124,7 +124,7 @@ export function PlatformConsole() {
           </Card>
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <div id="switches" className="scroll-mt-28">
             <Card title="Off switches">
               <ul className="space-y-1 text-sm" data-testid="switch-status">

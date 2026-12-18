@@ -38,29 +38,31 @@ export function TableView({ caption, rows, columns }: { caption: string; rows: A
   return (
     <details className="mt-3 text-xs text-slate-600">
       <summary className="cursor-pointer select-none font-medium text-slate-500 hover:text-slate-800">View as table</summary>
-      <table className="mt-2 w-full text-left">
-        <caption className="sr-only">{caption}</caption>
-        <thead>
-          <tr className="text-slate-500">
-            {columns.map((c, i) => (
-              <th key={c} className={cx("py-1 font-medium", i > 0 && "text-right")}>
-                {c}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-900/5">
-          {rows.map((r, i) => (
-            <tr key={i}>
-              {r.map((cell, j) => (
-                <td key={j} className={cx("py-1 tabular-nums text-slate-800", j > 0 && "text-right")}>
-                  {cell}
-                </td>
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full text-left">
+          <caption className="sr-only">{caption}</caption>
+          <thead>
+            <tr className="text-slate-500">
+              {columns.map((c, i) => (
+                <th key={c} className={cx("py-1 font-medium", i > 0 && "text-right")}>
+                  {c}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-slate-900/5">
+            {rows.map((r, i) => (
+              <tr key={i}>
+                {r.map((cell, j) => (
+                  <td key={j} className={cx("py-1 tabular-nums text-slate-800", j > 0 && "text-right")}>
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </details>
   );
 }

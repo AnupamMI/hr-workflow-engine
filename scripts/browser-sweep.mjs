@@ -1,6 +1,7 @@
 // Browser sweep: every public and portal page, desktop (1280 px) and phone (390 px), plus old-route redirects.
 // Fails on any console error, React warning (hydration, invalid DOM nesting, keys…), uncaught page error,
-// non-200 response or horizontal overflow. Starts its own server:
+// non-200 response, horizontal overflow or content cut off at the right edge, and walks the navigation (logo,
+// portal switcher, Back/Forward). Starts its own server:
 //   npm run qa:sweep          → next dev (React's development warnings are on)
 //   npm run qa:sweep:prod     → next start (run `npm run build` first)
 //   add --pages=/,/app/admin/office to sweep only some pages; --base=http://localhost:3000 to use a server that is already running
@@ -117,8 +118,24 @@ async function sweep(browser) {
       }
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       if (overflow > 0) fail(where, `horizontal overflow ${overflow}px`);
+      // html/body use overflow-x: clip, so scrollWidth can't see content cut off at the right edge. Find visible
+      // elements that end past the viewport and are not inside a scroll container (those scroll; they aren't lost).
+      const clipped = await page.evaluate(() => {
+        const vw = innerWidth;
+        const inScroller = (el) => {
+          for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) if (["auto", "scroll", "hidden"].includes(getComputedStyle(n).overflowX)) return true;
+          return false;
+        };
+        const el = [...document.querySelectorAll("body *")].find((e) => {
+          const r = e.getBoundingClientRect();
+          const cs = getComputedStyle(e);
+          return r.width > 0 && r.right > vw + 1 && cs.position !== "fixed" && cs.visibility !== "hidden" && e.offsetParent !== null && !inScroller(e);
+        });
+        return el ? `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(" ").slice(0, 3).join(".")} ends at ${Math.round(el.getBoundingClientRect().right)}px` : null;
+      });
+      if (clipped) fail(where, `content cut off at the right edge: ${clipped}`);
       for (const p of new Set(problems)) fail(where, p.slice(0, 400));
-      process.stdout.write(problems.length || overflow > 0 || resp?.status() !== 200 ? "✗" : ".");
+      process.stdout.write(problems.length || overflow > 0 || clipped || resp?.status() !== 200 ? "✗" : ".");
     }
 
     if (!only) {
@@ -131,10 +148,88 @@ async function sweep(browser) {
         if (!ok) fail(`${mode} ${vp.name}px redirect ${from}`, `ended at ${new URL(page.url()).pathname}, expected ${to}`);
         process.stdout.write(ok ? "." : "✗");
       }
+      navChecks += await navigation(page, vp, () => problems, () => (problems = []));
     }
     await ctx.close();
   }
   process.stdout.write("\n");
+}
+
+// Getting around: landing → portal cards; the logo back to the landing page (demo data kept); the header switcher
+// (desktop) or the "More" sheet (phones) to every other portal; the profile menu's "Switch portal" and "Back to
+// home"; browser Back and Forward land where they should and stay there (no redirect loop between "/" and a portal).
+const PORTAL_IDS = ["employee", "manager", "hr", "admin", "platform"];
+let navChecks = 0;
+async function navigation(page, vp, getProblems, resetProblems) {
+  const phone = vp.name === "390";
+  let n = 0;
+  const step = async (where, expectPath, run) => {
+    const at = `${mode} ${vp.name}px nav: ${where}`;
+    resetProblems();
+    await run();
+    const ok = await page.waitForURL((u) => u.pathname === expectPath, { timeout: 15_000 }).then(() => true, () => false);
+    // Stay put: a redirect loop would move the URL again after it first matched.
+    await page.waitForTimeout(600);
+    const now = new URL(page.url()).pathname;
+    if (!ok || now !== expectPath) fail(at, `ended at ${now}, expected ${expectPath}`);
+    if (expectPath.startsWith("/app/")) {
+      const role = await page.evaluate(() => JSON.parse(localStorage.getItem("hr-demo:session") ?? "{}").role);
+      const want = expectPath.split("/")[2];
+      if (role !== want) fail(at, `session role is ${role}, expected ${want}`);
+    }
+    for (const p of new Set(getProblems())) fail(at, p.slice(0, 400));
+    n++;
+    process.stdout.write(ok && now === expectPath ? "." : "✗");
+  };
+  const data = () => page.evaluate(() => localStorage.getItem("hr-demo:state"));
+  // Next keeps the previous route's layout mounted but hidden (display:none) after a client-side move, so the
+  // page can hold two portal headers; only the visible one is the user's.
+  const vis = (id) => page.locator(`[data-testid="${id}"]:visible`).first();
+
+  for (const from of PORTAL_IDS) {
+    const home = `/app/${from}`;
+    // Landing → this portal's card, then the logo back to the landing page.
+    await page.goto(BASE + "/");
+    await page.waitForLoadState("networkidle").catch(() => {});
+    await step(`landing card → ${from}`, home, () => vis(`enter-${from}`).click());
+    const before = await data();
+    await step(`${from} logo → /`, "/", () => vis("logo-home").click());
+    if ((await data()) !== before) fail(`${mode} ${vp.name}px nav: ${from} logo`, "demo data changed on the way to the landing page");
+    await step(`${from} Back from landing`, home, () => page.goBack());
+    await step(`${from} Forward to landing`, "/", () => page.goForward());
+
+    // The switcher to every other portal, each time followed by Back.
+    for (const to of PORTAL_IDS.filter((p) => p !== from)) {
+      await page.goto(BASE + home);
+      await page.waitForLoadState("networkidle").catch(() => {});
+      await step(`${from} switcher → ${to}`, `/app/${to}`, async () => {
+        if (phone) {
+          await vis("more-sheet").click();
+          await vis(`sheet-go-${to}`).click();
+        } else {
+          await vis("portal-switcher").click();
+          await vis(`go-${to}`).click();
+        }
+      });
+      await step(`${from} → ${to} then Back`, home, () => page.goBack());
+    }
+  }
+
+  // The profile menu keeps "Switch portal" and "Back to home".
+  await page.goto(BASE + "/app/hr");
+  await step("profile menu Switch portal → admin", "/app/admin", async () => {
+    await vis("profile-menu").click();
+    await vis("switch-admin").click();
+  });
+  await step("profile menu Back to home", "/", async () => {
+    await vis("profile-menu").click();
+    await vis("back-home").click();
+  });
+  // The landing page's own "Enter a portal" still scrolls to the portal cards (an in-page link, no navigation).
+  await vis("enter-demo").click();
+  await page.waitForTimeout(800);
+  if (!(await vis("enter-employee").isVisible())) fail(`${mode} ${vp.name}px nav: landing`, '"Enter a portal" did not reveal the portal cards');
+  return n;
 }
 
 // Things that only render after a click: "Why?" dialogs and the document dialog.
@@ -205,4 +300,4 @@ if (failures.length) {
   for (const f of failures) console.error("  " + f);
   process.exit(1);
 }
-console.log(`OK: ${PAGES.length * VIEWPORTS.length} page views${only ? "" : ` + ${Object.keys(LEGACY).length * VIEWPORTS.length} redirects`}, no console errors, React warnings, page errors, agent names for employees/managers, or overflow.`);
+console.log(`OK: ${PAGES.length * VIEWPORTS.length} page views${only ? "" : ` + ${Object.keys(LEGACY).length * VIEWPORTS.length} redirects + ${navChecks} navigation steps`}, no console errors, React warnings, page errors, agent names for employees/managers, or overflow.`);

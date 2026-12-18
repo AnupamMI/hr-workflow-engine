@@ -83,7 +83,7 @@ Open http://localhost:3000, pick a portal on the landing page, and you are in. D
 
 The landing page (`/`) is public and reveals detail step by step: the hero, one live request flowing through agents and a vote, six capabilities that open in place (services, who can use them, "Open"), the five portals, and a one-line trust strip. **How it works** and **About** are linked only from the landing page and the footer, never from inside a portal.
 
-Each portal has its own accent colour, navigation (a bottom tab bar on phones) and profile menu: name, role, *Acting as* (pick another synthetic person), **Switch portal**, **Back to home** and the **Demo** actions (try approval/rejection, simulate events, simulate time, agent scenarios, reset). The URL decides the role: opening `/app/hr/...` makes you HR. A page opened from the wrong portal says which portal it belongs to and links there.
+Each portal header has the **Pravah** logo (back to the landing page; demo data is kept) and a **portal switcher** next to it (on phones it is at the top of the **More** sheet). Each portal has its own accent colour, navigation (a bottom tab bar on phones) and profile menu: name, role, *Acting as* (pick another synthetic person), **Switch portal**, **Back to home** and the **Demo** actions (try approval/rejection, simulate events, simulate time, agent scenarios, reset). The URL decides the role: opening `/app/hr/...` makes you HR. A page opened from the wrong portal says which portal it belongs to and links there.
 
 <!-- route-map:start -->
 | Portal | Route | What it shows |

@@ -4,7 +4,7 @@
 import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { BRAND } from "@/data/brand";
 import { PORTALS, PORTAL_ORDER, portalPath, type Portal, type PortalPage } from "@/lib/portals";
 import { PortalRoleContext, getSession, setSession, useAppState, useSession } from "@/lib/store/store";
@@ -71,15 +71,18 @@ export function PortalHeader({ portal }: { portal: Portal }) {
   return (
     <>
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
-        <NextLink href={portalPath(portal, "")} className="flex min-w-0 shrink-0 items-center gap-2.5" aria-label={`${BRAND.name} ${info.label} portal — home`}>
+        {/* Plain NextLink on purpose: AppLink maps "/" to the portal's own home (old addresses), but the logo means the landing page. */}
+        <NextLink href="/" className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-lg outline-offset-4" aria-label={`${BRAND.name}: home page`} data-testid="logo-home">
           <Mark />
           <span className="hidden text-[15px] font-semibold tracking-[-0.02em] text-slate-900 sm:block">{BRAND.name}</span>
-          <span aria-hidden className="hidden h-4 w-px bg-slate-900/15 sm:block" />
-          <span className="inline-flex items-center gap-1.5 text-sm text-slate-600" data-testid="portal-chip">
-            <Icon name={info.icon} className="h-3.5 w-3.5" />
-            {info.label}
-          </span>
         </NextLink>
+        <span aria-hidden className="hidden h-4 w-px bg-slate-900/15 sm:block" />
+        <PortalSwitcher portal={portal} />
+        {/* Phones: the current portal as a label; switching lives at the top of the "More" sheet. */}
+        <span className="inline-flex items-center gap-1.5 text-sm text-slate-600 md:hidden" data-testid="portal-chip">
+          <Icon name={info.icon} className="h-3.5 w-3.5" />
+          {info.label}
+        </span>
         <div className="ml-auto flex items-center gap-2">
           <NotificationBell />
           <ProfileMenu portal={portal} />
@@ -87,6 +90,75 @@ export function PortalHeader({ portal }: { portal: Portal }) {
       </div>
       <DesktopNav portal={portal} />
     </>
+  );
+}
+
+/** Desktop: the current portal as a compact dropdown; choosing another goes to its home (a normal history entry). */
+function PortalSwitcher({ portal }: { portal: Portal }) {
+  const info = PORTALS[portal];
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  const ref = useDismiss(open, close);
+  const router = useRouter();
+  const menuId = useId();
+  const list = useRef<HTMLDivElement>(null);
+  // Menu keyboard: focus the current portal on open; arrows move, Home/End jump; Escape closes (useDismiss).
+  useEffect(() => {
+    if (open) list.current?.querySelector<HTMLElement>("[aria-current=true]")?.focus();
+  }, [open]);
+  const onKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const items = [...(list.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const keys: Record<string, number> = { ArrowDown: (i + 1) % items.length, ArrowUp: (i - 1 + items.length) % items.length, Home: 0, End: items.length - 1 };
+    const to = keys[e.key];
+    if (to !== undefined) {
+      e.preventDefault();
+      items[to]?.focus();
+    }
+  };
+  return (
+    <div ref={ref} className="relative hidden md:block">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={menuId}
+        aria-label={`Portal: ${info.label}. Switch portal`}
+        onClick={() => setOpen((o) => !o)}
+        className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-sm text-slate-600 ring-1 ring-inset ring-transparent transition-colors duration-200 hover:text-slate-900 hover:ring-slate-900/10 aria-expanded:text-slate-900 aria-expanded:ring-slate-900/10"
+        data-testid="portal-switcher"
+      >
+        <Icon name={info.icon} className="h-3.5 w-3.5" />
+        {info.label}
+        <svg aria-hidden viewBox="0 0 12 12" className={cx("h-3 w-3 text-slate-500 transition-transform duration-300", open && "rotate-180")} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 4.5 6 7.5 9 4.5" />
+        </svg>
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div {...popIn} ref={list} id={menuId} role="menu" aria-label="Switch portal" onKeyDown={onKey} style={{ transformOrigin: "top left" }} className="glass-panel absolute left-0 top-10 z-50 w-56 p-1.5" data-testid="portal-switcher-menu">
+            {PORTAL_ORDER.map((pt) => (
+              <button
+                key={pt}
+                type="button"
+                role="menuitem"
+                aria-current={pt === portal ? "true" : undefined}
+                onClick={() => {
+                  close();
+                  if (pt !== portal) router.push(portalPath(pt, ""));
+                }}
+                className={cx("flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors duration-200 hover:bg-slate-900/[0.06] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500", pt === portal ? "text-slate-900" : "text-slate-600 hover:text-slate-900")}
+                data-testid={`go-${pt}`}
+              >
+                <Icon name={PORTALS[pt].icon} />
+                {PORTALS[pt].label}
+                {pt === portal && <span className="ml-auto text-xs text-accent">current</span>}
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -135,6 +207,7 @@ export function MobileTabBar({ portal }: { portal: Portal }) {
   const close = () => setOpen(false);
   const ref = useDismiss(open, close);
   const sheetId = useId();
+  const router = useRouter();
   const navPages = info.pages.filter((pg) => pg.nav);
   const main = navPages.filter((pg) => pg.primary).slice(0, 4);
   const rest = navPages.filter((pg) => !main.includes(pg));
@@ -157,23 +230,47 @@ export function MobileTabBar({ portal }: { portal: Portal }) {
     <div ref={ref} className="md:hidden">
       <nav aria-label={`${info.label} portal`} className="glass-bar fixed inset-x-0 bottom-0 z-40 flex gap-1 !border-b-0 border-t border-[var(--hairline)] px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5" data-testid="tab-bar">
         {main.map((pg) => tab(pg))}
-        {rest.length > 0 && (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={sheetId}
-            onClick={() => setOpen((o) => !o)}
-            className={cx("flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[11px]", rest.some(isActive) || open ? "text-accent" : "text-slate-500")}
-          >
-            <Icon name="more" className="h-5 w-5" />
-            More
-          </button>
-        )}
+        {/* Always present (even with no extra pages): the sheet starts with the portal switcher. */}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={sheetId}
+          onClick={() => setOpen((o) => !o)}
+          className={cx("flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[11px]", rest.some(isActive) || open ? "text-accent" : "text-slate-500")}
+          data-testid="more-sheet"
+        >
+          <Icon name="more" className="h-5 w-5" />
+          More
+        </button>
       </nav>
       <AnimatePresence>
         {open && (
-          <motion.div {...popIn} id={sheetId} style={{ transformOrigin: "bottom right" }} className="glass-panel fixed inset-x-2 bottom-20 z-50 p-2" role="dialog" aria-label="More pages">
-            <div className="grid grid-cols-3 gap-1">{rest.map((pg) => tab(pg, close))}</div>
+          <motion.div {...popIn} id={sheetId} style={{ transformOrigin: "bottom right" }} className="glass-panel fixed inset-x-2 bottom-20 z-50 p-2" role="dialog" aria-label="Portals and more pages">
+            <p className="eyebrow px-2 pb-1.5 pt-1">Portal</p>
+            <div className="grid grid-cols-5 gap-1" role="group" aria-label="Switch portal" data-testid="sheet-portals">
+              {PORTAL_ORDER.map((pt) => (
+                <button
+                  key={pt}
+                  type="button"
+                  aria-current={pt === portal ? "true" : undefined}
+                  onClick={() => {
+                    close();
+                    if (pt !== portal) router.push(portalPath(pt, ""));
+                  }}
+                  className={cx("flex min-w-0 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[11px] ring-1 ring-inset transition-colors duration-200", pt === portal ? "text-accent ring-slate-900/10" : "text-slate-500 ring-transparent")}
+                  data-testid={`sheet-go-${pt}`}
+                >
+                  <Icon name={PORTALS[pt].icon} className="h-5 w-5" />
+                  <span className="max-w-full truncate">{PORTALS[pt].label}</span>
+                </button>
+              ))}
+            </div>
+            {rest.length > 0 && (
+              <>
+                <p className="eyebrow mt-1 border-t border-slate-900/10 px-2 pb-1.5 pt-2.5">More pages</p>
+                <div className="grid grid-cols-3 gap-1">{rest.map((pg) => tab(pg, close))}</div>
+              </>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
