@@ -1,4 +1,7 @@
 // The workflow engine. Every command is (state, input, ctx) => { state, ... } and never mutates its input.
+import { recordVersionInto } from "@/lib/policy/versions";
+import { AUTOMATIONS, isAutomationOn } from "@/lib/controls/switches";
+import type { GoldenSummary } from "@/lib/policy/types";
 import { classifyQuery } from "./ai";
 import { runSteps } from "./connectors";
 import { addMs, dateOf, isValidISODate, workingDaysBetween } from "./dates";
@@ -153,6 +156,21 @@ function applyRuleCheck(state: AppState, req: HRRequest, check: RuleCheck, ctx: 
     });
     check.decision = decide(check.results);
   }
+  // Off switch: an automation that is off never decides on its own; the request goes to a person's queue.
+  if (check.decision === "approve") {
+    const automation = req.type === "document" ? AUTOMATIONS.find((a) => a.id === "auto_issue_documents")! : AUTOMATIONS.find((a) => a.id === "auto_approve")!;
+    if (!isAutomationOn(state, automation.id)) {
+      check.results.push({
+        ruleId: "control.switchedOff",
+        label: RULE_LABELS["control.switchedOff"],
+        outcome: "exception",
+        message: `${automation.label} is switched off (owner: ${automation.owner}), so a person decides.`,
+        expected: "automation on",
+        actual: "switched off",
+      });
+      check.decision = decide(check.results);
+    }
+  }
   req.ruleCheck = check;
   for (const r of check.results) {
     audit(state, {
@@ -185,12 +203,12 @@ function applyRuleCheck(state: AppState, req: HRRequest, check: RuleCheck, ctx: 
 
   if (check.decision === "exception") {
     const failing = check.results.filter((r) => r.outcome === "exception");
-    const precedent = findPrecedent(state, req, failing.map((r) => r.ruleId));
+    const precedent = isAutomationOn(state, "auto_approve") ? findPrecedent(state, req, failing.map((r) => r.ruleId)) : null;
     if (precedent) {
       approveByPrecedent(state, req, failing, precedent, ctx, at);
       return;
     }
-    if (req.type === "leave" && req.priority === "urgent" && state.config.provisional.enabled && req.riskTier !== "high") {
+    if (req.type === "leave" && req.priority === "urgent" && state.config.provisional.enabled && isAutomationOn(state, "provisional_approval") && req.riskTier !== "high") {
       approveProvisionally(state, req, failing, ctx, at);
       return;
     }
@@ -475,7 +493,7 @@ export function startJoiner(prev: AppState, input: JoinerInput, ctx: EngineConte
   if (!getEmployee(state, input.managerId)) throw new Error(`Unknown manager: ${input.managerId}`);
   const payload: JoinerPayload = { kind: "joiner", ...input, companyId: dept.companyId };
   const req = createRequest(state, "joiner", nextEmployeeId(state), payload, ctx);
-  applyRuleCheck(state, req, evaluateJoiner(state, payload, ctx.now), ctx);
+  applyRuleCheck(state, req, evaluateJoiner(state, payload, ctx.now, req.id), ctx);
   return { state, requestId: req.id };
 }
 
@@ -685,7 +703,7 @@ export function decideException(prev: AppState, input: HRDecisionInput, ctx: Eng
     // Approved already; a system call failed. Retry the remaining actions.
     req.stage = undefined;
     setStatus(state, req, "approved", { at: ctx.now, actor: ctx.actor, stage: "hr_decided", note, action: "Retry approved", ...(comment ? { comment } : {}) });
-    executeAndComplete(state, req, ctx, ctx.now, 0);
+    executeAndComplete(state, req, ctx, ctx.now, ctx.failureRate ?? 0); // a retry normally succeeds (demo); tests can make it fail
     return state;
   }
 
@@ -832,7 +850,7 @@ const LIMITS: Record<string, [number, number]> = {
 };
 
 /** Admin edits a rule setting. Every change is audited; rules are never changed without this call. */
-export function updateRuleConfig(prev: AppState, patch: RuleConfigPatch, ctx: EngineContext, why = ""): AppState {
+export function updateRuleConfig(prev: AppState, patch: RuleConfigPatch, ctx: EngineContext, why = "", meta: { golden?: GoldenSummary; rollbackOf?: string } = {}): AppState {
   const state = clone(prev);
   for (const section of CONFIG_SECTIONS) {
     const changes = patch[section];
@@ -854,6 +872,8 @@ export function updateRuleConfig(prev: AppState, patch: RuleConfigPatch, ctx: En
       target[key] = value;
     }
   }
+  // Every change of the versioned rules becomes a new policy version (decisions record which one they used).
+  recordVersionInto(state, ctx, why || "Settings change", meta);
   return state;
 }
 

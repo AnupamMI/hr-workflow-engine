@@ -7,6 +7,7 @@ import { useCurrent } from "@/lib/store/hooks";
 import { dispatch } from "@/lib/store/store";
 import { toast } from "./Toaster";
 import { SimulatedTag, cx } from "./ui";
+import { Icon } from "./icons";
 
 export interface CallPerson {
   toId: string;
@@ -48,9 +49,9 @@ export function CallNowCard({ person, requestId, employeeId, compact = false }: 
         person={person}
         requestId={requestId}
         employeeId={employeeId}
-        className="btn-press mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-3 text-base font-semibold text-white shadow-lg shadow-rose-600/30 hover:bg-rose-500"
+        className="btn-press mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-3 text-base font-semibold text-white shadow-lg hover:bg-rose-500"
       >
-        <span aria-hidden>📞</span> Call now ·
+        <Icon name="phone" className="h-5 w-5" /> Call now ·
       </CallLink>
       <CallLink
         person={{ toId: "hr-line", toName: "HR emergency line", toRole: "HR" }}

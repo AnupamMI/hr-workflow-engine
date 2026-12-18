@@ -45,10 +45,10 @@ export function BigStepper({ state, request: r }: { state: AppState; request: HR
         {/* track + animated fill, from the centre of the first dot to the centre of the last */}
         <div aria-hidden className="absolute left-[12.5%] right-[12.5%] top-4 h-1 rounded-full bg-slate-900/10">
           <motion.div
-            className={cx("h-full origin-left rounded-full", rejected ? "bg-gradient-to-r from-indigo-500 to-rose-500" : "bg-gradient-to-r from-indigo-500 to-emerald-500")}
+            className={cx("h-full origin-left rounded-full", rejected ? "bg-rose-500" : "bg-indigo-500")}
             initial={{ scaleX: 0 }}
             animate={{ scaleX: progress }}
-            transition={{ type: "spring", stiffness: 60, damping: 18 }}
+            transition={{ duration: 0.4, ease: "easeOut" as const }}
           />
         </div>
         {lanes.map((status, i) => {
@@ -123,7 +123,7 @@ function initials(name: string): string {
 
 export function Avatar({ name, className }: { name: string; className?: string }) {
   return (
-    <span aria-hidden className={cx("grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 text-sm font-semibold text-white shadow-md shadow-indigo-500/30", className)}>
+    <span aria-hidden className={cx("grid h-11 w-11 shrink-0 place-items-center rounded-full text-sm font-medium text-slate-800 ring-1 ring-inset ring-slate-900/15", className)}>
       {initials(name)}
     </span>
   );

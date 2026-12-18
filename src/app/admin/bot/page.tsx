@@ -1,13 +1,11 @@
-import type { Metadata } from "next";
-import { AdminBot } from "@/components/admin/AdminBot";
+// Moved: forwards to the same page inside a portal (see lib/portals.ts).
 import { ClientArea } from "@/components/ClientArea";
-
-export const metadata: Metadata = { title: "Help bot · No-touch HR" };
+import { LegacyRedirect } from "@/components/portal/LegacyRedirect";
 
 export default function Page() {
   return (
     <ClientArea>
-      <AdminBot />
+      <LegacyRedirect from="/admin/bot" />
     </ClientArea>
   );
 }

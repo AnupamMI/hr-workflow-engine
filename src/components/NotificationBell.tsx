@@ -1,6 +1,7 @@
 "use client";
 // In-app notifications for whoever is using the app: step changes, new tasks and overdue reminders.
-import { useRouter } from "next/navigation";
+import { Icon } from "./icons";
+import { useAppRouter } from "@/components/AppLink";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { markNotificationsRead, notificationsFor, type AppNotification } from "@/lib/engine";
@@ -8,7 +9,7 @@ import { timeAgo } from "@/lib/format";
 import { dispatch, nowISO, notificationRecipient, useAppState, useSession } from "@/lib/store/store";
 import { cx } from "./ui";
 
-const KIND_ICON: Record<AppNotification["kind"], string> = { status: "●", task: "✚", overdue: "⏰", escalated: "⇧" };
+const KIND_ICON: Record<AppNotification["kind"], string> = { status: "check", task: "list", overdue: "clock", escalated: "alert" };
 const KIND_TONE: Record<AppNotification["kind"], string> = {
   status: "text-indigo-600",
   task: "text-sky-600",
@@ -19,7 +20,7 @@ const KIND_TONE: Record<AppNotification["kind"], string> = {
 export function NotificationBell() {
   const state = useAppState();
   const session = useSession();
-  const router = useRouter();
+  const router = useAppRouter();
   const to = notificationRecipient(session);
   const items = notificationsFor(state, to);
   const unread = items.filter((n) => !n.read).length;
@@ -52,6 +53,7 @@ export function NotificationBell() {
     dispatch((s) => markNotificationsRead(s, to, [n.id]));
     setOpen(false);
     if (n.requestId) router.push(`/requests?id=${n.requestId}`);
+    else if (n.link) router.push(n.link);
   };
   const now = Date.parse(nowISO());
 
@@ -71,7 +73,7 @@ export function NotificationBell() {
           <path d="M10.3 20a2 2 0 0 0 3.4 0" strokeLinecap="round" />
         </svg>
         {unread > 0 && (
-          <motion.span key={unread} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 600, damping: 15 }} data-testid="bell-count" className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-rose-600 px-1 text-center text-[11px] font-semibold leading-5 text-white">
+          <motion.span key={unread} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ duration: 0.4, ease: "easeOut" as const }} data-testid="bell-count" className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-rose-600 px-1 text-center text-[11px] font-semibold leading-5 text-white">
             {unread > 99 ? "99+" : unread}
           </motion.span>
         )}
@@ -83,7 +85,7 @@ export function NotificationBell() {
           initial={{ opacity: 0, scale: 0.96, y: -4 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: -4 }}
-          transition={{ type: "spring", stiffness: 500, damping: 32 }}
+          transition={{ duration: 0.4, ease: "easeOut" as const }}
           style={{ transformOrigin: "top right" }}
           className="glass-panel fixed inset-x-2 top-16 z-50 max-h-[70dvh] overflow-y-auto sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-96"
         >
@@ -102,7 +104,7 @@ export function NotificationBell() {
               {items.slice(0, 30).map((n) => (
                 <li key={n.id}>
                   <button type="button" onClick={() => openItem(n)} className={cx("flex w-full gap-3 px-4 py-3 text-left hover:bg-slate-50", !n.read && "bg-indigo-50/50")}>
-                    <span aria-hidden className={cx("mt-0.5 text-sm", KIND_TONE[n.kind])}>{KIND_ICON[n.kind]}</span>
+                    <span aria-hidden className={cx("mt-0.5 text-sm", KIND_TONE[n.kind])}><Icon name={KIND_ICON[n.kind]} className="h-3.5 w-3.5" /></span>
                     <span className="min-w-0 flex-1">
                       <span className={cx("block text-sm", n.read ? "text-slate-700" : "font-semibold text-slate-900")}>{n.title}</span>
                       <span className="block text-xs text-slate-600">{n.body}</span>

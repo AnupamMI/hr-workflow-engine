@@ -1,6 +1,7 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
 import { useSyncExternalStore } from "react";
+import { IconX } from "./icons";
 import { cx } from "./ui";
 
 export interface Toast {
@@ -28,11 +29,12 @@ function dismiss(id: number) {
   emit();
 }
 
-const TONE = {
-  success: "border-emerald-200/80 bg-emerald-50/90 text-emerald-900",
-  warning: "border-amber-200/80 bg-amber-50/90 text-amber-900",
-  error: "border-rose-200/80 bg-rose-50/90 text-rose-900",
-  info: "border-white/70 bg-white/90 text-slate-900",
+/** Every toast is glass; only a small status dot says good or bad. */
+const DOT = {
+  success: "bg-emerald-500",
+  warning: "bg-slate-400",
+  error: "bg-rose-500",
+  info: "bg-indigo-500",
 };
 
 export function Toaster() {
@@ -49,19 +51,22 @@ export function Toaster() {
           key={t.id}
           layout
           role="status"
-          initial={{ opacity: 0, y: 16, scale: 0.96 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, x: 40, transition: { duration: 0.15 } }}
-          transition={{ type: "spring", stiffness: 420, damping: 30 }}
-          className={cx("pointer-events-auto w-full max-w-sm rounded-2xl border px-4 py-3 shadow-xl shadow-slate-900/10 backdrop-blur-xl", TONE[t.tone])}
+          transition={{ duration: 0.4, ease: "easeOut" as const }}
+          className="glass-panel pointer-events-auto w-full max-w-sm px-4 py-3 text-slate-900"
         >
           <div className="flex items-start justify-between gap-3">
-            <p className="text-sm font-semibold">{t.title}</p>
-            <button type="button" onClick={() => dismiss(t.id)} className="-m-1 rounded p-1 text-xs opacity-60 hover:opacity-100" aria-label="Dismiss">
-              ✕
+            <p className="flex items-center gap-2 text-sm font-medium">
+              <span aria-hidden className={cx("h-1.5 w-1.5 shrink-0 rounded-full", DOT[t.tone])} />
+              {t.title}
+            </p>
+            <button type="button" onClick={() => dismiss(t.id)} className="-m-1 rounded p-1 text-slate-500 hover:text-slate-900" aria-label="Dismiss">
+              <IconX className="h-3.5 w-3.5" />
             </button>
           </div>
-          {t.body && <p className="mt-0.5 text-sm opacity-90">{t.body}</p>}
+          {t.body && <p className="mt-1 pl-3.5 text-sm text-slate-600">{t.body}</p>}
         </motion.div>
       ))}
       </AnimatePresence>

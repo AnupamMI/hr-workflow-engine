@@ -25,8 +25,7 @@ export function FriendlyError({ error, retry }: { error: unknown; retry: () => v
 
   return (
     <div role="alert" className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8">
-      <p aria-hidden className="text-4xl">🧭</p>
-      <h1 className="mt-3 text-xl font-semibold text-slate-900">Something went wrong</h1>
+            <h1 className="mt-3 text-xl font-semibold text-slate-900">Something went wrong</h1>
       <p className="mt-2 text-sm text-slate-600">
         This page hit a problem. Usually trying again works. If it keeps happening, the demo data in this browser may be damaged: resetting it fixes that.
       </p>

@@ -1,13 +1,11 @@
-import type { Metadata } from "next";
-import { TemplateEditor } from "@/components/admin/TemplateEditor";
+// Moved: forwards to the same page inside a portal (see lib/portals.ts).
 import { ClientArea } from "@/components/ClientArea";
-
-export const metadata: Metadata = { title: "Templates · No-touch HR" };
+import { LegacyRedirect } from "@/components/portal/LegacyRedirect";
 
 export default function Page() {
   return (
     <ClientArea>
-      <TemplateEditor />
+      <LegacyRedirect from="/admin/templates" />
     </ClientArea>
   );
 }

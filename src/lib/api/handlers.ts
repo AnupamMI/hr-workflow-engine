@@ -1,5 +1,6 @@
-// Stateless REST API for the demo. The server keeps nothing: each call starts from the seeded demo data,
+// Stateless REST API for the demo. The server keeps no HR data: each call starts from the seeded demo data,
 // or from the `state` the caller sends back (the `state` returned by an earlier call). Nothing is logged.
+// The one exception is the Idempotency-Key cache (memory only, 15 minutes) so retries don't create duplicates.
 import { z } from "zod";
 import {
   createSeedState,
@@ -15,6 +16,9 @@ import {
   type HRRequest,
 } from "@/lib/engine";
 import { isValidISODate } from "@/lib/engine/dates";
+import { submitExpense } from "@/lib/workforce/finance";
+import { EXPENSE_CATEGORIES } from "@/data/workforce";
+import { withIdempotency } from "./idempotency";
 
 import { DEMO_WEBHOOK_KEY } from "./keys";
 
@@ -60,8 +64,19 @@ export const decisionSchema = z.object({
   now: isoDateTime.optional(),
 });
 
+export const EVENT_TYPES = ["leave.requested", "document.requested", "expense.submitted"] as const;
+
+const expenseData = z.object({
+  employeeId: id,
+  amount: z.number().int().positive().max(100_000),
+  category: z.enum(EXPENSE_CATEGORIES),
+  spentOn: isoDate,
+  note: z.string().trim().max(200).default(""),
+  receipt: z.string().trim().min(1, "Give the receipt file name.").max(120),
+});
+
 export const webhookSchema = z.object({
-  event: z.enum(["leave.requested", "document.requested"]),
+  event: z.enum(EVENT_TYPES, { message: `event must be one of: ${EVENT_TYPES.join(", ")}.` }),
   data: z.record(z.string(), z.unknown()),
   state: z.unknown().optional(),
   now: isoDateTime.optional(),
@@ -86,16 +101,28 @@ class ApiError extends Error {
 
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 
-async function readJson(req: Request): Promise<unknown> {
+async function readText(req: Request): Promise<string> {
   const len = Number(req.headers.get("content-length") ?? 0);
   if (len > MAX_BODY_BYTES) throw new ApiError(413, "Body too large (max 2 MB).");
   const text = await req.text();
   if (text.length > MAX_BODY_BYTES) throw new ApiError(413, "Body too large (max 2 MB).");
+  return text;
+}
+
+function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
     throw new ApiError(400, "Body must be JSON.");
   }
+}
+
+/** Read the body once, then run the endpoint at most once per Idempotency-Key. */
+function post(route: string, req: Request, fn: (raw: unknown) => Promise<Response>): Promise<Response> {
+  return handle(async () => {
+    const text = await readText(req);
+    return withIdempotency(route, req, text, () => handle(() => fn(parseJson(text))));
+  });
 }
 
 function parse<T>(schema: z.ZodType<T>, body: unknown): T {
@@ -174,13 +201,12 @@ function sameKey(a: string, b: string): boolean {
 // ---- Endpoints ----------------------------------------------------------------------------------
 
 export function health(): Response {
-  return json(200, { ok: true, service: "No-touch HR demo API", stateless: true, schemaVersion: SCHEMA_VERSION, time: new Date().toISOString() });
+  return json(200, { ok: true, service: "Pravah demo API", stateless: true, schemaVersion: SCHEMA_VERSION, time: new Date().toISOString() });
 }
 
 /** POST /api/requests: submit a leave or document request; the rules decide straight away. */
 export function createRequest(req: Request): Promise<Response> {
-  return handle(async () => {
-    const raw = await readJson(req);
+  return post("requests", req, async (raw) => {
     const { type } = parse(requestType, raw);
     const input = parseInput(type, raw);
     const { state: rawState, now: at } = parse(common, raw);
@@ -191,8 +217,8 @@ export function createRequest(req: Request): Promise<Response> {
 
 /** POST /api/requests/decision: the step owner approves or rejects. Rejecting needs a comment. */
 export function decideRequest(req: Request): Promise<Response> {
-  return handle(async () => {
-    const body = parse(decisionSchema, await readJson(req));
+  return post("decision", req, async (raw) => {
+    const body = parse(decisionSchema, raw);
     if (body.decision === "reject" && !body.comment) {
       throw new ApiError(400, "Invalid input.", [{ path: "comment", message: "Add a comment saying why it is rejected." }]);
     }
@@ -215,16 +241,33 @@ export function decideRequest(req: Request): Promise<Response> {
   });
 }
 
-/** POST /api/webhooks/inbound: another system (e.g. an HRMS) pushes an event. Needs the x-api-key header. */
-export function inboundWebhook(req: Request): Promise<Response> {
-  return handle(async () => {
-    const key = req.headers.get("x-api-key") ?? "";
-    if (!sameKey(key, webhookKey())) throw new ApiError(401, "Missing or wrong x-api-key.");
-    const body = parse(webhookSchema, await readJson(req));
+/**
+ * POST /api/events: another system (an HRMS, a chat bot, a mobile app) pushes an event. Needs the x-api-key header.
+ * (POST /api/webhooks/inbound is the same endpoint under its earlier name.)
+ */
+export function postEvent(req: Request): Promise<Response> {
+  const key = req.headers.get("x-api-key") ?? "";
+  if (!sameKey(key, webhookKey())) return Promise.resolve(json(401, { error: "Missing or wrong x-api-key." }));
+  return post("events", req, async (raw) => {
+    const body = parse(webhookSchema, raw);
     const now = body.now ?? new Date().toISOString();
+    const state = stateFrom(body.state, now, false);
+    if (body.event === "expense.submitted") {
+      const d = parse(expenseData, body.data);
+      const ctx = employeeCtx(state, d.employeeId, now);
+      let next: AppState;
+      try {
+        next = submitExpense(state, { amount: d.amount, category: d.category, spentOn: d.spentOn, note: d.note, receipt: d.receipt }, ctx);
+      } catch (e) {
+        throw new ApiError(400, e instanceof Error ? e.message : "Could not submit the expense.");
+      }
+      const x = next.workforce.expenses.at(-1)!;
+      return json(202, { accepted: true, event: body.event, expense: { id: x.id, status: x.status, checks: x.checks }, state: next });
+    }
     const type = body.event === "leave.requested" ? "leave" : "document";
     const input = parseInput(type, { ...body.data, type });
-    const state = stateFrom(body.state, now, false);
     return json(202, { accepted: true, event: body.event, ...create(state, input, now) });
   });
 }
+
+export const inboundWebhook = postEvent;

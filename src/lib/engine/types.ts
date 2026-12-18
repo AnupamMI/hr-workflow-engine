@@ -128,15 +128,18 @@ export type RuleId =
   | "leave.maxDays"
   | "leave.teamClash"
   | "leave.notice"
+  | "leave.saleMode"
   | "document.autoIssue"
   | "document.eligibility"
   | "document.duplicate"
   | "joiner.salaryBand"
+  | "joiner.budget"
   | "mover.salaryBand"
   | "mover.managerValid"
   | "leaver.noticeServed"
   | "ai.confidence"
   | "risk.humanRequired"
+  | "control.switchedOff"
   | "bot.handoff"
   | "connector.failed";
 
@@ -190,6 +193,8 @@ export interface RuleResult {
   /** Raw numbers for learning suggestions. */
   value?: number;
   threshold?: number;
+  /** Set when a ledger exception turned this rule into a pass. */
+  exceptionId?: string;
 }
 
 export type Decision = "approve" | "reject" | "exception";
@@ -200,6 +205,8 @@ export interface RuleCheck {
   /** Config values at evaluation time, so learning only counts overrides of the current setting. */
   configSnapshot: RuleConfig["leave"] & { autoIssue: boolean };
   checkedAt: ISODateTime;
+  /** The policy version the decision was made under. */
+  policyVersion?: string;
 }
 
 // ----------------------------------------------------------------- requests
@@ -588,6 +595,16 @@ export interface AppState {
   documents: IssuedDocument[];
   /** Letter templates (Admin → Templates). */
   templates: Record<DocumentType, DocumentTemplate>;
+  /** AgentOS: event board, agent messages, actions, flags (see src/lib/agents). */
+  agentos: import("@/lib/agents/types").AgentOSState;
+  /** Policy versions (with golden-checked diffs) and the per-person exception ledger. */
+  policyBook: import("@/lib/policy/types").PolicyBook;
+  /** Attendance, corrections, staffing offers, expenses (src/lib/workforce). */
+  workforce: import("@/lib/workforce/types").WorkforceState;
+  /** Compliance calendar: filings done, policy acknowledgements, certificates (src/lib/compliance). */
+  compliance: import("@/lib/compliance/calendar").ComplianceState;
+  /** Off switches per automation and per agent, with owners and a change log (src/lib/controls). Absent = launch defaults. */
+  controls?: import("@/lib/controls/switches").ControlsState;
   itAccounts: ITAccount[];
   payroll: PayrollRecord[];
   dismissedSuggestions: string[];
@@ -751,5 +768,7 @@ export interface AppNotification {
   title: string;
   body: string;
   requestId?: string;
+  /** In-app page to open (e.g. "/app/manager/performance"). */
+  link?: string;
   read: boolean;
 }

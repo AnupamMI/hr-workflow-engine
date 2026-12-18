@@ -1,14 +1,11 @@
-import type { Metadata } from "next";
+// Moved: forwards to the same page inside a portal (see lib/portals.ts).
 import { ClientArea } from "@/components/ClientArea";
-import { RequestDetail } from "@/components/RequestDetail";
+import { LegacyRedirect } from "@/components/portal/LegacyRedirect";
 
-export const metadata: Metadata = { title: "Request · No-touch HR" };
-
-// Request ids are created in the browser, so the id comes from ?id= and the page stays fully static.
 export default function Page() {
   return (
     <ClientArea>
-      <RequestDetail />
+      <LegacyRedirect from="/requests" />
     </ClientArea>
   );
 }

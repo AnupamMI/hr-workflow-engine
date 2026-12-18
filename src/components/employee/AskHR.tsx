@@ -1,5 +1,5 @@
 "use client";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/components/AppLink";
 import { useState, type FormEvent } from "react";
 import { classifyQuery, dateOf, submitQuery } from "@/lib/engine";
 import { DOCUMENT_LABELS, LEAVE_TYPE_LABELS, TYPE_LABELS, dateRange } from "@/lib/format";
@@ -21,7 +21,7 @@ const EXAMPLES = [
 
 export function AskHR() {
   const { state, me, ctx } = useCurrent();
-  const router = useRouter();
+  const router = useAppRouter();
   const [text, setText] = useState("");
   const [error, setError] = useState<string | undefined>();
   const { busy, run } = useSubmit();

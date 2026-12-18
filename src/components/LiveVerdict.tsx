@@ -49,7 +49,7 @@ function Mark({ r, size = "sm" }: { r: RuleResult; size?: "sm" | "md" }) {
     <motion.span
       initial={{ scale: 0.3, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
-      transition={{ type: "spring", stiffness: 600, damping: 18 }}
+      transition={{ duration: 0.4, ease: "easeOut" as const }}
       className={cx(
         "grid shrink-0 place-items-center rounded-full text-white",
         size === "sm" ? "h-6 w-6" : "h-5 w-5",
@@ -88,7 +88,7 @@ export function LiveVerdict({ check, state, urgent }: { check: RuleCheck; state:
     <div className="space-y-3">
       <div className="flex items-center gap-1.5" aria-hidden>
         {check.results.map((r, i) =>
-          i < shown ? <Mark key={`${key}-${i}`} r={r} /> : <span key={`${key}-${i}`} className="h-6 w-6 shrink-0 animate-pulse rounded-full bg-slate-900/10" />,
+          i < shown ? <Mark key={`${key}-${i}`} r={r} /> : <span key={`${key}-${i}`} className="h-6 w-6 shrink-0 skeleton !rounded-full" />,
         )}
       </div>
       <AnimatePresence mode="wait" initial={false}>
@@ -120,7 +120,7 @@ export function LiveVerdict({ check, state, urgent }: { check: RuleCheck; state:
           >
             {check.results.map((r, i) => (
               <li key={r.ruleId} className="flex gap-2.5">
-                {i < shown ? <Mark r={r} size="md" /> : <span className="h-5 w-5 shrink-0 animate-pulse rounded-full bg-slate-900/10" />}
+                {i < shown ? <Mark r={r} size="md" /> : <span className="h-5 w-5 shrink-0 skeleton !rounded-full" />}
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-900">{r.label}</p>
                   <p className="text-xs text-slate-600">{r.message}</p>

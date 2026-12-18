@@ -1,13 +1,11 @@
-import type { Metadata } from "next";
+// Moved: forwards to the same page inside a portal (see lib/portals.ts).
 import { ClientArea } from "@/components/ClientArea";
-import { DocumentForm } from "@/components/employee/DocumentForm";
-
-export const metadata: Metadata = { title: "Request a document · No-touch HR" };
+import { LegacyRedirect } from "@/components/portal/LegacyRedirect";
 
 export default function Page() {
   return (
     <ClientArea>
-      <DocumentForm />
+      <LegacyRedirect from="/employee/document" />
     </ClientArea>
   );
 }

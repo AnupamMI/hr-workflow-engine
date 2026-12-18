@@ -1,16 +1,17 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import type { AppState, HRRequest } from "@/lib/engine";
 import { TYPE_LABELS, requestSummary, timeAgo } from "@/lib/format";
 import { Badge, EmptyState, StatusBadge } from "./ui";
 
-export function RequestList({ state, requests, showEmployee = false, empty = "No requests yet." }: {
+export function RequestList({ state, requests, showEmployee = false, empty = "No requests yet.", emptyAction }: {
   state: AppState;
   requests: HRRequest[];
   showEmployee?: boolean;
   empty?: string;
+  emptyAction?: { href: string; label: string };
 }) {
-  if (!requests.length) return <EmptyState>{empty}</EmptyState>;
+  if (!requests.length) return <EmptyState action={emptyAction}>{empty}</EmptyState>;
   return (
     <ul className="-mx-2 divide-y divide-slate-100">
       {requests.map((r) => {

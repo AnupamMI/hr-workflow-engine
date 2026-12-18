@@ -2,6 +2,10 @@
 import { LEAVE_MAX_FUTURE_DAYS, LEAVE_MAX_PAST_DAYS, RESIGNATION_NOTICE_DAYS } from "@/data/leavePolicy";
 import { dateOf, diffDays, humanDate, isValidISODate, rangesOverlap, workingDaysBetween } from "./dates";
 import { RULE_LABELS, formatINR, getEmployee } from "./internal";
+import { applyExceptions } from "@/lib/policy/exceptions";
+import { configFor } from "@/lib/policy/versions";
+import { saleModeRule } from "@/lib/workforce/staffing";
+import { joinerBudgetRule } from "@/lib/workforce/finance";
 import type {
   AppState,
   Decision,
@@ -35,12 +39,16 @@ export function decide(results: RuleResult[]): Decision {
   return "approve";
 }
 
-function snapshot(state: AppState): RuleCheck["configSnapshot"] {
-  return { ...state.config.leave, autoIssue: state.config.documents.autoIssue };
+function snapshot(state: AppState, companyId?: string): RuleCheck["configSnapshot"] {
+  const c = companyId ? configFor(state, companyId) : state.config;
+  return { ...c.leave, autoIssue: c.documents.autoIssue };
 }
 
-function check(state: AppState, results: RuleResult[], now: ISODateTime): RuleCheck {
-  return { decision: decide(results), results, configSnapshot: snapshot(state), checkedAt: now };
+/** Final step of every check: apply the person's ledger exceptions, decide, and stamp the policy version. */
+function check(state: AppState, results: RuleResult[], now: ISODateTime, employeeId?: string): RuleCheck {
+  const final = employeeId ? applyExceptions(state, employeeId, results, dateOf(now)) : results;
+  const companyId = employeeId ? getEmployee(state, employeeId)?.companyId : undefined;
+  return { decision: decide(final), results: final, configSnapshot: snapshot(state, companyId), checkedAt: now, ...(state.policyBook ? { policyVersion: state.policyBook.active } : {}) };
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -96,7 +104,7 @@ export function evaluateLeave(
   now: ISODateTime,
   excludeRequestId?: string,
 ): RuleCheck {
-  const { leave } = state.config;
+  const { leave } = configFor(state, employee.companyId); // group rules + this company's overrides
   const results: RuleResult[] = [];
   const today = dateOf(now);
 
@@ -106,25 +114,25 @@ export function evaluateLeave(
   const days = datesOk ? workingDaysBetween(payload.startDate, payload.endDate, state.holidays) : 0;
   if (!datesOk) {
     results.push(result("leave.validDates", "reject", "End date is before start date or a date is invalid."));
-    return check(state, results, now);
+    return check(state, results, now, employee.id);
   }
   if (days === 0) {
     results.push(
       result("leave.validDates", "reject", "The selected dates are all weekends or public holidays — no leave needed."),
     );
-    return check(state, results, now);
+    return check(state, results, now, employee.id);
   }
   if (employee.status === "left") {
     results.push(result("leave.validDates", "reject", "Employee has left the company."));
-    return check(state, results, now);
+    return check(state, results, now, employee.id);
   }
   if (diffDays(payload.startDate, today) > LEAVE_MAX_PAST_DAYS) {
     results.push(result("leave.validDates", "reject", `Leave starts more than ${LEAVE_MAX_PAST_DAYS} days ago. Please talk to HR to correct older attendance.`));
-    return check(state, results, now);
+    return check(state, results, now, employee.id);
   }
   if (diffDays(today, payload.startDate) > LEAVE_MAX_FUTURE_DAYS) {
     results.push(result("leave.validDates", "reject", `Leave can be planned up to ${LEAVE_MAX_FUTURE_DAYS} days ahead.`));
-    return check(state, results, now);
+    return check(state, results, now, employee.id);
   }
   results.push(result("leave.validDates", "pass", `${plural(days, "working day")} requested.`));
 
@@ -221,13 +229,17 @@ export function evaluateLeave(
     ),
   );
 
-  return check(state, results, now);
+  // 6. Sale mode (only while it is on): warehouse leave in the sale window needs a person; emergencies pass.
+  const sale = saleModeRule(state, employee.id, payload.startDate, payload.endDate, !!payload.emergency);
+  if (sale) results.push(sale);
+
+  return check(state, results, now, employee.id);
 }
 
 export function evaluateDocument(state: AppState, employee: Employee, payload: DocumentPayload, now: ISODateTime, excludeRequestId?: string): RuleCheck {
   const results: RuleResult[] = [];
   results.push(
-    state.config.documents.autoIssue
+    configFor(state, employee.companyId).documents.autoIssue
       ? result("document.autoIssue", "pass", "Auto-issue is on.")
       : result("document.autoIssue", "exception", "Document auto-issue is turned off, so HR must review every request.", {
           expected: "on",
@@ -268,7 +280,7 @@ export function evaluateDocument(state: AppState, employee: Employee, payload: D
   } else {
     results.push(result("document.duplicate", "pass", "No open request for the same document."));
   }
-  return check(state, results, now);
+  return check(state, results, now, employee.id);
 }
 
 function bandResult(state: AppState, ruleId: RuleId, bandId: string, salary: number): RuleResult {
@@ -286,8 +298,9 @@ function bandResult(state: AppState, ruleId: RuleId, bandId: string, salary: num
   );
 }
 
-export function evaluateJoiner(state: AppState, payload: JoinerPayload, now: ISODateTime): RuleCheck {
-  return check(state, [bandResult(state, "joiner.salaryBand", payload.bandId, payload.salary)], now);
+export function evaluateJoiner(state: AppState, payload: JoinerPayload, now: ISODateTime, excludeRequestId?: string): RuleCheck {
+  const budget = joinerBudgetRule(state, payload.departmentId, payload.salary, excludeRequestId);
+  return check(state, [bandResult(state, "joiner.salaryBand", payload.bandId, payload.salary), ...(budget ? [budget] : [])], now);
 }
 
 /** True if `candidateId` is `employeeId` or reports (directly or indirectly) to them. */

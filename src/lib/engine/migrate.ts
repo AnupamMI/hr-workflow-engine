@@ -7,6 +7,10 @@ import { policyFaqs } from "@/data/policy";
 import { SCHEMA_VERSION, createSeedState } from "./seed";
 import { DEFAULT_TEMPLATES } from "@/data/documentTemplates";
 import { issueDocumentInto } from "./documents";
+import { emptyAgentOS } from "@/lib/agents/board";
+import { initialPolicyBook } from "@/lib/policy/versions";
+import { emptyWorkforce, seedAttendanceInto } from "@/lib/workforce/attendance";
+import { seedComplianceInto } from "@/lib/compliance/calendar";
 import type { AppState, DocumentType } from "./types";
 
 const id = z.string().min(1);
@@ -50,6 +54,45 @@ export const appStateSchema = z.looseObject({
   courses: z.array(z.unknown()),
   documents: z.array(z.looseObject({ employeeId: z.string(), refNo: z.string(), verificationCode: z.string(), body: z.string() })),
   templates: z.record(z.string(), z.looseObject({ title: z.string(), body: z.string() })),
+  agentos: z.looseObject({
+    events: z.array(z.looseObject({ id, type: z.string(), incidentId: z.string(), idempotencyKey: z.string(), hash: z.string(), prevHash: z.string() })),
+    messages: z.array(z.looseObject({ id, from: z.string(), to: z.string(), incidentId: z.string() })),
+    actions: z.array(z.looseObject({ key: z.string(), agentId: z.string() })),
+    flags: z.array(z.looseObject({ id, kind: z.string() })),
+    artifacts: z.array(z.looseObject({ id, kind: z.string() })).default([]),
+    cursor: z.looseObject({ audit: z.number(), documents: z.number() }),
+    pending: z.array(z.string()),
+    policyVersion: z.string(),
+    seq: z.number(),
+    ballots: z.array(z.looseObject({ id, incidentId: z.string(), status: z.string() })).default([]),
+    settings: z
+      .looseObject({ escalateThreshold: z.number().min(0).max(1), quorum: z.number().int().min(1), voteTimeoutMinutes: z.number().positive() })
+      .default({ escalateThreshold: 0.7, quorum: 2, voteTimeoutMinutes: 15 }),
+  }),
+  policyBook: z
+    .looseObject({
+      active: z.string(),
+      versions: z.array(z.looseObject({ id, n: z.number(), rules: z.looseObject({}) })).min(1),
+      exceptions: z.array(z.looseObject({ id, employeeId: z.string(), ruleId: z.string(), until: z.string() })),
+    })
+    .optional(),
+  workforce: z
+    .looseObject({
+      attendance: z.array(z.looseObject({ id, employeeId: z.string(), date: z.string(), status: z.string() })),
+      regularisations: z.array(z.looseObject({ id, employeeId: z.string(), status: z.string() })),
+      seq: z.number(),
+      offers: z.array(z.looseObject({ id, employeeId: z.string(), status: z.string() })).default([]),
+      temps: z.array(z.looseObject({ id })).default([]),
+      expenses: z.array(z.looseObject({ id, employeeId: z.string(), status: z.string() })).default([]),
+    })
+    .optional(),
+  compliance: z
+    .looseObject({
+      done: z.array(z.looseObject({ itemId: z.string() })),
+      acks: z.array(z.looseObject({ employeeId: z.string(), version: z.string() })),
+      certificates: z.array(z.looseObject({ id, employeeId: z.string(), expires: z.string() })),
+    })
+    .optional(),
   itAccounts: z.array(z.looseObject({ employeeId: z.string() })),
   payroll: z.array(z.looseObject({ employeeId: z.string() })),
   dismissedSuggestions: z.array(z.string()),
@@ -100,6 +143,8 @@ function migrateDocuments(s: Raw): Raw {
   return next as unknown as Raw;
 }
 MIGRATIONS[4] = migrateDocuments;
+// v5 → v6: AgentOS event board (starts empty; the adapter reads existing activity on the first tick).
+MIGRATIONS[5] = (s) => ({ ...s, schemaVersion: 6, agentos: emptyAgentOS() });
 
 export const OLDEST_MIGRATABLE = Math.min(...Object.keys(MIGRATIONS).map(Number));
 
@@ -138,6 +183,13 @@ export function loadState(raw: string | null, now: string): LoadResult {
     return reset(now, `Saved demo data was damaged (problem at “${where}”).`);
   }
   const state = check.data as unknown as AppState;
+  // Added after v6 without a version bump: older saves start their policy history at the current rules.
+  if (!state.policyBook) state.policyBook = initialPolicyBook(state.config, state.seededAt);
+  if (!state.workforce) {
+    state.workforce = emptyWorkforce();
+    seedAttendanceInto(state, now);
+  }
+  if (!state.compliance) seedComplianceInto(state, now);
   return from === SCHEMA_VERSION ? { status: "ok", state } : { status: "migrated", state, from };
 }
 

@@ -30,7 +30,7 @@ export function findPrecedent(state: AppState, req: HRRequest, failing: RuleId[]
   const cfg = state.config.precedent;
   if (!cfg.enabled || req.riskTier !== "low") return null;
   if (req.type !== "leave" && req.type !== "document") return null;
-  if (failing.includes("connector.failed") || failing.includes("risk.humanRequired")) return null;
+  if (failing.includes("connector.failed") || failing.includes("risk.humanRequired") || failing.includes("control.switchedOff")) return null;
   const similar = similarDecidedCases(state, req, failing);
   const approved = similar.filter((r) => r.hrDecision!.decision === "approve").length;
   if (similar.length < cfg.minCases || approved / similar.length < cfg.minApprovalRate) return null;

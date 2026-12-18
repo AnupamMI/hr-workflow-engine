@@ -1,90 +1,112 @@
-// Small inline icons (stroke = currentColor), so no icon library is needed.
-import type { ReactNode, SVGProps } from "react";
+// One thin-line icon set (lucide), one stroke width, one default size. Same names as before, so callers don't change.
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  BookOpen,
+  Briefcase,
+  Bell,
+  CalendarDays,
+  ChartColumn,
+  Check,
+  ChevronDown,
+  Clock,
+  Code,
+  Ellipsis,
+  Eye,
+  FileText,
+  GitBranch,
+  Inbox,
+  List,
+  Lock,
+  LogOut,
+  MapPin,
+  Menu,
+  MessageSquare,
+  Mic,
+  Moon,
+  House,
+  Navigation,
+  Network,
+  Phone,
+  Play,
+  RotateCcw,
+  Settings,
+  Shield,
+  ShieldCheck,
+  SquareTerminal,
+  Sun,
+  TriangleAlert,
+  User,
+  UserPlus,
+  Users,
+  Wallet,
+  X,
+  type LucideIcon,
+  type LucideProps,
+} from "lucide-react";
 
-function Svg({ children, ...props }: SVGProps<SVGSVGElement> & { children: ReactNode }) {
-  return (
-    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0" {...props}>
-      {children}
-    </svg>
-  );
+const base = (I: LucideIcon) => {
+  const C = ({ className, ...p }: LucideProps) => <I aria-hidden strokeWidth={1.5} className={className ?? "h-4 w-4 shrink-0"} {...p} />;
+  C.displayName = I.displayName;
+  return C;
+};
+
+export const IconUser = base(User);
+export const IconTeam = base(Users);
+export const IconBriefcase = base(Briefcase);
+export const IconShield = base(ShieldCheck);
+export const IconBell = base(Bell);
+export const IconChevron = base(ChevronDown);
+export const IconCheck = base(Check);
+export const IconX = base(X);
+/** Agents (formerly a sparkle): a small network, no "magic". */
+export const IconSpark = base(Network);
+export const IconClock = base(Clock);
+export const IconReset = base(RotateCcw);
+export const IconPlay = base(Play);
+export const IconInbox = base(Inbox);
+export const IconMenu = base(Menu);
+
+const ICONS: Record<string, LucideIcon> = {
+  calendar: CalendarDays,
+  doc: FileText,
+  chat: MessageSquare,
+  mic: Mic,
+  pin: MapPin,
+  wallet: Wallet,
+  check: Check,
+  spark: Network,
+  alert: TriangleAlert,
+  user: User,
+  "user-plus": UserPlus,
+  team: Users,
+  briefcase: Briefcase,
+  shield: Shield,
+  book: BookOpen,
+  chart: ChartColumn,
+  list: List,
+  settings: Settings,
+  terminal: SquareTerminal,
+  code: Code,
+  swap: ArrowLeftRight,
+  exit: LogOut,
+  more: Ellipsis,
+  arrow: ArrowRight,
+  clock: Clock,
+  flow: GitBranch,
+  lock: Lock,
+  phone: Phone,
+  eye: Eye,
+  inbox: Inbox,
+  menu: Menu,
+  navigation: Navigation,
+  bell: Bell,
+  sun: Sun,
+  home: House,
+  moon: Moon,
+};
+
+export function Icon({ name, className, ...p }: { name: string } & LucideProps) {
+  const I = ICONS[name] ?? Ellipsis;
+  return <I aria-hidden strokeWidth={1.5} className={className ?? "h-4 w-4 shrink-0"} {...p} />;
 }
-
-export const IconUser = (p: SVGProps<SVGSVGElement>) => (
-  <Svg {...p}>
-    <circle cx="12" cy="8" r="4" />
-    <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
-  </Svg>
-);
-export const IconTeam = (p: SVGProps<SVGSVGElement>) => (
-  <Svg {...p}>
-    <circle cx="9" cy="8" r="3.5" />
-    <path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5" />
-    <path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.5 2.3 3.5 5.2" />
-  </Svg>
-);
-export const IconBriefcase = (p: SVGProps<SVGSVGElement>) => (
-  <Svg {...p}>
-    <rect x="3" y="7" width="18" height="13" rx="2" />
-    <path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" />
-  </Svg>
-);
-export const IconShield = (p: SVGProps<SVGSVGElement>) => (
-  <Svg {...p}>
-    <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
-    <path d="M9 12l2 2 4-4" />
-  </Svg>
-);
-export const IconBell = (p: SVGProps<SVGSVGElement>) => (
-  <Svg {...p}>
-    <path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" />
-    <path d="M10.3 20a2 2 0 0 0 3.4 0" />
-  </Svg>
-);
-export const IconChevron = (p: SVGProps<SVGSVGElement>) => (
-  <Svg {...p}>
-    <path d="M6 9l6 6 6-6" />
-  </Svg>
-);
-export const IconCheck = (p: SVGProps<SVGSVGElement>) => (
-  <Svg {...p}>
-    <path d="M5 12l5 5 9-10" />
-  </Svg>
-);
-export const IconX = (p: SVGProps<SVGSVGElement>) => (
-  <Svg {...p}>
-    <path d="M6 6l12 12M18 6L6 18" />
-  </Svg>
-);
-export const IconSpark = (p: SVGProps<SVGSVGElement>) => (
-  <Svg {...p}>
-    <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" />
-  </Svg>
-);
-export const IconClock = (p: SVGProps<SVGSVGElement>) => (
-  <Svg {...p}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 7v5l3 2" />
-  </Svg>
-);
-export const IconReset = (p: SVGProps<SVGSVGElement>) => (
-  <Svg {...p}>
-    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-    <path d="M3 3v5h5" />
-  </Svg>
-);
-export const IconPlay = (p: SVGProps<SVGSVGElement>) => (
-  <Svg {...p}>
-    <path d="M7 4l13 8-13 8z" />
-  </Svg>
-);
-export const IconInbox = (p: SVGProps<SVGSVGElement>) => (
-  <Svg {...p}>
-    <path d="M3 13l3-8h12l3 8v6H3z" />
-    <path d="M3 13h5l1 3h6l1-3h5" />
-  </Svg>
-);
-export const IconMenu = (p: SVGProps<SVGSVGElement>) => (
-  <Svg {...p}>
-    <path d="M4 7h16M4 12h16M4 17h16" />
-  </Svg>
-);

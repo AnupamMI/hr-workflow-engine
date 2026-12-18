@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useState } from "react";
 import { addDays, availableBalances, completeTask, dateOf, queueFor, requestsFor, tasksFor, teamCalendar, type LeaveType } from "@/lib/engine";
 import { DOCUMENT_LABELS, LEAVE_TYPE_LABELS, dateRange, dateTime, shortDate } from "@/lib/format";
@@ -9,9 +9,15 @@ import { AssignedList } from "../AssignedList";
 import { RequestList } from "../RequestList";
 import { SERIES, ThinSplit } from "../charts";
 import { DocumentDialog } from "../documents/Letter";
+import { WhyButton } from "../WhyTrace";
+import { balanceTrace } from "@/lib/why/trace";
 import { HoverPop, PopRow } from "../motion";
 import { toast } from "../Toaster";
-import { Badge, Button, ButtonLink, Card, EmptyState, PageHeader } from "../ui";
+import { Badge, Button, Card, EmptyState, More, PageHeader, cx } from "../ui";
+import { openAssistant } from "../bot/HelpBot";
+import { Icon } from "../icons";
+import { FadeIn } from "../motion";
+import { AcknowledgeCard } from "../compliance/CompliancePage";
 
 export function EmployeeDashboard() {
   const { state, me, ctx } = useCurrent();
@@ -36,6 +42,32 @@ export function EmployeeDashboard() {
     toast({ tone: "success", title: "Task done", body: title });
   };
 
+  const tasksCard = (
+          <Card title={`My tasks${openTasks.length ? ` (${openTasks.length} open)` : ""}`}>
+      {tasks.length === 0 ? (
+        <EmptyState action={{ href: "/employee/document", label: "Get a document" }}>No tasks. Courses to complete or a laptop to return show up here.</EmptyState>
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {tasks.map((t) => (
+            <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+              <div>
+                <p className={t.status === "done" ? "text-sm text-slate-400 line-through" : "text-sm text-slate-800"}>{t.title}</p>
+                <p className="text-xs text-slate-500">
+                  {t.status === "done" ? `Done ${dateTime(t.doneAt!)}` : t.dueDate ? `Due ${shortDate(t.dueDate)}` : "Due: Not specified"} · from {t.requestId || "HR"}
+                </p>
+              </div>
+              {t.status === "open" && (
+                <Button size="sm" variant="secondary" onClick={() => markDone(t.id, t.title)}>
+                  Mark done
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+
   return (
     <>
       <PageHeader
@@ -47,22 +79,14 @@ export function EmployeeDashboard() {
             {me.status === "notice" && me.lastDay && <> · <Badge tone="amber">Last day {shortDate(me.lastDay)}</Badge></>}
           </>
         }
-        actions={
-          <>
-            <ButtonLink href="/employee/leave">Apply leave</ButtonLink>
-            <ButtonLink href="/employee/document" variant="secondary">Get a document</ButtonLink>
-            <ButtonLink href="/employee/ask" variant="secondary">Ask HR</ButtonLink>
-          </>
-        }
       />
 
-      {waitingForMe.length > 0 && (
-        <Card title={`Waiting for you · ${waitingForMe.length}`} className="mb-6 ring-2 ring-amber-200">
-          <p className="mb-2 text-sm text-slate-600">You own the current step of these. Open one to approve or reject it.</p>
-          <AssignedList state={state} requests={waitingForMe} empty="" />
-        </Card>
-      )}
-
+      <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500" data-testid="why-balances">
+        Why these numbers?
+        {(Object.keys(LEAVE_TYPE_LABELS) as LeaveType[]).map((t) => (
+          <WhyButton key={t} label={LEAVE_TYPE_LABELS[t]} trace={() => balanceTrace(state, me.id, t)} testId={`why-balance-${t}`} />
+        ))}
+      </div>
       <div className="mb-6 grid grid-cols-3 gap-3 sm:gap-4">
         {(Object.keys(LEAVE_TYPE_LABELS) as LeaveType[]).map((t) => {
           const pending = balances[t] - available[t];
@@ -81,17 +105,17 @@ export function EmployeeDashboard() {
                   <PopRow k="Policy limit">{state.policy.annualEntitlement[t]} days / year</PopRow>
                 </>
               }
-              className="glass-card lift p-3 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:p-4"
+              className="glass-card lift p-4 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:p-6"
             >
               <p className="text-xs font-medium text-slate-500 sm:text-sm">{LEAVE_TYPE_LABELS[t]} leave</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 sm:text-3xl">
+              <p className="mt-2 text-3xl font-semibold tracking-[-0.03em] tabular-nums text-slate-900 sm:text-5xl">
                 {available[t]}
                 <span className="ml-1 text-sm font-normal text-slate-400">/ {limit}</span>
               </p>
               <ThinSplit
                 label={`${LEAVE_TYPE_LABELS[t]} leave`}
                 parts={[
-                  { label: "Available", value: available[t], color: SERIES.blue },
+                  { label: "Available", value: available[t], color: SERIES.violet },
                   { label: "Pending", value: pending, color: SERIES.yellow },
                   { label: "Used", value: used, color: SERIES.gray },
                 ]}
@@ -104,38 +128,28 @@ export function EmployeeDashboard() {
         })}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
+      <QuickActions />
+
+      <AcknowledgeCard />
+
+      {waitingForMe.length > 0 && (
+        <Card title={`Waiting for you · ${waitingForMe.length}`} className="mb-6 !border-indigo-500/40">
+          <p className="mb-2 text-sm text-slate-600">You own the current step of these. Open one to approve or reject it.</p>
+          <AssignedList state={state} requests={waitingForMe} empty="" />
+        </Card>
+      )}
+
+      <div className="grid gap-4">
           <Card title="My requests" action={<span className="text-xs text-slate-500">{requests.length} total</span>}>
-            <RequestList state={state} requests={requests.slice(0, 10)} empty="Nothing yet. Apply for leave or request a document to see the engine at work." />
+            <RequestList state={state} requests={requests.slice(0, 10)} empty="Nothing yet. Your requests and their outcomes appear here." emptyAction={{ href: "/employee/leave", label: "Apply for leave" }} />
           </Card>
 
-          <Card title={`My tasks${openTasks.length ? ` (${openTasks.length} open)` : ""}`}>
-            {tasks.length === 0 ? (
-              <EmptyState>No tasks. Workflows add tasks here, like courses to complete or a laptop to return.</EmptyState>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {tasks.map((t) => (
-                  <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                    <div>
-                      <p className={t.status === "done" ? "text-sm text-slate-400 line-through" : "text-sm text-slate-800"}>{t.title}</p>
-                      <p className="text-xs text-slate-500">
-                        {t.status === "done" ? `Done ${dateTime(t.doneAt!)}` : `Due ${shortDate(t.dueDate)}`} · from {t.requestId}
-                      </p>
-                    </div>
-                    {t.status === "open" && (
-                      <Button size="sm" variant="secondary" onClick={() => markDone(t.id, t.title)}>
-                        Mark done
-                      </Button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        </div>
+        {openTasks.length > 0 && tasksCard}
+      </div>
 
-        <div className="space-y-4">
+      <More label="More: tasks, team leave, holidays and documents">
+        <div className="grid gap-4 md:grid-cols-2">
+          {openTasks.length === 0 && tasksCard}
           <Card title="Team leave · next 30 days">
             {teamOff.length === 0 ? (
               <p className="text-sm text-slate-500">Nobody in {dept?.name} is off.</p>
@@ -178,9 +192,9 @@ export function EmployeeDashboard() {
                       <button
                         type="button"
                         onClick={() => setOpenDoc(d.id)}
-                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-slate-900/5 focus-visible:outline-2 focus-visible:outline-indigo-500"
                       >
-                        <span aria-hidden>📄</span>
+                        <Icon name="doc" className="h-4 w-4 text-slate-500" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-slate-800">{d.title || DOCUMENT_LABELS[d.documentType]}</span>
                           <span className="block font-mono text-[11px] text-slate-500">{d.refNo}</span>
@@ -192,9 +206,54 @@ export function EmployeeDashboard() {
               </ul>
             )}
           </Card>
-          <DocumentDialog state={state} doc={docs.find((d) => d.id === openDoc) ?? null} onClose={() => setOpenDoc(null)} />
         </div>
-      </div>
+      </More>
+      <DocumentDialog state={state} doc={docs.find((d) => d.id === openDoc) ?? null} onClose={() => setOpenDoc(null)} />
     </>
+  );
+}
+
+const QUICK = [
+  { href: "/employee/leave", label: "Apply leave", hint: "Verdict in seconds", icon: "calendar" },
+  { href: "/employee/document", label: "Get a document", hint: "Letters in one click", icon: "doc" },
+  { href: "/attendance", label: "Check in", hint: "At your site", icon: "pin" },
+  { href: "/pay", label: "My pay", hint: "With “Why?”", icon: "wallet" },
+];
+
+/** Big buttons for the things employees do most, plus the assistant (chat or voice). */
+function QuickActions() {
+  return (
+    <section aria-label="Quick actions" className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="quick-actions">
+      {QUICK.map((q, i) => (
+        <FadeIn key={q.href} i={i}>
+          <Link href={q.href} className="glass-card lift group flex h-full flex-col gap-2 p-4 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+            <span className={cx("grid h-10 w-10 place-items-center rounded-xl", i === 0 ? "bg-accent" : "bg-slate-900/[0.05] text-slate-700")}>
+              <Icon name={q.icon} className="h-5 w-5" />
+            </span>
+            <span className="text-sm font-semibold text-slate-900">{q.label}</span>
+            <span className="text-xs text-slate-500">{q.hint}</span>
+          </Link>
+        </FadeIn>
+      ))}
+      <FadeIn i={QUICK.length} className="col-span-2 sm:col-span-1">
+        <button
+          type="button"
+          onClick={openAssistant}
+          className="glass-card lift group flex h-full w-full flex-col gap-2 p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+          data-testid="open-assistant"
+        >
+          <span className="flex gap-1.5">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-900/[0.05] text-slate-700">
+              <Icon name="chat" className="h-5 w-5" />
+            </span>
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-900/[0.05] text-slate-700">
+              <Icon name="mic" className="h-5 w-5" />
+            </span>
+          </span>
+          <span className="text-sm font-semibold text-slate-900">Ask the assistant</span>
+          <span className="text-xs text-slate-500">Type or talk · answers about your own data</span>
+        </button>
+      </FadeIn>
+    </section>
   );
 }

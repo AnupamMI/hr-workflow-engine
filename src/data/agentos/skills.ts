@@ -1,0 +1,43 @@
+// SYNTHETIC skills for the demo's made-up employees, and what each department needs. Not real data.
+export const EMPLOYEE_SKILLS: Record<string, string[]> = {
+  e01: ["engineering leadership", "system design", "hiring", "budgeting"],
+  e02: ["people management", "react", "typescript", "system design"],
+  e03: ["typescript", "react", "node.js", "postgres"],
+  e04: ["typescript", "react", "testing"],
+  e05: ["node.js", "postgres", "docker"],
+  e06: ["category management", "negotiation", "forecasting", "people management"],
+  e07: ["category management", "excel", "negotiation"],
+  e08: ["excel", "catalog operations"],
+  e09: ["sales", "crm"],
+  e10: ["sales", "crm", "negotiation"],
+  e11: ["engineering leadership", "system design", "kubernetes", "budgeting"],
+  e12: ["product discovery", "sql", "roadmapping"],
+  e13: ["java", "kubernetes", "system design", "postgres"],
+  e14: ["java", "react", "testing"],
+  e15: ["testing", "automation", "selenium"],
+  e16: ["customer success", "people management", "escalation handling"],
+  e17: ["customer success", "escalation handling", "sql"],
+  e18: ["support tooling", "communication"],
+  e19: ["support tooling", "communication"],
+  e20: ["onboarding", "training", "communication"],
+  e21: ["financial planning", "budgeting", "compliance"],
+  e22: ["financial planning", "excel", "compliance", "people management"],
+  e23: ["accounting", "excel", "gst"],
+  e24: ["payroll", "excel", "compliance"],
+  e25: ["financial modelling", "excel", "sql"],
+  e26: ["hr policy", "people management", "employee relations"],
+  e27: ["hr operations", "employee relations", "payroll"],
+  e28: ["recruiting", "employer branding"],
+  e29: ["hr operations", "compliance"],
+  e30: ["learning design", "training"],
+};
+
+/** Skills a department needs, and how many people should have each (≥ 2 avoids a single point of failure). */
+export const DEPARTMENT_NEEDS: Record<string, Array<{ skill: string; min: number }>> = {
+  "sd-eng": [{ skill: "typescript", min: 2 }, { skill: "postgres", min: 2 }, { skill: "kubernetes", min: 1 }, { skill: "testing", min: 2 }],
+  "sd-cat": [{ skill: "category management", min: 2 }, { skill: "forecasting", min: 2 }, { skill: "crm", min: 2 }],
+  "uc-prod": [{ skill: "java", min: 2 }, { skill: "kubernetes", min: 2 }, { skill: "sql", min: 1 }, { skill: "testing", min: 1 }],
+  "uc-cs": [{ skill: "customer success", min: 2 }, { skill: "sql", min: 2 }, { skill: "escalation handling", min: 2 }],
+  "st-fin": [{ skill: "payroll", min: 2 }, { skill: "gst", min: 1 }, { skill: "compliance", min: 2 }],
+  "st-hr": [{ skill: "hr policy", min: 1 }, { skill: "payroll", min: 2 }, { skill: "employee relations", min: 2 }],
+};

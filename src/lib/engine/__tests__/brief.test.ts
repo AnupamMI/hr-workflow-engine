@@ -201,5 +201,56 @@ describe("9–10. README and How it works share the diagram", () => {
     const readme = readFileSync("README.md", "utf8").replace(/\r\n/g, "\n");
     expect(readme).toContain("```mermaid\n" + WORKFLOW_MERMAID + "\n```");
     for (const row of STATE_TABLE) expect(readme).toContain(`| **${row.status}** |`);
+    expect(readme).toContain("## Request lifecycle (example: leave)\n\n```mermaid\n" + WORKFLOW_MERMAID + "\n```");
+  });
+
+  it("README and /how-it-works show the same AgentOS diagrams", async () => {
+    const { readFileSync } = await import("node:fs");
+    const D = await import("@/data/agentosDocs");
+    const readme = readFileSync("README.md", "utf8").replace(/\r\n/g, "\n");
+    const page = readFileSync("src/app/(site)/(docs)/how-it-works/page.tsx", "utf8") + readFileSync("src/components/AgentOSDocs.tsx", "utf8");
+    const diagrams = { OVERVIEW_MERMAID: "## Architecture", INCIDENT_MERMAID: "## Incident flow", HIRING_MERMAID: "### Hiring pipeline", ARCH_MERMAID: "### Architecture: three layers", ER_CORE_MERMAID: "### Data model", ER_AGENTS_MERMAID: "### Data model", ER_WORKFORCE_MERMAID: "### Data model" } as const;
+    for (const [name, heading] of Object.entries(diagrams)) {
+      const src = D[name as keyof typeof diagrams];
+      const fence = "```mermaid\n" + src + "\n```";
+      expect(readme, name).toContain(fence);
+      expect(readme.indexOf(heading), name).toBeLessThan(readme.indexOf(fence));
+      expect(page, name).toContain(`source={${name}}`);
+    }
+    // Architecture and incident flow come before Setup at the top of the README.
+    expect(readme.indexOf("## Incident flow")).toBeLessThan(readme.indexOf("## Setup"));
+  });
+
+  it("the architecture diagram's agent groups match the roster exactly", async () => {
+    const { AGENT_GROUPS, OVERVIEW_MERMAID } = await import("@/data/agentosDocs");
+    const { ROSTER } = await import("@/lib/agents/roster");
+    const grouped = AGENT_GROUPS.flatMap((g) => g.agents);
+    expect(new Set(grouped).size).toBe(grouped.length);
+    expect([...grouped].sort()).toEqual(ROSTER.map((a) => a.name).sort());
+    expect(grouped).toHaveLength(18);
+    expect(AGENT_GROUPS.map((g) => g.name)).toEqual(["Core", "People", "Talent", "System"]);
+    for (const n of grouped) expect(OVERVIEW_MERMAID).toContain(n);
+  });
+});
+
+describe("README and /how-it-works share the portal tables", () => {
+  it("the route map and visibility table in the README match src/data/portalDocs.ts", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { ROUTE_MAP, VISIBILITY } = await import("@/data/portalDocs");
+    const readme = readFileSync("README.md", "utf8");
+    for (const r of ROUTE_MAP) expect(readme).toContain(`| ${r.portal} | ${r.route} | ${r.what} |`);
+    for (const v of VISIBILITY) expect(readme).toContain(`| ${v.what} | ${v.cells.join(" | ")} |`);
+    expect(readFileSync("src/app/(site)/(docs)/how-it-works/page.tsx", "utf8")).toContain("<PortalDocs />");
+  });
+  it("every portal route in the map exists", async () => {
+    const { existsSync } = await import("node:fs");
+    const { ROUTE_MAP } = await import("@/data/portalDocs");
+    for (const r of ROUTE_MAP.filter((x) => x.portal !== "Public")) {
+      const base = /`(\/app\/[a-z]+)/.exec(r.route)![1]!;
+      for (const [, path] of r.route.matchAll(/`([^`]+)`/g)) {
+        const full = path!.startsWith("/app/") ? path! : base + path!;
+        expect(existsSync(`src/app${full}/page.tsx`), full).toBe(true);
+      }
+    }
   });
 });

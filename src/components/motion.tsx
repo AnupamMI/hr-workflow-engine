@@ -5,7 +5,7 @@ import { AnimatePresence, MotionConfig, motion, type HTMLMotionProps } from "mot
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cx } from "./ui";
 
-export const spring = { type: "spring" as const, stiffness: 420, damping: 30, mass: 0.7 };
+export const spring = { duration: 0.4, ease: "easeOut" as const };
 
 export function MotionRoot({ children }: { children: ReactNode }) {
   return <MotionConfig reducedMotion="user">{children}</MotionConfig>;

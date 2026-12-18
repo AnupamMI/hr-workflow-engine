@@ -14,15 +14,15 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
   const btn = { padding: "10px 16px", borderRadius: 8, fontSize: 15, fontWeight: 600, cursor: "pointer", margin: 4 } as const;
   return (
     <html lang="en">
-      <body style={{ fontFamily: "system-ui, sans-serif", background: "#f8fafc", color: "#0f172a", display: "grid", placeItems: "center", minHeight: "100vh", margin: 0 }}>
-        <title>Something went wrong · No-touch HR</title>
+      <body style={{ fontFamily: "system-ui, sans-serif", background: "#0A0A0B", color: "#F5F5F4", display: "grid", placeItems: "center", minHeight: "100vh", margin: 0 }}>
+        <title>Something went wrong · Pravah</title>
         <main role="alert" style={{ maxWidth: 420, padding: 24, textAlign: "center" }}>
           <h1 style={{ fontSize: 22 }}>Something went wrong</h1>
-          <p style={{ color: "#475569" }}>The app could not start. Try again, or reset the demo data stored in this browser.</p>
-          <button type="button" onClick={() => retry()} style={{ ...btn, background: "#4f46e5", color: "white", border: 0 }}>
+          <p style={{ color: "#A1A1AA" }}>The app could not start. Try again, or reset the demo data stored in this browser.</p>
+          <button type="button" onClick={() => retry()} style={{ ...btn, background: "#C8A96A", color: "#0A0A0B", border: 0 }}>
             Try again
           </button>
-          <button type="button" onClick={reset} style={{ ...btn, background: "white", color: "#be123c", border: "1px solid #fda4af" }}>
+          <button type="button" onClick={reset} style={{ ...btn, background: "transparent", color: "#D48C8C", border: "1px solid rgba(255,255,255,0.14)" }}>
             Reset demo data
           </button>
         </main>

@@ -4,11 +4,12 @@ import { useRef, useState } from "react";
 import { DOCUMENT_TYPES, PLACEHOLDERS, previewLetter, resetTemplate, templateFor, updateTemplate, type AppState, type DocumentType } from "@/lib/engine";
 import { DOCUMENT_LABELS, dateTime } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
-import { dispatch, nowISO, setSession } from "@/lib/store/store";
+import { dispatch, nowISO } from "@/lib/store/store";
 import { confirmAction } from "../ConfirmDialog";
 import { LetterPreview } from "../documents/Letter";
 import { toast } from "../Toaster";
 import { Button, Card, EmptyState, Field, PageHeader, SimulatedTag, cx, inputClass } from "../ui";
+import { SwitchPortal } from "@/components/portal/SwitchPortal";
 
 export function TemplateEditor() {
   const { state, session } = useCurrent();
@@ -17,9 +18,7 @@ export function TemplateEditor() {
     return (
       <EmptyState>
         Templates are for Admin.{" "}
-        <button type="button" className="text-indigo-700 underline" onClick={() => setSession({ role: "admin" })}>
-          Switch to Admin
-        </button>
+        <SwitchPortal portal="admin" to="/admin/templates" />
       </EmptyState>
     );
   }

@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "./icons";
 import { useEffect, useState } from "react";
 import { diffMs, formatDuration, type HRRequest } from "@/lib/engine";
 import { nowISO } from "@/lib/store/store";
@@ -25,7 +26,7 @@ export function SlaTimer({ request: r }: { request: HRRequest }) {
   const left = diffMs(nowISO(), r.slaDueAt);
   return (
     <Badge tone={left < 0 ? "red" : left < 4 * 3_600_000 ? "amber" : "neutral"}>
-      <span aria-hidden>⏱</span> {slaLabel(r.slaDueAt)}
+      <Icon name="clock" className="h-3 w-3" /> {slaLabel(r.slaDueAt)}
     </Badge>
   );
 }

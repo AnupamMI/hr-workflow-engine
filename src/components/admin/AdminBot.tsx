@@ -1,12 +1,14 @@
 "use client";
+import { Icon } from "../icons";
 import { useState } from "react";
 import { computeBotMetrics, formatDuration, removeSensitiveTopic, saveSensitiveTopic, updateFaq, type FaqEntry, type SensitiveTopic } from "@/lib/engine";
 import { useCurrent } from "@/lib/store/hooks";
-import { dispatch, setSession } from "@/lib/store/store";
+import { dispatch } from "@/lib/store/store";
 import { confirmAction } from "../ConfirmDialog";
 import { faqFormSchema, topicFormSchema, validate, type FieldErrors } from "@/lib/validation";
 import { toast } from "../Toaster";
 import { Badge, Button, Card, EmptyState, Field, PageHeader, SimulatedTag, cx, fieldA11y, inputClass, invalidClass } from "../ui";
+import { SwitchPortal } from "@/components/portal/SwitchPortal";
 
 export function AdminBot() {
   const { state, session } = useCurrent();
@@ -16,9 +18,7 @@ export function AdminBot() {
         <PageHeader title="Help bot settings" />
         <EmptyState>
           This page is for Admin.{" "}
-          <button type="button" className="text-indigo-700 underline" onClick={() => setSession({ role: "admin" })}>
-            Switch to Admin
-          </button>
+          <SwitchPortal portal="admin" to="/admin/bot" />
         </EmptyState>
       </>
     );
@@ -196,7 +196,7 @@ function TopicEditor({ topic }: { topic: SensitiveTopic }) {
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm hover:bg-slate-50">
         <span className="flex flex-wrap items-center gap-2">
           <span className="font-medium text-slate-900">{isNew ? "+ Add a topic" : topic.label}</span>
-          {topic.confidential && <Badge tone="violet">🔒 Confidential</Badge>}
+          {topic.confidential && <Badge tone="neutral"><Icon name="lock" className="h-3 w-3" /> Confidential</Badge>}
           {!isNew && <span className="text-xs text-slate-500">{topic.keywords.length} keywords</span>}
         </span>
         <span aria-hidden className="text-slate-400">{open ? "▴" : "▾"}</span>
