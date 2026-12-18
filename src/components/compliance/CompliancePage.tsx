@@ -162,12 +162,12 @@ export function AcknowledgeCard() {
   const v = activeVersion(state);
   if (state.compliance.acks.some((a) => a.employeeId === me.id && a.version === v.id)) return null;
   return (
-    <Card title={`Please acknowledge HR policy ${v.id}`} className="mb-6 ring-2 ring-indigo-200">
+    <Card title={`Please acknowledge HR policy ${v.id}`} className="mb-6">
       <p className="mb-2 text-sm text-slate-700">
         Confirm you have read the current policy (leave limits, notice, documents).
       </p>
       <details className="mb-3 text-sm text-slate-700">
-        <summary className="cursor-pointer font-medium text-indigo-700">Read the main terms</summary>
+        <summary className="cursor-pointer font-medium text-slate-800">Read the main terms</summary>
         <ul className="mt-2 list-disc space-y-0.5 pl-5" data-testid="policy-terms">
           {POLICY_FIELDS.slice(0, 5).map((f) => {
             const value = getPath(v.rules, f.path);
@@ -181,6 +181,7 @@ export function AcknowledgeCard() {
       </details>
       <Button
         size="sm"
+        variant="secondary"
         onClick={() => {
           try {
             dispatch((s) => acknowledgePolicy(s, ctx()));

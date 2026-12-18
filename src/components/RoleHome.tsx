@@ -12,7 +12,7 @@ import { BarList, Donut, Meter, SERIES, SplitBars } from "./charts";
 import { HoverPop } from "./motion";
 import { CallLink } from "./CallNow";
 import { DecisionPanel } from "./workflow";
-import { Badge, ButtonLink, Card, EmptyState, PageHeader, StatusBadge, cx } from "./ui";
+import { Badge, ButtonLink, Card, EmptyState, More, PageHeader, StatusBadge, cx } from "./ui";
 import { Icon } from "./icons";
 import { FadeIn } from "./motion";
 import { ReviewQueue, reviewQueueOf } from "./office/Office";
@@ -121,21 +121,24 @@ function ManagerHome() {
   return (
     <>
       <PageHeader title="Approvals" subtitle={actor.name} help="Only the requests the rules could not decide alone. Each one shows why it needs you. Rejecting needs a comment." />
-      <Card title={`Waiting for you · ${mine.length}`} className="mb-4">
+      <Card title="Waiting for you" action={<span className={cx("text-sm tabular-nums", mine.length ? "text-accent" : "text-slate-500")}>{mine.length}</span>} className="mb-4">
         <TaskList state={state} requests={mine} empty="Nothing waiting for you. Everything your team asked for was decided by the rules." emptyAction={{ href: "/brief", label: "Read the Monday brief" }} />
       </Card>
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4">
         <Card title={`Monday brief · week of ${shortDate(brief.weekOf)}`} action={<ButtonLink href="/brief" size="sm" variant="secondary">Open the brief</ButtonLink>}>
-          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5" data-testid="brief-summary">
+          <ul className="grid grid-cols-3 gap-4 sm:grid-cols-5" data-testid="brief-summary">
             {briefCounts.map((c) => (
-              <li key={c.label} className="rounded-xl bg-white/60 p-2 text-center ring-1 ring-slate-900/5">
-                <p className="text-xl font-semibold tabular-nums text-slate-900">{c.n}</p>
-                <p className="text-[11px] leading-tight text-slate-500">{c.label}</p>
+              <li key={c.label} className="py-1">
+                <p className={cx("text-4xl font-semibold tracking-[-0.03em] tabular-nums", c.n ? "text-slate-900" : "text-slate-400")}>{c.n}</p>
+                <p className="mt-1 text-xs text-slate-500">{c.label}</p>
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-slate-500">Built from rules over your team&apos;s records; every suggestion shows why it appeared.</p>
+          <p className="mt-4 text-xs text-slate-500">Built from rules over your team&apos;s records; every suggestion shows why it appeared.</p>
         </Card>
+      </div>
+      <More label="More: team calendar and recent requests">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Team calendar · next 30 days">
           {off.length === 0 ? (
             <EmptyState action={{ href: "/attendance", label: "See attendance" }}>Nobody in your team is off in the next 30 days.</EmptyState>
@@ -155,8 +158,6 @@ function ManagerHome() {
             </ul>
           )}
         </Card>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Decided by you">
           <RequestList state={state} requests={decided} showEmployee empty="No decisions yet." />
         </Card>
@@ -164,6 +165,7 @@ function ManagerHome() {
           <RequestList state={state} requests={team} showEmployee empty="No requests from your team yet." emptyAction={{ href: "/requests", label: "See team requests" }} />
         </Card>
       </div>
+      </More>
     </>
   );
 }
@@ -195,7 +197,7 @@ function HRHome() {
                 <span className="grid h-8 w-8 place-items-center rounded-lg bg-slate-900/[0.05] text-slate-700">
                   <Icon name={t.icon} className="h-4 w-4" />
                 </span>
-                <span className={cx("text-xl font-semibold tabular-nums", t.value ? "text-slate-900" : "text-slate-400")}>{t.value}</span>
+                <span className={cx("text-3xl font-semibold tracking-[-0.03em] tabular-nums", t.value ? "text-slate-900" : "text-slate-400")}>{t.value}</span>
               </span>
               <span className="text-sm font-semibold text-slate-900">{t.label}</span>
               <span className="text-xs text-slate-500">{t.hint}</span>
@@ -203,15 +205,17 @@ function HRHome() {
           </FadeIn>
         ))}
       </section>
-      <Card title={`Assigned to you · ${mine.length}`} className="mb-4">
+      <Card title="Assigned to you" action={<span className={cx("text-sm tabular-nums", mine.length ? "text-accent" : "text-slate-500")}>{mine.length}</span>} className="mb-4">
         <TaskList state={state} requests={mine} empty="Nothing assigned to you right now." emptyAction={{ href: "/office", label: "Check review cards" }} />
       </Card>
       <div className="mb-4">
         <ReviewQueue queue={reviews} role="hr" />
       </div>
-      <Card title={`Everything waiting on a person · ${waiting.length}`}>
-        <TaskList state={state} requests={waiting.filter((r) => r.assignee?.id !== actor.id)} empty="Nothing else is waiting." />
-      </Card>
+      <More label={`More: everything else waiting on a person (${waiting.filter((r) => r.assignee?.id !== actor.id).length})`}>
+        <Card title="Everything waiting on a person">
+          <TaskList state={state} requests={waiting.filter((r) => r.assignee?.id !== actor.id)} empty="Nothing else is waiting." />
+        </Card>
+      </More>
     </>
   );
 }
@@ -254,7 +258,7 @@ function AdminHome() {
             className="glass-card lift p-4 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
             <p className="text-sm text-slate-500">{t.label}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{t.value}</p>
+            <p className={cx("mt-2 text-4xl font-semibold tracking-[-0.03em] tabular-nums", t.label === "No-touch rate" ? "text-accent" : "text-slate-900")}>{t.value}</p>
             {t.meter ? <Meter value={t.meter.v} max={t.meter.max} color={t.meter.color} label={t.detail} /> : null}
             <p className="mt-1.5 text-xs tabular-nums text-slate-500">{t.detail}</p>
           </HoverPop>
@@ -266,7 +270,8 @@ function AdminHome() {
         <WhyButton label="No-touch rate" trace={() => metricTrace(state, "no_touch")} testId="why-no-touch" />
         <WhyButton label="Exception rate" trace={() => metricTrace(state, "exception")} testId="why-exception" />
       </div>
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <More label="More: status, exceptions and automation">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Where requests stand">
           <Donut parts={statusParts} title="Requests by status" centerLabel="requests" />
         </Card>
@@ -316,6 +321,7 @@ function AdminHome() {
           </div>
         </Card>
       </div>
+      </More>
     </>
   );
 }

@@ -13,7 +13,7 @@ export function WhyButton({ trace, label = "Why?", className, testId }: { trace:
   const [t, setT] = useState<Trace | null>(null);
   return (
     <>
-      <button type="button" className={cx("text-xs font-medium text-indigo-700 underline decoration-dotted underline-offset-2 hover:text-indigo-900", className)} onClick={() => setT(trace())} data-testid={testId}>
+      <button type="button" className={cx("text-xs font-medium text-slate-600 underline decoration-dotted underline-offset-2 transition-colors duration-200 hover:text-slate-900", className)} onClick={() => setT(trace())} data-testid={testId}>
         {label}
       </button>
       {t && (

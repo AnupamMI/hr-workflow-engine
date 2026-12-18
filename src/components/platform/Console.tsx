@@ -135,7 +135,7 @@ export function PlatformConsole() {
                       <span>
                         {a.label} <span className="text-xs text-slate-500">· {a.owner}</span>
                       </span>
-                      <Badge tone={on ? "green" : "amber"}>{on ? "on" : "off → person"}</Badge>
+                      <Badge tone={on ? "neutral" : "amber"}>{on ? "on" : "off → person"}</Badge>
                     </li>
                   );
                 })}

@@ -180,3 +180,21 @@ export const invalidClass = "ring-1 ring-rose-500 focus:ring-rose-500";
 
 export const inputClass =
   "block w-full rounded-lg border-0 bg-slate-50 px-3 py-2 text-sm text-slate-900 ring-1 ring-inset ring-slate-900/10 placeholder:text-slate-400 transition-shadow duration-200 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-indigo-500";
+
+/** Secondary information, collapsed by default so each screen leads with one thing. */
+export function More({ children, label = "More", className }: { children: ReactNode; label?: string; className?: string }) {
+  return (
+    <details className={cx("group mt-8", className)} data-testid="more">
+      <summary className="flex w-fit cursor-pointer select-none list-none items-center gap-2 rounded-full px-1 py-1 text-sm text-slate-500 transition-colors duration-200 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-500 [&::-webkit-details-marker]:hidden">
+        <span aria-hidden className="grid h-5 w-5 place-items-center rounded-full ring-1 ring-inset ring-slate-900/15 transition-transform duration-300 group-open:rotate-45">
+          <svg viewBox="0 0 12 12" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+            <path d="M6 2v8M2 6h8" />
+          </svg>
+        </span>
+        <span className="group-open:hidden">{label}</span>
+        <span className="hidden group-open:inline">Less</span>
+      </summary>
+      <div className="page-in mt-4">{children}</div>
+    </details>
+  );
+}
