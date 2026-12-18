@@ -1,6 +1,63 @@
 // AgentOS documentation content, shared by /how-it-works and /about (the README mirrors it).
 // Every feature carries a status: Built (in this demo, tested), Designed (specified, not built), Roadmap (later).
 
+/** The 18 agents in four groups, for the top-level architecture diagram (a test checks it matches the roster). */
+export const AGENT_GROUPS: Array<{ id: string; name: string; what: string; agents: string[] }> = [
+  { id: "GC", name: "Core", what: "route · run · rule", agents: ["Chief", "Workflow", "Policy"] },
+  { id: "GP", name: "People", what: "employee-facing", agents: ["Helpdesk", "Pulse", "Meetings", "Org", "Performance"] },
+  { id: "GT", name: "Talent", what: "hire → onboard → grow", agents: ["Recruiter", "Scheduler", "Interviewer", "Identity check", "Verifier", "Onboarding", "Learning"] },
+  { id: "GS", name: "System", what: "watch · report · feeds", agents: ["Auditor", "Analyst", "Ops liaison"] },
+];
+
+const groupNode = (g: (typeof AGENT_GROUPS)[number]) => `    ${g.id}["${g.name} · ${g.agents.length}<br/>${g.agents.join(" · ")}"]`;
+
+/** Top of the README and /how-it-works: core → agents → Agent Office, with connectors and the API at the side. */
+export const OVERVIEW_MERMAID = `flowchart LR
+  API["REST API<br/>x-api-key · Idempotency-Key"]
+  subgraph CORE["Core"]
+    direction TB
+    WF["Workflow engine<br/>statuses · SLAs · tasks"]
+    POL["Policy as software<br/>versions · golden tests · rollback"]
+    BOARD[("Event board<br/>hash-chained")]
+  end
+  subgraph AGENTS["18 agents · rule tables · least privilege"]
+    direction TB
+${AGENT_GROUPS.map(groupNode).join("\n")}
+  end
+  OFFICE["Agent Office<br/>feed · votes · review cards · replay"]
+  CONN["Connectors · SIMULATED<br/>HR system · payroll · IT · learning · email · calls"]
+  API --> WF
+  WF -- checks --> POL
+  WF -- events --> BOARD
+  BOARD --> AGENTS
+  AGENTS -- "permitted tools" --> WF
+  AGENTS --> OFFICE
+  WF <-.-> CONN`;
+
+/** How one incident moves from an event to the audit log. */
+export const INCIDENT_MERMAID = `flowchart TD
+  EV(["Event on the board<br/>engine · API · SIMULATED feed"]) --> CH["Chief routes it<br/>by event type"]
+  CH --> AG["Agents decide<br/>from their rule tables"]
+  AG --> RZ{"Red zone?<br/>termination · pay change<br/>harassment · legal"}
+  RZ -- "yes: no vote" --> CARD
+  RZ -- no --> NV{"2+ agents involved<br/>or a risk tag?"}
+  NV -- no --> ACT
+  NV -- yes --> V["Vote<br/>each agent: risk 0–1 + reason<br/>fixed weights"]
+  V --> T{"Tally"}
+  T -- "weighted risk below threshold (0.7)" --> SET["Agents settle"]
+  T -- "risk ≥ threshold<br/>or spread ≥ 0.6<br/>or fewer than 2 votes" --> CARD["Review card<br/>+ escalation call · SIMULATED"]
+  CARD --> HUM["A person decides"]
+  SET --> ACT["Actions<br/>through permitted tools only"]
+  HUM --> ACT
+  ACT --> LOG[("Audit log<br/>+ hash-chained board")]`;
+
+/** Hiring: what the agents produce, and who decides. */
+export const HIRING_MERMAID = `flowchart LR
+  EVD["Evidence<br/>interview answers<br/>(voice or text)"] --> RUB["Rubric<br/>0–4 per point<br/>with the quoted sentence"]
+  RUB --> VER["Verify<br/>claimed skills vs evidence<br/>mismatches flagged"]
+  VER --> REP["Report<br/>scores · evidence · flags"]
+  REP --> HR(["HR sign-off<br/>a person decides"])`;
+
 export const LAYERS = [
   {
     name: "1 · Experience",
@@ -53,17 +110,24 @@ export const ARCH_MERMAID = `flowchart TB
 
 export const ER_CORE_MERMAID = `erDiagram
   COMPANY ||--o{ DEPARTMENT : has
-  COMPANY ||--o{ POLICY_OVERRIDE : sets
-  DEPARTMENT ||--o{ EMPLOYEE : employs
+  COMPANY ||--o{ EMPLOYEE : employs
+  DEPARTMENT ||--o{ EMPLOYEE : "works in"
   EMPLOYEE ||--o{ EMPLOYEE : manages
   EMPLOYEE ||--o{ HR_REQUEST : submits
   EMPLOYEE ||--o{ POLICY_EXCEPTION : "may have"
-  HR_REQUEST ||--o{ TASK : "next step"
+  EMPLOYEE ||--o{ POLICY_ACK : acknowledges
+  HR_REQUEST ||--o{ TASK : creates
+  HR_REQUEST ||--o| ISSUED_DOCUMENT : issues
   HR_REQUEST }o--|| POLICY_VERSION : "checked under"
-  POLICY_VERSION ||--o{ POLICY_OVERRIDE : includes
   HR_REQUEST ||--o{ AUDIT_ENTRY : "logged in"
+  COMPANY ||--o{ COMPANY_OVERRIDE : sets
+  POLICY_VERSION ||--o{ COMPANY_OVERRIDE : includes
+  POLICY_VERSION ||--o{ POLICY_CLAUSE : includes
+  POLICY_VERSION ||--o{ PROCESS_SPEC : includes
+  POLICY_CLAUSE ||--o{ GAP_QUESTION : answers
   HR_REQUEST {
     string id
+    string type
     string status
     string policyVersion
   }
@@ -71,17 +135,26 @@ export const ER_CORE_MERMAID = `erDiagram
     string id
     json rules
     json overrides
+    json clauses
+    json processes
+  }
+  GAP_QUESTION {
+    string text "masked, who asked is not stored"
+    string resolvedBy
   }`;
 
 export const ER_AGENTS_MERMAID = `erDiagram
   HR_REQUEST ||--o{ AGENT_EVENT : raises
-  AGENT_EVENT }o--|| INCIDENT : "belongs to"
+  INCIDENT ||--|{ AGENT_EVENT : groups
+  INCIDENT ||--o{ AGENT_MESSAGE : threads
+  INCIDENT ||--o{ ACTION_RECORD : "tool calls"
   INCIDENT ||--o{ BALLOT : "may open"
   BALLOT ||--o{ VOTE : collects
-  INCIDENT ||--o{ ESCALATION_CARD : "may need"
-  EMPLOYEE ||--o{ ATTENDANCE : "checks in"
-  EMPLOYEE ||--o{ SHIFT_OFFER : receives
-  EMPLOYEE ||--o{ EXPENSE : claims
+  INCIDENT ||--o{ ARTIFACT : produces
+  INCIDENT ||--o{ FLAG : "may raise"
+  INCIDENT {
+    string incidentId "key only, no table"
+  }
   AGENT_EVENT {
     string idempotencyKey
     string prevHash
@@ -91,17 +164,41 @@ export const ER_AGENTS_MERMAID = `erDiagram
     string agentId
     number risk
     number weight
+  }
+  ARTIFACT {
+    string kind "escalation = review card"
+    string status
+  }`;
+
+export const ER_WORKFORCE_MERMAID = `erDiagram
+  EMPLOYEE ||--o{ ATTENDANCE : "checks in"
+  EMPLOYEE ||--o{ CORRECTION : requests
+  EMPLOYEE ||--o{ SHIFT_OFFER : receives
+  EMPLOYEE ||--o{ EXPENSE : claims
+  REDTEAM_RUN ||--|{ ATTACK_RESULT : records
+  ATTENDANCE {
+    number distanceM "rounded, never coordinates"
+    string status
+  }
+  ATTACK_RESULT {
+    string result "blocked, detected or failed"
+    string safeguard
   }`;
 
 export const SCHEMAS: Array<{ name: string; fields: string }> = [
-  { name: "HRRequest", fields: "id, type (leave | document | joiner | leaver | …), employeeId, status, payload, ruleCheck {decision, results[], policyVersion}, exceptionReasons, history, humanTouched" },
+  { name: "HRRequest", fields: "id, type (leave | document | joiner | mover | leaver | query), employeeId, status, payload, ruleCheck {decision, results[], policyVersion}, exceptionReasons, history, humanTouched" },
   { name: "AgentEvent", fields: "id, type, incidentId, idempotencyKey, actor, payload, policyVersion, ts, prevHash, hash" },
+  { name: "Incident", fields: "not a table: the incidentId shared by an incident's events, messages, actions, ballots, artifacts and flags" },
   { name: "AgentMessage", fields: "id, incidentId, from, to, type (inform | request | propose | vote | escalate), subject, hop" },
-  { name: "Ballot / Vote", fields: "riskTags, voters, votes {agentId, risk 0–1, weight, reason, evidence}, deadline, outcome (continue | escalate | person: split or no quorum)" },
-  { name: "PolicyVersion", fields: "id (v1, v2, …), rules, company overrides, note, by, at, golden {passed, total}, rollbackOf" },
+  { name: "ActionRecord / Flag", fields: "key (idempotency), agentId, tool, incidentId, eventId, policyVersion, ok, result; flags: kind (unauthorized_tool | message_limit | hop_limit | loop | duplicate_action | tool_error | anomaly)" },
+  { name: "Ballot / Vote", fields: "riskTags, voters, votes {agentId, risk 0–1, weight, reason, evidence}, deadline, score, threshold, outcome (autonomous | escalate | human: split or no quorum)" },
+  { name: "Artifact", fields: "id, kind (escalation = review card, interview scores, candidate report, brief, …), agentId, incidentId, status (draft | ready | approved | rejected | needs_info | human_review), data" },
+  { name: "PolicyVersion", fields: "id (v1, v2, …), rules, company overrides, clauses, processes, note, by, at, golden {passed, total}, rollbackOf" },
   { name: "PolicyException", fields: "employeeId, ruleId, from, until (≤ 90 days), approvedBy, revokedAt (reason kept out of the audit log)" },
-  { name: "Attendance / ShiftOffer / Expense", fields: "rounded distance to site (never coordinates), status; offer checks + overtime cost; expense checks + approval steps" },
-  { name: "AuditEntry", fields: "id, at, actor, action, detail (metadata only: no message text, reasons, ID numbers or phone numbers)" },
+  { name: "GapQuestion / PolicyClause", fields: "masked question text, source, resolvedBy (who asked is never stored); clause title, text, keywords, questionIds, approvedBy" },
+  { name: "RedTeamRun", fields: "id, at, trigger (nightly | on_demand), results per attack {result (blocked | detected | failed = got through), safeguard, evidence}; last 30 kept" },
+  { name: "Attendance / Correction / ShiftOffer / Expense", fields: "rounded distance to site (never coordinates), status; correction reason kept out of the audit log; offer checks + overtime cost; expense checks + approval steps" },
+  { name: "AuditEntry", fields: "id, at, actor, action, requestId, detail (metadata only: no message text, reasons, ID numbers or phone numbers)" },
 ];
 
 export const VOTING = [

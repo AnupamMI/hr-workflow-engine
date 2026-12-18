@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AgentOSHowItWorks } from "@/components/AgentOSDocs";
+import { INCIDENT_MERMAID, OVERVIEW_MERMAID } from "@/data/agentosDocs";
 import { MermaidDiagram } from "@/components/MermaidDiagram";
 import { Card, PageHeader } from "@/components/ui";
 import { REMINDER_RULES, SIMULATED, STATE_TABLE, WORKFLOW_MERMAID } from "@/data/howItWorks";
@@ -11,7 +12,15 @@ export default function Page() {
     <>
       <PageHeader title="How it works" subtitle="Who owns each step, and what each status means." />
       <div className="space-y-4">
-        <Card title="Workflow">
+        <Card title="Architecture">
+          <MermaidDiagram source={OVERVIEW_MERMAID} label="Architecture: the REST API calls the workflow engine; the engine checks policy as software and publishes events to the hash-chained event board; 18 agents in four groups (Core, People, Talent, System) read the board and act on the engine only through permitted tools; the Agent Office shows their work; connectors to the HR system, payroll, IT, learning, email and calls are SIMULATED." />
+        </Card>
+
+        <Card title="Incident flow">
+          <MermaidDiagram source={INCIDENT_MERMAID} label="Incident flow: an event reaches the board, the Chief routes it, agents decide from their rule tables. A red zone goes straight to a review card and a call, then a person decides, with no vote. Otherwise, if two or more agents are involved or a risk tag appears, they vote: below the threshold the agents settle; at or above it, a split of 0.6 or more, or fewer than 2 votes sends a review card and a SIMULATED call to a person. Actions then run through permitted tools and are written to the audit log and hash-chained board." />
+        </Card>
+
+        <Card title="Request lifecycle (example: leave)">
           <MermaidDiagram source={WORKFLOW_MERMAID} label="Leave workflow: Submitted, rules check, Pending Approval with the manager, Approved or Rejected, HR records it, Completed." />
         </Card>
 

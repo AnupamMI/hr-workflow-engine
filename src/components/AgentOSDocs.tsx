@@ -1,7 +1,7 @@
 // AgentOS documentation blocks for /how-it-works and /about. Content lives in data/agentosDocs.ts.
 import { MermaidDiagram } from "@/components/MermaidDiagram";
 import { Badge, Card } from "@/components/ui";
-import { ARCH_MERMAID, DESIGNED, ER_AGENTS_MERMAID, EXTRAS, ER_CORE_MERMAID, FEATURES, LAYERS, PROD_TABLE, RAILS, SCALE, SCHEMAS, VOTING, scaleAverage, type Status } from "@/data/agentosDocs";
+import { ARCH_MERMAID, DESIGNED, HIRING_MERMAID, ER_AGENTS_MERMAID, ER_WORKFORCE_MERMAID, EXTRAS, ER_CORE_MERMAID, FEATURES, LAYERS, PROD_TABLE, RAILS, SCALE, SCHEMAS, VOTING, scaleAverage, type Status } from "@/data/agentosDocs";
 
 const List = ({ items }: { items: string[] }) => (
   <ul className="list-disc space-y-1.5 pl-5 text-sm text-slate-700">
@@ -26,7 +26,7 @@ export function AgentOSHowItWorks() {
           </Card>
         ))}
       </div>
-      <Card title="Architecture">
+      <Card title="Architecture: three layers">
         <MermaidDiagram source={ARCH_MERMAID} label="Architecture: role pages, Help bot, Agent Office and REST API call the workflow engine; the engine checks policy rules, writes the audit log and publishes events to the hash-chained board; agents act through tools and vote; votes at or above the threshold go to a person; an optional LLM only phrases text." />
       </Card>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -37,6 +37,10 @@ export function AgentOSHowItWorks() {
           <List items={RAILS} />
         </Card>
       </div>
+      <Card title="Hiring pipeline">
+        <MermaidDiagram source={HIRING_MERMAID} label="Hiring pipeline: evidence from interview answers, scored on a visible 0 to 4 rubric with the quoted sentence, claimed skills verified against the evidence, a candidate report, then HR signs off." />
+        <p className="mt-2 text-sm text-slate-600">Face, expression, emotion, voice tone and accent are never used in any score. Communication is scored only when the job description lists it. The SIMULATED identity check needs consent and is never part of a score.</p>
+      </Card>
       <Card title="Self-running extras: how they work">
         <ul className="space-y-2 text-sm text-slate-700" data-testid="extras">
           {EXTRAS.map((x) => (
@@ -49,9 +53,10 @@ export function AgentOSHowItWorks() {
         </ul>
       </Card>
       <Card title="Data model">
-        <div className="grid gap-4 lg:grid-cols-2">
-          <MermaidDiagram source={ER_CORE_MERMAID} label="Requests and policy: companies have departments and policy overrides; departments employ employees, who have managers; employees submit requests and may have policy exceptions; each request has tasks, is checked under a policy version, and is logged in the audit log." />
-          <MermaidDiagram source={ER_AGENTS_MERMAID} label="Agents and workforce: a request raises agent events, which belong to an incident; an incident may open ballots with votes and may need an escalation card; employees check in, receive shift offers and claim expenses." />
+        <div className="space-y-6">
+          <MermaidDiagram source={ER_CORE_MERMAID} label="Requests and policy: companies have departments and employees and set overrides; employees have managers, submit requests, may have policy exceptions and acknowledge policy; each request creates tasks, may issue a document, is checked under a policy version and is logged in the audit log; a policy version includes company overrides, clauses and described processes; a clause answers masked gap questions." />
+          <MermaidDiagram source={ER_AGENTS_MERMAID} label="Agents: a request raises agent events; an incident id groups events, messages, tool-call records, ballots with votes, artifacts such as review cards, and flags; and flags." />
+          <MermaidDiagram source={ER_WORKFORCE_MERMAID} label="Workforce and red team: employees check in (rounded distance only, never coordinates), request attendance corrections, receive shift offers and claim expenses; a red-team run records one result per attack." />
         </div>
         <div className="-mx-4 mt-4 overflow-x-auto sm:mx-0">
           <table className="w-full min-w-[36rem] text-left text-sm">

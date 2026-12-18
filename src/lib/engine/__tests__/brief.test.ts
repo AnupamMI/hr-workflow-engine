@@ -201,5 +201,34 @@ describe("9–10. README and How it works share the diagram", () => {
     const readme = readFileSync("README.md", "utf8").replace(/\r\n/g, "\n");
     expect(readme).toContain("```mermaid\n" + WORKFLOW_MERMAID + "\n```");
     for (const row of STATE_TABLE) expect(readme).toContain(`| **${row.status}** |`);
+    expect(readme).toContain("## Request lifecycle (example: leave)\n\n```mermaid\n" + WORKFLOW_MERMAID + "\n```");
+  });
+
+  it("README and /how-it-works show the same AgentOS diagrams", async () => {
+    const { readFileSync } = await import("node:fs");
+    const D = await import("@/data/agentosDocs");
+    const readme = readFileSync("README.md", "utf8").replace(/\r\n/g, "\n");
+    const page = readFileSync("src/app/how-it-works/page.tsx", "utf8") + readFileSync("src/components/AgentOSDocs.tsx", "utf8");
+    const diagrams = { OVERVIEW_MERMAID: "## Architecture", INCIDENT_MERMAID: "## Incident flow", HIRING_MERMAID: "### Hiring pipeline", ARCH_MERMAID: "### Architecture: three layers", ER_CORE_MERMAID: "### Data model", ER_AGENTS_MERMAID: "### Data model", ER_WORKFORCE_MERMAID: "### Data model" } as const;
+    for (const [name, heading] of Object.entries(diagrams)) {
+      const src = D[name as keyof typeof diagrams];
+      const fence = "```mermaid\n" + src + "\n```";
+      expect(readme, name).toContain(fence);
+      expect(readme.indexOf(heading), name).toBeLessThan(readme.indexOf(fence));
+      expect(page, name).toContain(`source={${name}}`);
+    }
+    // Architecture and incident flow come before Setup at the top of the README.
+    expect(readme.indexOf("## Incident flow")).toBeLessThan(readme.indexOf("## Setup"));
+  });
+
+  it("the architecture diagram's agent groups match the roster exactly", async () => {
+    const { AGENT_GROUPS, OVERVIEW_MERMAID } = await import("@/data/agentosDocs");
+    const { ROSTER } = await import("@/lib/agents/roster");
+    const grouped = AGENT_GROUPS.flatMap((g) => g.agents);
+    expect(new Set(grouped).size).toBe(grouped.length);
+    expect([...grouped].sort()).toEqual(ROSTER.map((a) => a.name).sort());
+    expect(grouped).toHaveLength(18);
+    expect(AGENT_GROUPS.map((g) => g.name)).toEqual(["Core", "People", "Talent", "System"]);
+    for (const n of grouped) expect(OVERVIEW_MERMAID).toContain(n);
   });
 });
