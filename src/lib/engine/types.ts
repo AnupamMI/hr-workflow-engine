@@ -139,6 +139,7 @@ export type RuleId =
   | "leaver.noticeServed"
   | "ai.confidence"
   | "risk.humanRequired"
+  | "control.switchedOff"
   | "bot.handoff"
   | "connector.failed";
 
@@ -602,6 +603,8 @@ export interface AppState {
   workforce: import("@/lib/workforce/types").WorkforceState;
   /** Compliance calendar: filings done, policy acknowledgements, certificates (src/lib/compliance). */
   compliance: import("@/lib/compliance/calendar").ComplianceState;
+  /** Off switches per automation and per agent, with owners and a change log (src/lib/controls). Absent = launch defaults. */
+  controls?: import("@/lib/controls/switches").ControlsState;
   itAccounts: ITAccount[];
   payroll: PayrollRecord[];
   dismissedSuggestions: string[];

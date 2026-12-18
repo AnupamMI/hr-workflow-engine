@@ -11,7 +11,8 @@ import { SCENARIOS, type Scenario } from "@/lib/agents/scenarios";
 import type { AgentEvent, Artifact, Ballot } from "@/lib/agents/types";
 import { dateTime } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
-import { nextScenarioRunId, raiseAgentEvent, runScenarioStepNow } from "@/lib/store/store";
+import { dispatch, nextScenarioRunId, raiseAgentEvent, runScenarioStepNow } from "@/lib/store/store";
+import { resolveManualCard } from "@/lib/controls/switches";
 import { Meter, SERIES } from "../charts";
 import { toast } from "../Toaster";
 import { Badge, Button, Card, EmptyState, PageHeader, SimulatedTag, cx, inputClass } from "../ui";
@@ -24,9 +25,9 @@ import { SwitchPortal } from "@/components/portal/SwitchPortal";
 
 const agentById = (id: string) => ROSTER.find((a) => a.id === id);
 
-/** Artifacts waiting for a person: escalation cards, candidate reports, document checks, policy gaps. */
+/** Artifacts waiting for a person: escalation cards, candidate reports, document checks, policy gaps, and work from a switched-off automation or agent. */
 export function reviewQueueOf(state: { agentos: { artifacts: Artifact[] } }): Artifact[] {
-  return state.agentos.artifacts.filter((a) => a.status === "human_review" && ["escalation", "candidate_report", "doc_check", "policy_gap"].includes(a.kind));
+  return state.agentos.artifacts.filter((a) => a.status === "human_review" && ["escalation", "candidate_report", "doc_check", "policy_gap", "manual"].includes(a.kind));
 }
 const STEP_MS = 1100;
 
@@ -214,7 +215,7 @@ export function ReviewQueue({ queue, role }: { queue: Artifact[]; role: string }
           <AnimatePresence initial={false}>
             {[...queue].reverse().map((a) => (
               <motion.li key={a.id} layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="rounded-xl bg-white/70 p-3 ring-1 ring-rose-200" data-testid="review-card">
-                {a.kind === "escalation" ? <EscalationCard a={a} role={role} /> : <PipelineCard a={a} />}
+                {a.kind === "escalation" ? <EscalationCard a={a} role={role} /> : a.kind === "manual" ? <ManualCard a={a} /> : <PipelineCard a={a} />}
               </motion.li>
             ))}
           </AnimatePresence>
@@ -274,6 +275,40 @@ function EscalationCard({ a, role }: { a: Artifact; role: string }) {
           Mark handled
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** Work a switched-off automation or agent would have done: a person does it, then marks it handled. */
+function ManualCard({ a }: { a: Artifact }) {
+  const { ctx } = useCurrent();
+  const d = a.data as { why: string; queue: "hr" | "admin"; link?: string };
+  const handled = () => {
+    try {
+      dispatch((s) => resolveManualCard(s, a.id, ctx()));
+      toast({ tone: "success", title: "Marked handled" });
+    } catch (err) {
+      toast({ tone: "error", title: "Could not do that", body: (err as Error).message });
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm" data-testid="manual-card">
+      <span className="min-w-0">
+        <span className="font-medium text-slate-900">{a.title}</span>
+        <span className="block text-xs text-slate-500">
+          {d.why} · {d.queue === "admin" ? "Admin" : "HR"} queue · {dateTime(a.ts)}
+        </span>
+      </span>
+      <span className="flex items-center gap-2">
+        {d.link && (
+          <Link className="text-xs text-indigo-700 underline" href={d.link}>
+            Open
+          </Link>
+        )}
+        <Button size="sm" variant="secondary" onClick={handled}>
+          Mark handled
+        </Button>
+      </span>
     </div>
   );
 }

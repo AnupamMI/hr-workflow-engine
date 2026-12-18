@@ -5,6 +5,7 @@ import { Fragment, useState } from "react";
 import { OPS_FEED_LABEL } from "@/data/agentos/ops";
 import { CONTRACT_WEEKLY_HOURS, MIN_REST_HOURS, STAFF_POOL, WEEKLY_HOURS_CAP } from "@/data/workforce";
 import { useCurrent } from "@/lib/store/hooks";
+import { isAutomationOn } from "@/lib/controls/switches";
 import { dispatch } from "@/lib/store/store";
 import { makeOffer, offerChecks, requestTemps, setSaleMode, staffingGaps } from "@/lib/workforce";
 import { toast } from "../Toaster";
@@ -13,6 +14,7 @@ import { Badge, Button, Card, SimulatedTag, Tip, cx } from "../ui";
 export function StaffingCard() {
   const { state, ctx } = useCurrent();
   const rows = staffingGaps(state);
+  const offersOn = isAutomationOn(state, "shift_offers");
   const [open, setOpen] = useState<string | null>(() => {
     const g = rows.find((r) => r.gap > 0);
     return g ? `${g.warehouse}|${g.date}|${g.shift}` : null;
@@ -106,6 +108,11 @@ export function StaffingCard() {
               <h3 className="mb-2 text-sm font-semibold text-slate-900">
                 Who can take {r.warehouse} · {r.shift} on {r.date}
               </h3>
+              {!offersOn && (
+                <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200" data-testid="offers-off">
+                  Shift offers are switched off (Admin → Settings). This gap is a card in the HR review queue: arrange cover by hand.
+                </p>
+              )}
               <ul className="space-y-1.5" data-testid="candidates">
                           {STAFF_POOL.map((p) => {
                             const c = offerChecks(state, p.employeeId, r.date, r.shift, r.warehouse);
@@ -121,7 +128,7 @@ export function StaffingCard() {
                                 {existing ? (
                                   <Badge tone={existing.status === "accepted" ? "green" : "amber"}>{existing.status}</Badge>
                                 ) : (
-                                  c.eligible && (
+                                  c.eligible && offersOn && (
                                     <Button size="sm" className="ml-auto" onClick={() => run(() => dispatch((s) => makeOffer(s, { employeeId: p.employeeId, warehouse: r.warehouse, date: r.date, shiftId: r.shift }, ctx())), `Shift offered to ${name(p.employeeId)}`)} data-testid={`offer-${p.employeeId}`}>
                                       Offer{c.otHours ? ` (${c.otHours} h overtime)` : ""}
                                     </Button>

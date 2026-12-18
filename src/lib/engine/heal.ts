@@ -13,6 +13,7 @@ import { slaHours } from "./risk";
 import { APPROVER_ROLE_LABELS, approverChain, awaitingPerson, isUnavailable, nextAvailable, recordEscalation, routeToApprover } from "./routing";
 import type { Actor, AppState, Approver, HRRequest, ISODateTime } from "./types";
 import { decideException } from "./engine";
+import { isAutomationOn, queueForPerson } from "@/lib/controls/switches";
 
 const HOUR = 3600 * 1000;
 export const HEAL_RULES = { slaMultiple: 2, retryBackoffMinutes: [15, 30], maxRetries: 3 } as const;
@@ -133,6 +134,18 @@ export function heal(prev: AppState, requestId: string, kind: ProblemKind, now: 
     }
     const explanation = `${r.id}: retry ${tries + 1} failed → next try in ${HEAL_RULES.retryBackoffMinutes[tries]} min.`;
     return { state: next, explanation, outcome: "retried" };
+  }
+
+  // Off switch: with self-healing reassign off, nothing moves on its own; a person is asked to reassign it.
+  if (!isAutomationOn(state, "self_heal_reassign")) {
+    const hr = state.companies.find((c) => c.id === getEmployee(state, r.employeeId)?.companyId)?.hrPartnerId;
+    const explanation = `${head}: ${p.detail} → self-healing reassign is switched off → HR and Admin asked to reassign it.`;
+    const body = `${PROBLEM_LABELS[p.kind]}. Self-healing reassign is switched off.`;
+    if (hr) pushNotification(state, { at: now, to: hr, kind: "escalated", title: `${r.id} needs a person to reassign it`, body, requestId: r.id });
+    pushNotification(state, { at: now, to: "admin", kind: "escalated", title: `${r.id} needs a person to reassign it`, body, requestId: r.id });
+    queueForPerson(state, { key: `heal-${r.id}-${p.kind}`, title: `Reassign ${r.id}: ${p.detail}`, why: "Self-healing reassign is switched off.", queue: "hr", requestId: r.id, link: `/requests?id=${r.id}` }, now);
+    log("Self-heal: switched off, left for a person", explanation);
+    return { state, explanation, outcome: "left_for_person" };
   }
 
   // Reassign: next available person up the chain (from the start if there is no owner).

@@ -168,6 +168,12 @@ async function interact(page, path) {
   if (path === "/app/hr/onboarding") await press("start-onboarding");
   if (path === "/app/hr/learning") await press("assign-module");
   if (path === "/app/manager/performance") await press("start-review-cycle");
+  // Off switches: turn shift offers off (gaps become HR cards) and back on; the change log renders.
+  if (path === "/app/admin/settings") {
+    await press("switch-shift_offers");
+    await press("switch-shift_offers");
+    if (!(await page.getByTestId("switch-log").count())) throw new Error("switch change log did not render");
+  }
   if (path === "/app/employee/documents") {
     const get = page.getByRole("button", { name: "Get it now" }).first();
     if (await get.count()) {

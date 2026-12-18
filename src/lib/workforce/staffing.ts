@@ -7,6 +7,7 @@ import { audit, getEmployee, nextId } from "@/lib/engine/internal";
 import { budgetCheck, inr, overtimeCost } from "./finance";
 import type { AppState, EngineContext, ISODate, ISODateTime, RuleResult } from "@/lib/engine/types";
 import { assignmentFor, onLeave, shiftStartUTC } from "./attendance";
+import { isAutomationOn, queueForPerson } from "@/lib/controls/switches";
 
 export interface ShiftOffer {
   id: string;
@@ -96,6 +97,7 @@ export function offerChecks(state: AppState, employeeId: string, date: ISODate, 
 
 export function makeOffer(prev: AppState, input: { employeeId: string; warehouse: string; date: ISODate; shiftId: string }, ctx: EngineContext): AppState {
   if (!isHR(ctx)) throw new Error("Only HR or Admin can offer shifts.");
+  if (!isAutomationOn(prev, "shift_offers")) throw new Error("Shift offers are switched off (Admin → Settings). Arrange cover by hand from the HR queue.");
   const { eligible, checks, otHours } = offerChecks(prev, input.employeeId, input.date, input.shiftId, input.warehouse);
   if (!eligible) throw new Error(`Can't offer: ${checks.filter((c) => !c.ok).map((c) => c.detail).join("; ")}.`);
   const emp = getEmployee(prev, input.employeeId)!;
@@ -186,3 +188,13 @@ export function requestTemps(prev: AppState, input: { warehouse: string; date: I
 }
 
 export const warehouseSites = () => SITES.filter((s) => s.kind === "warehouse");
+
+/** With shift offers switched off, each open staffing gap becomes a card in the HR queue. Mutates `state`; returns how many were added. */
+export function routeGapsToPeople(state: AppState, now: ISODateTime): number {
+  let n = 0;
+  for (const g of staffingGaps(state)) {
+    if (!g.gap) continue;
+    if (queueForPerson(state, { key: `gap-${g.warehouse}-${g.date}-${g.shift}`, title: `Arrange cover by hand: ${g.warehouse} ${g.shift} shift on ${g.date} (${g.gap} short)`, why: "Shift offers are switched off.", queue: "hr", link: "/workforce" }, now)) n++;
+  }
+  return n;
+}

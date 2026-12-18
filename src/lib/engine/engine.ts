@@ -1,5 +1,6 @@
 // The workflow engine. Every command is (state, input, ctx) => { state, ... } and never mutates its input.
 import { recordVersionInto } from "@/lib/policy/versions";
+import { AUTOMATIONS, isAutomationOn } from "@/lib/controls/switches";
 import type { GoldenSummary } from "@/lib/policy/types";
 import { classifyQuery } from "./ai";
 import { runSteps } from "./connectors";
@@ -155,6 +156,21 @@ function applyRuleCheck(state: AppState, req: HRRequest, check: RuleCheck, ctx: 
     });
     check.decision = decide(check.results);
   }
+  // Off switch: an automation that is off never decides on its own; the request goes to a person's queue.
+  if (check.decision === "approve") {
+    const automation = req.type === "document" ? AUTOMATIONS.find((a) => a.id === "auto_issue_documents")! : AUTOMATIONS.find((a) => a.id === "auto_approve")!;
+    if (!isAutomationOn(state, automation.id)) {
+      check.results.push({
+        ruleId: "control.switchedOff",
+        label: RULE_LABELS["control.switchedOff"],
+        outcome: "exception",
+        message: `${automation.label} is switched off (owner: ${automation.owner}), so a person decides.`,
+        expected: "automation on",
+        actual: "switched off",
+      });
+      check.decision = decide(check.results);
+    }
+  }
   req.ruleCheck = check;
   for (const r of check.results) {
     audit(state, {
@@ -187,12 +203,12 @@ function applyRuleCheck(state: AppState, req: HRRequest, check: RuleCheck, ctx: 
 
   if (check.decision === "exception") {
     const failing = check.results.filter((r) => r.outcome === "exception");
-    const precedent = findPrecedent(state, req, failing.map((r) => r.ruleId));
+    const precedent = isAutomationOn(state, "auto_approve") ? findPrecedent(state, req, failing.map((r) => r.ruleId)) : null;
     if (precedent) {
       approveByPrecedent(state, req, failing, precedent, ctx, at);
       return;
     }
-    if (req.type === "leave" && req.priority === "urgent" && state.config.provisional.enabled && req.riskTier !== "high") {
+    if (req.type === "leave" && req.priority === "urgent" && state.config.provisional.enabled && isAutomationOn(state, "provisional_approval") && req.riskTier !== "high") {
       approveProvisionally(state, req, failing, ctx, at);
       return;
     }

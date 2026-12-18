@@ -580,6 +580,36 @@ Built = in this demo and tested. Designed = specified, not built yet. Roadmap = 
 
 <!-- agentos-docs:end -->
 
+## Control layers
+
+Pravah does not rely on any single control. Eight layers sit between an event and a change to someone's record; each one works even if the layer above it fails.
+
+| Layer | In Pravah | Where |
+|---|---|---|
+| 1. Prompt (optional) | The LLM only rewords fixed template text. The provider is `none` by default, and every decision is made without it. | `src/lib/llm/provider.ts` |
+| 2. Output contract | Agents return typed actions and messages, never free text that runs. An LLM reply is thrown away if a placeholder goes missing, a new number appears or it grows too long. API bodies are checked with zod. | `src/lib/agents/types.ts`, `phrase()`, `src/lib/api/handlers.ts` |
+| 3. Guards | Rules are checked before any action: balance, overlap, notice, salary band, budget, rest hours, the policy's red zones, and *high risk → a person must approve*. | `src/lib/engine/rules.ts`, `src/lib/workforce/staffing.ts`, `src/lib/engine/heal.ts` |
+| 4. Control flow | The flow is deterministic: approve / exception / reject, weighted votes with quorum and threshold, and caps of 20 messages and 5 hops per incident with loop detection. Anything unclear goes to a person. | `src/lib/engine/engine.ts`, `src/lib/agents/consensus.ts`, `src/lib/agents/runtime.ts` |
+| 5. Action mediation | Agents act only through registered tools allowed for their role. Each action is idempotent and logged on a hash-chained board. Sign-off belongs to fixed roles (a review: the employee's own manager only). | `src/lib/agents/tools.ts`, `src/lib/agents/board.ts`, `src/lib/agents/pipeline.ts` |
+| 6. Data constraints (production) | Designed, not built in this demo: PostgreSQL with row-level security per company, with company and role claims from SSO (Keycloak). Retention limits and field encryption would be added at the same layer. The demo keeps synthetic data in the browser. | [Prototype vs production](#prototype-vs-production) |
+| 7. Isolation and masking | Each portal sees only its own data (see [Who sees what](#who-sees-what)). Help-chat text is visible only to the employee and the current handler. Names, salary and ID numbers are masked before any LLM call, and phone numbers show only the last 4 digits. The audit log stores metadata only. | `src/lib/engine/bot.ts`, `maskPersonalData()`, `src/lib/engine/calls.ts` |
+| 8. Policy as versioned data, plus off switches | Policy is versioned data with golden-case diffs, and each incident is pinned to the version it started under. Admin → Settings has an off switch per automation and per agent, each with an owner and a change log (who, when, on/off, optional reason). The Platform console shows their status. | `src/lib/policy/`, `src/lib/controls/switches.ts` |
+
+### Off switches
+
+Turning one off never drops work: the work goes to a person.
+
+| Switch | Owner | When off |
+|---|---|---|
+| Auto-approve | HR operations | Requests that pass every rule wait for their approver ("Auto-approve is switched off"); no precedent approvals. |
+| Provisional approval | HR operations | Urgent leave waits in the approver's queue. |
+| Auto-issued documents | HR operations | Eligible letters go to HR to check and issue. |
+| Shift offers | Operations | Offers are refused; each staffing gap becomes a card in the HR review queue. |
+| Self-healing reassign | Platform | Stuck steps stay put; HR and Admin are notified, and a "reassign" card goes to the HR queue. |
+| Any agent (except Chief and Auditor) | Its team (Talent acquisition, HR operations, People team, Operations or Platform) | The agent does nothing. Work it would have picked up becomes one card per incident in the HR or Admin queue. Its votes time out as abstentions. |
+
+An automation added later starts **off** until Admin turns it on: an unknown switch id reads as off. Reasons are kept in the change log only, not in the audit log. Tests: `src/lib/controls/__tests__/switches.test.ts`.
+
 ## About: tools, cost and data
 
 **Cost: ₹0.** Every library the app uses is free and open source. There is no database, no paid API, no required API key and no hosting bill. (The optional LLM phrasing can use a Groq key or a local model; it is off by default.)
@@ -619,5 +649,7 @@ Built = in this demo and tested. Designed = specified, not built yet. Roadmap = 
   - `demo.ts`: the one-click demos.
 - `src/components/workflow.tsx`: status stepper, steps card, next-task banner, approve/reject/record panel and activity log.
 - `src/app/`: `(site)/` holds the public pages (`/`, `/how-it-works` with the same diagrams as this README, `/about`, `/verify`); `app/<portal>/` holds each portal's layout and pages; the old top-level routes are redirects.
+- `src/lib/controls/`: off switches per automation and per agent (owners, change log, defaults OFF for anything new) and the human queue they route to.
+- `src/lib/talent/`: views for the Onboarding, Learning and Performance pages, built from the agents' artifacts and engine tasks.
 - `src/lib/portals.ts`: portals, their pages and accents, the old-path map and link resolver, and what employees and managers see of agents.
 - `src/components/portal/`, `src/components/site/`: portal shell (header, nav, profile menu, tab bar) and the landing page.

@@ -117,6 +117,7 @@ export const RULE_LABELS: Record<RuleId, string> = {
   "leaver.noticeServed": "Notice period served",
   "ai.confidence": "AI confidence",
   "risk.humanRequired": "High risk: person must approve",
+  "control.switchedOff": "Automation switched off",
   "bot.handoff": "Help bot handed over",
   "document.duplicate": "No duplicate open request",
   "connector.failed": "Connector failure (simulated)",

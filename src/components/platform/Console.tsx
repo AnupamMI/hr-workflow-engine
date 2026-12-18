@@ -6,6 +6,7 @@ import NextLink from "next/link";
 import load from "../../../load/k6-summary.json";
 import { verifyChain } from "@/lib/agents/board";
 import { ROSTER } from "@/lib/agents/roster";
+import { AUTOMATIONS, controlsOf, isAgentOn, isAutomationOn } from "@/lib/controls/switches";
 import { dateTime } from "@/lib/format";
 import { useCurrent } from "@/lib/store/hooks";
 import { Icon } from "../icons";
@@ -46,6 +47,7 @@ export function PlatformConsole() {
     const acts = os.actions.filter((x) => x.agentId === a.id);
     return {
       id: a.id,
+      on: isAgentOn(state, a.id),
       name: a.name,
       avatar: a.avatar,
       actions: acts.length,
@@ -55,18 +57,22 @@ export function PlatformConsole() {
     };
   });
 
+  const autosOff = AUTOMATIONS.filter((a) => !isAutomationOn(state, a.id));
+  const agentsOff = ROSTER.filter((a) => !isAgentOn(state, a.id));
+  const switchLog = controlsOf(state).log;
   const tiles = [
     { icon: "list", label: "Event board", value: `${os.events.length} events`, ok: chain.ok, detail: chain.ok ? "hash chain intact" : `chain broken at #${chain.brokenAt}`, href: "/app/platform/events" },
     { icon: "spark", label: "Agents", value: `${ROSTER.length} agents`, ok: openFlags === 0, detail: openFlags ? `${openFlags} flag${openFlags === 1 ? "" : "s"} raised` : "no flags", href: "#agent-health" },
     { icon: "shield", label: "Red team", value: passed === null ? "not run yet" : `${passed}/${lastRun!.results.length} stopped`, ok: passed === null || passed === lastRun!.results.length, detail: lastRun ? `last run ${dateTime(lastRun.at)}` : "runs on first visit each day", href: "#red-team" },
     { icon: "code", label: "API", value: health ? `HTTP ${health.status}` : healthFailed ? "unreachable" : "checking…", ok: health ? health.ok : !healthFailed, detail: "GET /api/health", href: "/app/platform/api" },
+    { icon: "settings", label: "Off switches", value: autosOff.length + agentsOff.length ? `${autosOff.length + agentsOff.length} off` : "all on", ok: true, detail: switchLog.length ? `last change ${dateTime(switchLog.at(-1)!.at)}` : "defaults", href: "#switches" },
     { icon: "chat", label: "LLM provider", value: llm ? llm.provider : "checking…", ok: llm ? llm.configured : true, detail: llm ? (llm.provider === "none" ? "off: template text only" : `${llm.model} · ${llm.configured ? "configured" : "missing key/URL"}`) : "GET /api/llm", href: "#llm" },
   ];
 
   return (
     <>
       <PageHeader title="Console" subtitle="System health for engineers: board, agents, red team, API." help="Read-only views over the same browser data the other portals use, plus live checks of this server's API." />
-      <section aria-label="System status" className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5" data-testid="platform-tiles">
+      <section aria-label="System status" className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6" data-testid="platform-tiles">
         {tiles.map((t, i) => (
           <FadeIn key={t.label} i={i}>
             <NextLink href={t.href} className="glass-card lift group flex h-full flex-col gap-1 p-3.5 outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
@@ -103,6 +109,7 @@ export function PlatformConsole() {
                     <tr key={a.id}>
                       <td className="whitespace-nowrap px-4 py-1.5 sm:pl-0">
                         <span aria-hidden>{a.avatar}</span> {a.name}
+                        {!a.on && <Badge tone="amber" className="ml-1.5">off</Badge>}
                       </td>
                       <td className="px-2 py-1.5 text-right tabular-nums">{a.actions}</td>
                       <td className={cx("px-2 py-1.5 text-right tabular-nums", a.failed > 0 && "font-medium text-rose-700")}>{a.failed}</td>
@@ -117,6 +124,28 @@ export function PlatformConsole() {
         </div>
 
         <div className="space-y-4">
+          <div id="switches" className="scroll-mt-28">
+            <Card title="Off switches">
+              <ul className="space-y-1 text-sm" data-testid="switch-status">
+                {AUTOMATIONS.map((a) => {
+                  const on = isAutomationOn(state, a.id);
+                  return (
+                    <li key={a.id} className="flex items-center justify-between gap-2">
+                      <span>
+                        {a.label} <span className="text-xs text-slate-500">· {a.owner}</span>
+                      </span>
+                      <Badge tone={on ? "green" : "amber"}>{on ? "on" : "off → person"}</Badge>
+                    </li>
+                  );
+                })}
+                <li className="flex items-center justify-between gap-2 pt-1">
+                  <span>Agents switched off</span>
+                  <span className="text-xs text-slate-700">{agentsOff.length ? agentsOff.map((a) => a.name).join(", ") : "none"}</span>
+                </li>
+              </ul>
+              <p className="mt-2 text-xs text-slate-500">Read-only here. Admin changes them in Settings; each change is logged with who and when.</p>
+            </Card>
+          </div>
           <Card title="Self-healing log">
             {heals.length === 0 ? (
               <EmptyState action={{ href: "/app/admin/office", label: "Run Scenario 9 in Admin" }}>No repairs yet. Scenario 9 shows a stuck step healing itself.</EmptyState>

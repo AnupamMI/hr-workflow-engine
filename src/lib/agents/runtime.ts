@@ -5,6 +5,7 @@ import { syncFromEngine } from "./adapter";
 import { emptyAgentOS, nextAgentId, publish } from "./board";
 import { expireBallots, recallSnoozedCalls } from "./consensus";
 import { agentActor, getTool } from "./tools";
+import { isAgentOn, queueForAgent, queueForPerson } from "@/lib/controls/switches";
 import { LIMITS, type Agent, type AgentEvent, type AgentMessage, type AgentOSState, type Flag } from "./types";
 
 /** Safety valve against runaway processing in one tick. */
@@ -34,6 +35,18 @@ function recipients(os: AgentOSState, agents: Agent[], ev: AgentEvent): { agent:
 function deliver(state: AppState, os: AgentOSState, agents: Agent[], ev: AgentEvent, now: ISODateTime): AppState {
   const policyVersion = pinnedVersion(os, ev.incidentId);
   for (const { agent, message } of recipients(os, agents, ev)) {
+    // Off switch: a switched-off agent does nothing. Real work it would have picked up goes to a person's queue
+    // (one card per incident); chatter between agents and votes are simply not answered (an abstention).
+    if (!isAgentOn(state, agent.id)) {
+      if (!ev.type.startsWith("agent.") && !ev.type.startsWith("vote.")) {
+        queueForPerson(
+          { ...state, agentos: os },
+          { key: `off-${agent.id}-${ev.incidentId}`, title: `${agent.name} agent is off: “${ev.type.replace(/[._]/g, " ")}” needs a person`, why: `${agent.name} agent is switched off, so its work comes to a person. It would have: ${agent.role}`, queue: queueForAgent(agent.id), incidentId: ev.incidentId, agentId: agent.id },
+          now,
+        );
+      }
+      continue;
+    }
     let out;
     try {
       out = agent.handle(ev, { state, now, policyVersion, message });
