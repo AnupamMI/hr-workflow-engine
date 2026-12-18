@@ -222,7 +222,7 @@ function QuickActions() {
       {QUICK.map((q, i) => (
         <FadeIn key={q.href} i={i}>
           <Link href={q.href} className="glass-card lift group flex h-full flex-col gap-2 p-4 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-500/10 text-indigo-700 transition-transform group-hover:scale-110">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-900/[0.05] text-slate-700">
               <Icon name={q.icon} className="h-5 w-5" />
             </span>
             <span className="text-sm font-semibold text-slate-900">{q.label}</span>
@@ -234,19 +234,19 @@ function QuickActions() {
         <button
           type="button"
           onClick={openAssistant}
-          className="lift group flex h-full w-full flex-col gap-2 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 p-4 text-left text-white shadow-lg shadow-indigo-600/25 outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+          className="glass-card lift group flex h-full w-full flex-col gap-2 p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           data-testid="open-assistant"
         >
           <span className="flex gap-1.5">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/20 transition-transform group-hover:scale-110">
+            <span className="grid h-10 w-10 place-items-center rounded-xl text-accent ring-1 ring-inset ring-indigo-500/40">
               <Icon name="chat" className="h-5 w-5" />
             </span>
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/20 transition-transform group-hover:scale-110">
+            <span className="grid h-10 w-10 place-items-center rounded-xl text-accent ring-1 ring-inset ring-indigo-500/40">
               <Icon name="mic" className="h-5 w-5" />
             </span>
           </span>
-          <span className="text-sm font-semibold">Ask the assistant</span>
-          <span className="text-xs text-white/80">Type or talk · answers about your own data</span>
+          <span className="text-sm font-semibold text-slate-900">Ask the assistant</span>
+          <span className="text-xs text-slate-500">Type or talk · answers about your own data</span>
         </button>
       </FadeIn>
     </section>

@@ -46,7 +46,7 @@ export function useDemoActions(): DemoAction[] {
   const passTwelveHours = () => {
     const { reminders, escalated, calls } = passTime(12);
     const offsetH = Math.round(getState().clockOffsetMs / 3_600_000);
-    const body = [calls && `📞 ${calls} auto-call${calls === 1 ? "" : "s"} for urgent steps (simulated)`, reminders && `${reminders} overdue reminder${reminders === 1 ? "" : "s"} sent`, escalated && `${escalated} escalated`].filter(Boolean).join(" · ");
+    const body = [calls && `${calls} auto-call${calls === 1 ? "" : "s"} for urgent steps (simulated)`, reminders && `${reminders} overdue reminder${reminders === 1 ? "" : "s"} sent`, escalated && `${escalated} escalated`].filter(Boolean).join(" · ");
     toast({ tone: reminders || escalated || calls ? "warning" : "info", title: `+12 h (demo clock +${offsetH} h)`, body: body || "Nothing overdue." });
   };
   const reset = async () => {

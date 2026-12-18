@@ -56,7 +56,7 @@ function TaskItem({ state, request: r }: { state: AppState; request: HRRequest }
             person={{ toId: r.employeeId, toName: who, toRole: "Employee" }}
             requestId={r.id}
             employeeId={r.employeeId}
-            className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-rose-600/25 hover:bg-rose-500"
+            className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-sm font-medium text-white shadow-md hover:bg-rose-500"
           >
             <Icon name="phone" className="h-4 w-4" /> Call employee ·
           </CallLink>
@@ -192,7 +192,7 @@ function HRHome() {
           <FadeIn key={t.label} i={i} className={i === tiles.length - 1 ? "col-span-2 sm:col-span-1" : undefined}>
             <Link href={t.href} className="glass-card lift group flex h-full flex-col gap-1 p-3.5 outline-none focus-visible:ring-2 focus-visible:ring-violet-500">
               <span className="flex items-center justify-between">
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-violet-500/10 text-violet-700 transition-transform group-hover:scale-110">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-slate-900/[0.05] text-slate-700">
                   <Icon name={t.icon} className="h-4 w-4" />
                 </span>
                 <span className={cx("text-xl font-semibold tabular-nums", t.value ? "text-slate-900" : "text-slate-400")}>{t.value}</span>

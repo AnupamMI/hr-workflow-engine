@@ -18,7 +18,7 @@ export function PortalLayout({ portal, children }: { portal: Portal; children: R
             </ClientArea>
           </WidgetBoundary>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-6 sm:pt-8 md:pb-10">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-8 sm:px-6 sm:pt-12 md:pb-16">{children}</main>
         <WidgetBoundary name="navigation">
           <ClientArea fallback={null}>
             <MobileTabBar portal={portal} />

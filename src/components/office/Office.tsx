@@ -17,6 +17,8 @@ import { Meter, SERIES } from "../charts";
 import { toast } from "../Toaster";
 import { Badge, Button, Card, EmptyState, PageHeader, SimulatedTag, cx, inputClass } from "../ui";
 import { CallWidget } from "./CallWidget";
+import { AgentCanvas } from "./AgentCanvas";
+import { Icon, IconPlay } from "../icons";
 import { RedTeamCard } from "./RedTeamCard";
 import { WhyButton } from "../WhyTrace";
 import { metricTrace } from "@/lib/why/trace";
@@ -82,6 +84,8 @@ export function Office() {
   const ballots: Ballot[] = run ? os.ballots.filter((b) => os.events.findIndex((e) => e.type === "vote.opened" && e.payload.ballotId === b.id) >= run.since) : os.ballots.slice(-4);
   const queue = reviewQueueOf(state);
   const metrics = agentMetrics(state);
+  const runIncidents = new Set(runEvents.map((e) => e.incidentId));
+  const canvasMessages = run ? os.messages.filter((m) => runIncidents.has(m.incidentId)) : os.messages;
 
   return (
     <>
@@ -91,72 +95,56 @@ export function Office() {
         help="Agents act only through permission-checked tools. Every decision is a visible rule or a vote; a person signs off anything risky."
       />
       <CallWidget />
-      <div className="grid gap-4 xl:grid-cols-[22rem_1fr]">
-        <div className="space-y-4">
-          <ScenarioPanel run={run} scenario={scenario} onRun={start} />
-          <Card title="Agents">
-            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6 xl:grid-cols-3" data-testid="roster">
-              {ROSTER.map((a) => {
-                const isHot = hot.has(a.id);
-                const isLit = lit.has(a.id);
-                return (
-                  <li key={a.id}>
-                    <button
-                      type="button"
-                      onClick={() => setAgentFilter(agentFilter === a.id ? "" : a.id)}
-                      title={a.role}
-                      aria-pressed={agentFilter === a.id}
-                      data-active={isHot || isLit ? "true" : "false"}
-                      className={cx(
-                        "flex w-full flex-col items-center gap-1 rounded-xl p-2 text-center text-[11px] ring-1 transition",
-                        agentFilter === a.id ? "bg-indigo-50 ring-indigo-400" : "bg-white/60 ring-slate-900/5 hover:bg-white",
-                      )}
-                    >
-                      <motion.span
-                        className="grid h-9 w-9 place-items-center rounded-full text-lg"
-                        style={{ backgroundColor: isHot || isLit ? a.color : "#e2e8f0", opacity: isHot || isLit ? 1 : 0.7 }}
-                        animate={isHot ? { scale: [1, 1.15, 1], boxShadow: [`0 0 0 0 ${a.color}66`, `0 0 0 8px ${a.color}00`] } : { scale: 1 }}
-                        transition={{ duration: 0.9, repeat: isHot ? Infinity : 0 }}
-                        aria-hidden
-                      >
-                        {a.avatar}
-                      </motion.span>
-                      <span className="leading-tight text-slate-700">{a.name}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+        <div className="min-w-0 space-y-6">
+          <Card
+            title={run && scenario ? `Scenario ${scenario.id} · ${scenario.title}` : "Agents"}
+            action={<span className="eyebrow">{agentFilter ? `Feed: ${ROSTER.find((a) => a.id === agentFilter)?.name}` : run ? "Live" : "Idle"}</span>}
+          >
+            <AgentCanvas messages={canvasMessages} hot={hot} lit={lit} filter={agentFilter} onFilter={setAgentFilter} />
+            <p className="mt-3 text-center text-xs text-slate-500">Gold = acting now. Lines = messages between agents. Select an agent to filter the feed.</p>
           </Card>
-          <Card title="Agent metrics">
-            <div className="text-sm text-slate-700">
-              Resolved by agents: <strong>{metrics.autonomous}</strong> of {metrics.incidents} incidents{" "}
-              <WhyButton trace={() => metricTrace(state, "agents")} testId="why-agents" />
-            </div>
-            <Meter value={metrics.autonomous} max={Math.max(1, metrics.incidents)} color={SERIES.green} label={`${metrics.autonomous} of ${metrics.incidents}`} />
-            <p className="mt-2 text-xs text-slate-600">
-              Escalations: {metrics.escalationsByReason.map((r) => `${r.label} ${r.count}`).join(" · ") || "none"} · votes {metrics.ballots}
-              {metrics.votesPerIncident !== undefined ? ` (${metrics.votesPerIncident} per incident)` : ""}
-            </p>
-          </Card>
-        </div>
-        <div className="min-w-0 space-y-4">
-          <Card title={run ? `Votes in this run (threshold ${os.settings.escalateThreshold.toFixed(2)})` : "Latest votes"}>
+          <Card title={run ? `Votes in this run` : "Latest votes"} action={<span className="text-xs text-slate-500">threshold <span className="text-accent tabular-nums">{os.settings.escalateThreshold.toFixed(2)}</span></span>}>
             {ballots.length ? (
-              <div className="space-y-5" data-testid="votes">
+              <div className="space-y-6" data-testid="votes">
                 {ballots.map((b) => (
                   <VoteBars key={b.id} ballot={b} />
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-slate-500">No votes yet. Run Scenario 1 or 3 to see one settle below the threshold and one cross it.</p>
+              <p className="text-sm text-slate-500">No votes yet. Run scenario 1 or 3.</p>
             )}
           </Card>
-          <ReviewQueue queue={queue} role={session.role} />
           <Feed agentFilter={agentFilter} setAgentFilter={setAgentFilter} incidentFilter={incidentFilter} setIncidentFilter={setIncidentFilter} />
-          <Replay />
-          <RedTeamCard />
+          <details className="group glass-card p-5 sm:p-6">
+            <summary className="flex cursor-pointer select-none items-center justify-between text-sm font-medium text-slate-800">
+              More: replay and red team
+              <Icon name="more" className="h-4 w-4 text-slate-500" />
+            </summary>
+            <div className="mt-4 space-y-6">
+              <Replay />
+              <RedTeamCard />
+            </div>
+          </details>
         </div>
+        <aside className="space-y-6 xl:sticky xl:top-32 xl:self-start">
+          <ReviewQueue queue={queue} role={session.role} />
+          <Card title="Agent metrics">
+            <p className="text-3xl font-semibold tracking-tight text-slate-900 tabular-nums">
+              {metrics.autonomous}
+              <span className="text-base font-normal text-slate-500"> / {metrics.incidents}</span>
+            </p>
+            <p className="mt-1 text-sm text-slate-600">
+              incidents resolved by agents <WhyButton trace={() => metricTrace(state, "agents")} testId="why-agents" />
+            </p>
+            <Meter value={metrics.autonomous} max={Math.max(1, metrics.incidents)} color={SERIES.blue} label={`${metrics.autonomous} of ${metrics.incidents}`} />
+            <p className="mt-3 text-xs text-slate-500">
+              Escalations: {metrics.escalationsByReason.map((r) => `${r.label} ${r.count}`).join(" · ") || "none"} · votes {metrics.ballots}
+              {metrics.votesPerIncident !== undefined ? ` (${metrics.votesPerIncident} per incident)` : ""}
+            </p>
+          </Card>
+          <ScenarioPanel run={run} scenario={scenario} onRun={start} />
+        </aside>
       </div>
     </>
   );
@@ -167,7 +155,7 @@ function ScenarioPanel({ run, scenario, onRun }: { run: { step: number } | null;
     <Card title="Run a scenario">
       <ol className="space-y-2" data-testid="scenarios">
         {SCENARIOS.map((sc) => (
-          <li key={sc.id} className="rounded-xl bg-white/60 p-2.5 ring-1 ring-slate-900/5">
+          <li key={sc.id} className="border-b border-slate-900/[0.06] py-3 first:pt-0 last:border-0 last:pb-0">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-sm font-medium text-slate-900">
@@ -175,14 +163,14 @@ function ScenarioPanel({ run, scenario, onRun }: { run: { step: number } | null;
                 </p>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {sc.shows.map((x) => (
-                    <Badge key={x} tone={x === "escalates" ? "red" : x === "agents resolve" ? "green" : "blue"}>
+                    <Badge key={x} tone={x === "escalates" ? "red" : x === "agents resolve" ? "green" : "neutral"}>
                       {x}
                     </Badge>
                   ))}
                 </div>
               </div>
-              <Button size="sm" onClick={() => onRun(sc)} data-testid={`run-${sc.id}`} aria-label={`Run scenario ${sc.id}`}>
-                ▶
+              <Button size="sm" variant="secondary" onClick={() => onRun(sc)} data-testid={`run-${sc.id}`} aria-label={`Run scenario ${sc.id}`}>
+                <IconPlay className="h-3.5 w-3.5" />
               </Button>
             </div>
             {scenario?.id === sc.id && run && (
@@ -190,12 +178,12 @@ function ScenarioPanel({ run, scenario, onRun }: { run: { step: number } | null;
                 <p className="text-slate-600">{sc.summary}</p>
                 <ol className="space-y-0.5">
                   {sc.steps.map((st, i) => (
-                    <li key={st.label} className={cx(i < run.step ? "text-slate-500" : i === run.step ? "font-semibold text-indigo-700" : "text-slate-400")}>
-                      {i < run.step ? "✓" : i === run.step ? "▶" : "○"} {st.label}
+                    <li key={st.label} className={cx(i < run.step ? "text-slate-500" : i === run.step ? "font-medium text-accent" : "text-slate-400")}>
+                      {i < run.step ? "✓" : i === run.step ? "→" : "·"} {st.label}
                     </li>
                   ))}
                 </ol>
-                {sc.humanStep && <p className="text-slate-700">👤 Then: {sc.humanStep}</p>}
+                {sc.humanStep && <p className="text-slate-700">Then a person: {sc.humanStep}</p>}
               </div>
             )}
           </li>
@@ -207,14 +195,14 @@ function ScenarioPanel({ run, scenario, onRun }: { run: { step: number } | null;
 
 export function ReviewQueue({ queue, role }: { queue: Artifact[]; role: string }) {
   return (
-    <Card title={`Needs a person (${queue.length})`}>
+    <Card title="Needs a person" action={<span className={cx("text-sm tabular-nums", queue.length ? "text-accent" : "text-slate-500")}>{queue.length}</span>}>
       {!queue.length ? (
-        <p className="text-sm text-slate-500">Nothing waiting. Agents settled everything below the threshold.</p>
+        <p className="text-sm text-slate-500">Nothing waiting.</p>
       ) : (
         <ul className="space-y-3" data-testid="review-queue">
           <AnimatePresence initial={false}>
             {[...queue].reverse().map((a) => (
-              <motion.li key={a.id} layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="rounded-xl bg-white/70 p-3 ring-1 ring-rose-200" data-testid="review-card">
+              <motion.li key={a.id} layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="rounded-xl p-3 ring-1 ring-inset ring-slate-900/10" data-testid="review-card">
                 {a.kind === "escalation" ? <EscalationCard a={a} role={role} /> : a.kind === "manual" ? <ManualCard a={a} /> : <PipelineCard a={a} />}
               </motion.li>
             ))}
@@ -242,7 +230,7 @@ function EscalationCard({ a, role }: { a: Artifact; role: string }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="font-medium text-slate-900">{a.title}</p>
         <Badge tone={d.call.status === "acknowledged" ? "green" : d.call.status === "snoozed" ? "amber" : "red"}>
-          📞 {d.call.status === "acknowledged" ? `taken by ${d.call.ackBy}` : d.call.status}
+          {d.call.status === "acknowledged" ? `taken by ${d.call.ackBy}` : d.call.status}
         </Badge>
       </div>
       <p className="text-xs text-slate-500">{dateTime(a.ts)} · {d.why}</p>
@@ -380,7 +368,7 @@ export function Feed({ agentFilter, setAgentFilter, incidentFilter, setIncidentF
       ) : (
         <div className="space-y-3" data-testid="feed">
           {threads.map((inc) => (
-            <section key={inc} className="rounded-xl bg-white/60 p-2.5 ring-1 ring-slate-900/5">
+            <section key={inc} className="rounded-xl p-3 ring-1 ring-inset ring-slate-900/[0.07]">
               <h3 className="mb-1 font-mono text-[11px] text-slate-500">{inc}</h3>
               <ul className="space-y-1 text-xs">
                 {shown
@@ -389,7 +377,7 @@ export function Feed({ agentFilter, setAgentFilter, incidentFilter, setIncidentF
                   .slice(-12)
                   .map((i) => (
                     <li key={i.key} className={cx("flex flex-wrap items-start gap-1.5", i.tone === "error" && "text-rose-700")}>
-                      <span aria-hidden>{i.kind === "message" ? "💬" : "⚙️"}</span>
+                      <Icon name={i.kind === "message" ? "chat" : "settings"} className="h-3.5 w-3.5 text-slate-500" />
                       <span className="min-w-0 flex-1 break-words text-slate-700">{i.text}</span>
                       {i.tags?.map((t) => (
                         <span key={t} className="rounded bg-amber-50 px-1 font-mono text-[10px] text-amber-800 ring-1 ring-amber-200">

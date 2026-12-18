@@ -7,7 +7,7 @@ export function SiteHeader() {
     <header className="glass-bar sticky top-0 z-40">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
         <NextLink href="/" className="flex items-center gap-2" aria-label={`${BRAND.name} — home`}>
-          <span aria-hidden className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-md shadow-indigo-500/30">
+          <span aria-hidden className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-md">
             P
           </span>
           <span className="text-sm font-semibold text-slate-900">{BRAND.name}</span>
@@ -19,7 +19,7 @@ export function SiteHeader() {
           <NextLink href="/about" className="hidden rounded-full px-3 py-1.5 font-medium text-slate-600 hover:bg-white/60 hover:text-slate-900 sm:inline-block">
             About
           </NextLink>
-          <NextLink href="/#portals" className="btn-press rounded-full bg-indigo-600 px-3.5 py-1.5 font-medium text-white shadow-md shadow-indigo-600/25 hover:bg-indigo-500" data-testid="enter-demo-header">
+          <NextLink href="/#portals" className="btn-press rounded-full bg-indigo-600 px-3.5 py-1.5 font-medium text-white shadow-md hover:bg-indigo-500" data-testid="enter-demo-header">
             Enter the demo
           </NextLink>
         </nav>

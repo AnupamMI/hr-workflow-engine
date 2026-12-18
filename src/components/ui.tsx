@@ -15,7 +15,7 @@ export function Tip({ children, id, className, align = "center" }: { children: R
         type="button"
         aria-label="More info"
         aria-describedby={id}
-        className="grid h-4 w-4 place-items-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-600 hover:bg-slate-300 focus-visible:outline-2 focus-visible:outline-indigo-600"
+        className="grid h-4 w-4 place-items-center rounded-full border border-slate-300 text-[10px] font-medium text-slate-500 transition-colors hover:border-slate-400 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-600"
       >
         ?
       </button>
@@ -25,7 +25,7 @@ export function Tip({ children, id, className, align = "center" }: { children: R
         className={cx(
           "pointer-events-none invisible absolute top-full z-50 mt-1.5 w-60 max-w-[calc(100vw-2rem)] rounded-lg",
           align === "end" ? "right-0" : "left-1/2 -translate-x-1/2",
-          "bg-slate-900 px-2.5 py-1.5 text-xs font-normal leading-snug text-white opacity-0 shadow-lg transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100",
+          "glass-panel !rounded-lg px-2.5 py-1.5 text-xs font-normal leading-snug text-slate-800 opacity-0 transition-opacity duration-300 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100",
         )}
       >
         {children}
@@ -36,13 +36,13 @@ export function Tip({ children, id, className, align = "center" }: { children: R
 
 export function PageHeader({ title, subtitle, actions, help }: { title: string; subtitle?: ReactNode; actions?: ReactNode; help?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-slate-900">
+        <h1 className="flex items-center gap-2 text-3xl font-semibold tracking-[-0.03em] text-slate-900 sm:text-[2.125rem]">
           {title}
           {help && <Tip>{help}</Tip>}
         </h1>
-        {subtitle && <p className="mt-1 truncate text-sm text-slate-600">{subtitle}</p>}
+        {subtitle && <p className="mt-2 truncate text-sm text-slate-500">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -51,10 +51,10 @@ export function PageHeader({ title, subtitle, actions, help }: { title: string; 
 
 export function Card({ title, action, children, className }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx("glass-card min-w-0 p-4 transition-[transform,box-shadow] duration-200 sm:p-5", className)}>
+    <section className={cx("glass-card min-w-0 p-5 sm:p-6", className)}>
       {(title || action) && (
-        <div className="mb-3 flex items-center justify-between gap-2">
-          {title && <h2 className="text-sm font-semibold text-slate-900">{title}</h2>}
+        <div className="mb-4 flex items-center justify-between gap-2">
+          {title && <h2 className="text-sm font-medium text-slate-800">{title}</h2>}
           {action}
         </div>
       )}
@@ -66,17 +66,18 @@ export function Card({ title, action, children, className }: { title?: ReactNode
 type Tone = "neutral" | "green" | "amber" | "red" | "blue" | "violet";
 
 const TONES: Record<Tone, string> = {
-  neutral: "bg-slate-100 text-slate-700 ring-slate-200",
+  // Status colour only where it means something: green = settled, red = rejected/escalated. Everything else is neutral.
+  neutral: "text-slate-600 ring-slate-900/10",
   green: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  amber: "bg-amber-50 text-amber-800 ring-amber-200",
+  amber: "text-slate-700 ring-slate-900/15",
   red: "bg-rose-50 text-rose-700 ring-rose-200",
-  blue: "bg-sky-50 text-sky-700 ring-sky-200",
-  violet: "bg-violet-50 text-violet-700 ring-violet-200",
+  blue: "text-slate-600 ring-slate-900/10",
+  violet: "text-slate-600 ring-slate-900/10",
 };
 
 export function Badge({ tone = "neutral", children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
   return (
-    <span className={cx("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset", TONES[tone], className)}>
+    <span className={cx("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset", TONES[tone], className)}>
       {children}
     </span>
   );
@@ -101,23 +102,23 @@ export function StatusBadge({ status, humanTouched }: { status: RequestStatus; h
 
 /** Marks anything simulated or demo-only, so nobody mistakes it for a real integration. */
 export function SimulatedTag({ children = "simulated" }: { children?: ReactNode }) {
-  return <Badge tone="violet" className="uppercase tracking-wide !text-[10px]">{children}</Badge>;
+  return <Badge tone="neutral" className="uppercase tracking-[0.12em] !text-[10px]">{children}</Badge>;
 }
 
 const BUTTON = {
-  primary: "bg-indigo-600 text-white shadow-md shadow-indigo-600/20 hover:bg-indigo-600 focus-visible:outline-indigo-600 disabled:bg-indigo-300",
-  secondary: "bg-white/80 text-slate-800 ring-1 ring-inset ring-slate-900/10 hover:bg-white disabled:text-slate-400",
-  danger: "bg-white text-rose-700 ring-1 ring-inset ring-rose-300 hover:bg-rose-50",
-  dangerSolid: "bg-rose-600 text-white hover:bg-rose-700 focus-visible:outline-rose-600",
-  ghost: "text-slate-700 hover:bg-slate-100",
+  primary: "bg-accent hover:opacity-90 disabled:opacity-40",
+  secondary: "text-slate-800 ring-1 ring-inset ring-slate-900/15 hover:bg-slate-900/5 disabled:text-slate-400",
+  danger: "text-rose-700 ring-1 ring-inset ring-rose-300 hover:bg-rose-50",
+  dangerSolid: "bg-rose-600 text-white hover:opacity-90",
+  ghost: "text-slate-600 hover:bg-slate-900/5 hover:text-slate-900",
 };
 
 export type ButtonVariant = keyof typeof BUTTON;
 
 export function buttonClass(variant: ButtonVariant = "primary", size: "sm" | "md" = "md"): string {
   return cx(
-    "inline-flex items-center justify-center gap-1.5 rounded-xl font-medium transition-[transform,background-color,box-shadow,filter] duration-150 hover:brightness-110 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:active:scale-100",
-    size === "sm" ? "px-2.5 py-1.5 text-xs" : "px-3.5 py-2 text-sm",
+    "inline-flex items-center justify-center gap-1.5 rounded-full font-medium transition-[transform,background-color,opacity,color] duration-200 ease-out active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 disabled:cursor-not-allowed disabled:active:scale-100",
+    size === "sm" ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm",
     BUTTON[variant],
   );
 }
@@ -133,11 +134,7 @@ export function ButtonLink({ variant = "primary", size = "md", className, ...pro
 /** Nothing to show: say why, and (when there is one) offer the one thing to do next. */
 export function EmptyState({ children, action }: { children: ReactNode; action?: { href: string; label: string } }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-slate-900/10 bg-white/40 px-4 py-6 text-center text-sm text-slate-500" data-testid="empty-state">
-      <svg aria-hidden viewBox="0 0 24 24" className="h-7 w-7 text-slate-300" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 13l3-8h12l3 8v6H3z" />
-        <path d="M3 13h5l1 3h6l1-3h5" />
-      </svg>
+    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-slate-900/10 px-4 py-8 text-center text-sm text-slate-500" data-testid="empty-state">
       <p>{children}</p>
       {action && (
         <ButtonLink href={action.href} size="sm" variant="secondary" className="mt-1">
@@ -167,7 +164,6 @@ export function Field({ label, hint, children, htmlFor, error }: { label: string
 export function FieldError({ id, children }: { id?: string; children: ReactNode }) {
   return (
     <p id={id} className="flex items-start gap-1 text-sm font-medium text-rose-700">
-      <span aria-hidden>⚠</span>
       {children}
     </p>
   );
@@ -180,7 +176,7 @@ export function fieldA11y(id: string, error?: string, hasHint = false) {
 }
 
 /** Error-state ring for inputs. */
-export const invalidClass = "ring-2 ring-rose-500 focus:ring-rose-600";
+export const invalidClass = "ring-1 ring-rose-500 focus:ring-rose-500";
 
 export const inputClass =
-  "block w-full rounded-lg border-0 bg-white px-3 py-2 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600";
+  "block w-full rounded-lg border-0 bg-slate-50 px-3 py-2 text-sm text-slate-900 ring-1 ring-inset ring-slate-900/10 placeholder:text-slate-400 transition-shadow duration-200 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-indigo-500";

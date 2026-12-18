@@ -9,6 +9,7 @@ import type { EscalationCall } from "@/lib/agents/roster";
 import { HR_EMERGENCY_LINE, maskPhone, phoneFor } from "@/lib/engine/calls";
 import { useCurrent } from "@/lib/store/hooks";
 import { raiseAgentEvent } from "@/lib/store/store";
+import { Icon } from "../icons";
 import { Button, SimulatedTag } from "../ui";
 
 export function CallWidget() {
@@ -57,44 +58,44 @@ export function CallWidget() {
       data-testid="call-widget"
       initial={{ opacity: 0, y: -8 }}
       animate={{ opacity: 1, y: 0 }}
-      className="mb-4 rounded-2xl bg-slate-900 p-4 text-white shadow-xl ring-1 ring-white/10"
+      className="glass-panel mb-4 p-4 text-slate-900"
     >
       <div className="flex flex-wrap items-center gap-3">
         <motion.span
           aria-hidden
-          className="grid h-11 w-11 place-items-center rounded-full bg-rose-500 text-xl"
-          animate={{ scale: [1, 1.12, 1], rotate: [0, -12, 12, -12, 0] }}
-          transition={{ duration: 1.2, repeat: Infinity, repeatDelay: 0.4 }}
+          className="grid h-11 w-11 place-items-center rounded-full text-rose-600 ring-1 ring-inset ring-rose-400/50"
+          animate={{ opacity: [1, 0.55, 1] }}
+          transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
         >
-          📞
+          <Icon name="phone" className="h-5 w-5" />
         </motion.span>
         <div className="min-w-0 flex-1 basis-48">
           <p id="call-title" className="font-semibold">
             Incoming escalation call → {who}
-            {call.attempts > 1 && <span className="ml-1 text-rose-300">(attempt {call.attempts})</span>}
+            {call.attempts > 1 && <span className="ml-1 text-rose-600">(attempt {call.attempts})</span>}
           </p>
-          <p className="text-xs text-slate-300">
+          <p className="text-xs text-slate-500">
             {number} · {ringing.length > 1 ? `${ringing.length} calls waiting` : "1 call waiting"} <SimulatedTag />
           </p>
         </div>
         <div className="flex w-full gap-2 sm:w-auto">
-          <Button size="sm" className="flex-1 sm:flex-none !bg-emerald-500 !shadow-none" onClick={() => act("call.acknowledged")} data-testid="call-ack">
+          <Button size="sm" className="flex-1 sm:flex-none" onClick={() => act("call.acknowledged")} data-testid="call-ack">
             Acknowledge
           </Button>
           <Button size="sm" variant="secondary" className="flex-1 sm:flex-none" onClick={() => act("call.later")} data-testid="call-later">
             Later
           </Button>
           {tts && (
-            <button type="button" onClick={toggleMute} aria-pressed={!muted} aria-label={muted ? "Read the script aloud" : "Mute the spoken script"} className="rounded-lg px-2 text-lg ring-1 ring-white/20 hover:bg-white/10" data-testid="call-mute">
-              {muted ? "🔇" : "🔊"}
+            <button type="button" onClick={toggleMute} aria-pressed={!muted} aria-label={muted ? "Read the script aloud" : "Mute the spoken script"} className="rounded-full px-2.5 text-xs text-slate-600 ring-1 ring-inset ring-slate-900/15 hover:text-slate-900" data-testid="call-mute">
+              {muted ? "Sound off" : "Sound on"}
             </button>
           )}
         </div>
       </div>
-      <p id="call-script" className="mt-3 rounded-lg bg-white/10 px-3 py-2 text-sm text-slate-100">
+      <p id="call-script" className="mt-3 rounded-lg bg-slate-900/[0.05] px-3 py-2 text-sm text-slate-800">
         “{call.script}”
       </p>
-      <p className="mt-2 text-[10px] text-slate-400">{VOICE_LABEL}</p>
+      <p className="mt-2 text-[10px] text-slate-500">{VOICE_LABEL}</p>
     </motion.section>
   );
 }

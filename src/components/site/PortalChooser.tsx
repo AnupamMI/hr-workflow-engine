@@ -12,7 +12,7 @@ export function PortalChooser() {
         return (
           <li key={id} className="glass-card lift group relative flex flex-col overflow-hidden p-5">
             <span aria-hidden className={cx("absolute inset-x-0 top-0 h-1 bg-gradient-to-r", pt.accent.gradient)} />
-            <span className={cx("mb-3 grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-md transition-transform group-hover:-rotate-6 group-hover:scale-110", pt.accent.gradient)}>
+            <span className={cx("mb-3 grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-md transition-transform group-hover:-rotate-6", pt.accent.gradient)}>
               <Icon name={pt.icon} className="h-5 w-5" />
             </span>
             <h3 className="text-base font-semibold text-slate-900">{pt.label}</h3>

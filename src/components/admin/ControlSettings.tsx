@@ -1,4 +1,5 @@
 "use client";
+import { AgentMark } from "@/components/office/AgentCanvas";
 // Admin → Settings: off switches for each automation and each agent, with owner, "when off" route and change log.
 import { useState } from "react";
 import { ROSTER } from "@/lib/agents/roster";
@@ -87,7 +88,7 @@ export function ControlSettings() {
               <Switch on={on} label={`${a.name} agent`} disabled={required} testId={`agent-switch-${a.id}`} onChange={(v) => flip(() => dispatch((s) => setAgentEnabled(s, a.id, a.name, v, ctx(), reason)), `${a.name} switched ${v ? "on" : "off"}`)} />
               <span className="min-w-0 text-sm">
                 <span className="font-medium text-slate-900">
-                  <span aria-hidden>{a.avatar}</span> {a.name}
+                  <span className="inline-flex items-center gap-2"><AgentMark name={a.name} /> {a.name}</span>
                 </span>
                 <span className="block truncate text-xs text-slate-500">{required ? "Always on: safety rail" : `Owner: ${agentOwner(a.id)}`}</span>
               </span>

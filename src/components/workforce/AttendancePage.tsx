@@ -156,7 +156,7 @@ function EmployeeAttendance() {
               )}
             </div>
           )}
-          <p className="mt-4 rounded-lg bg-slate-50 p-2.5 text-xs text-slate-600 ring-1 ring-slate-200">🔒 {PRIVACY_NOTE}</p>
+          <p className="mt-4 rounded-lg bg-slate-50 p-2.5 text-xs text-slate-600 ring-1 ring-slate-200">{PRIVACY_NOTE}</p>
         </Card>
         <Card title="Last 10 working days">
           <ul className="divide-y divide-slate-100" data-testid="my-days">

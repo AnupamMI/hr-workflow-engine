@@ -64,14 +64,14 @@ export function InterviewRoom() {
               const qq = plan.find((p) => p.id === t.questionId)!;
               return (
                 <li key={t.questionId} className="space-y-1">
-                  <p className="font-medium text-slate-900">🎙️ {qq.text}</p>
+                  <p className="font-medium text-slate-900">{qq.text}</p>
                   <p className="rounded-lg bg-slate-50 px-3 py-2 text-slate-700">{t.answer}</p>
-                  {t.followUp && <p className="font-medium text-slate-900">🎙️ {t.followUp}</p>}
+                  {t.followUp && <p className="font-medium text-slate-900">{t.followUp}</p>}
                   {t.followUpAnswer && <p className="rounded-lg bg-slate-50 px-3 py-2 text-slate-700">{t.followUpAnswer}</p>}
                 </li>
               );
             })}
-            {!finished && !pendingFollowUp && q && <li className="font-medium text-slate-900">🎙️ {q.text}</li>}
+            {!finished && !pendingFollowUp && q && <li className="font-medium text-slate-900">{q.text}</li>}
           </ol>
           {finished ? (
             <Button onClick={finish} data-testid="finish-interview">

@@ -1,25 +1,27 @@
 "use client";
 // Small, dependency-free charts (SVG + HTML) for the demo's numbers.
 //
-// Colours come from a validated palette (dataviz skill validator, light surface):
-//   statuses  Completed #008a17 · Approved #6a4ce2 · Pending Approval #f2a600 · Rejected #ec4647 (all-pairs CVD ΔE ≥ 8.3)
-//   two-way   No person #257de0 · Needed a person #f47230 (CVD ΔE 26.6)
-// #f2a600 and #f47230 sit under 3:1 contrast, so every chart carries visible labels and a "View as table".
-// Text always uses text colours, never the series colour. Hover / focus shows the exact figures.
+// Colours: monochrome greys + the gold accent for the highlighted series; green/red only for good/bad.
+// The values are CSS variables, so charts follow the dark/light theme. Every chart carries visible labels
+// and a "View as table". Text always uses text colours, never the series colour.
 import { motion } from "motion/react";
 import { useId, useState, type ReactNode } from "react";
 import { HoverPop, PopRow } from "./motion";
 import { cx } from "./ui";
 
 export const SERIES = {
-  blue: "#257de0",
-  orange: "#f47230",
-  green: "#008a17",
-  violet: "#6a4ce2",
-  yellow: "#f2a600",
-  red: "#ec4647",
-  /** Context only (e.g. "still being checked"), never a series. */
-  gray: "#cbd5e1",
+  /** The highlighted series (e.g. "no person needed", days left). */
+  blue: "var(--accent)",
+  /** Its counterpart ("needed a person"): a mid grey. */
+  orange: "var(--n-500)",
+  green: "var(--ok-500)",
+  /** Approved, not yet recorded: light grey. */
+  violet: "var(--n-700)",
+  /** Pending: mid grey. */
+  yellow: "var(--n-400)",
+  red: "var(--bad-500)",
+  /** Context only (e.g. "still being checked", the empty track), never a series. */
+  gray: "var(--n-200)",
 } as const;
 
 export interface Part {
@@ -92,12 +94,12 @@ export function Donut({ parts, title, centerLabel, size = 148 }: { parts: Part[]
                 cy="60"
                 r={r}
                 fill="none"
-                stroke={s.color}
+                style={{ stroke: s.color }}
                 strokeWidth={hover === i ? 19 : 16}
                 strokeDashoffset={-s.start}
                 initial={{ strokeDasharray: `0 ${C}` }}
                 animate={{ strokeDasharray: `${s.len} ${C - s.len}`, opacity: hover === null || hover === i ? 1 : 0.35 }}
-                transition={{ type: "spring", stiffness: 90, damping: 20, delay: i * 0.06 }}
+                transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: i * 0.06 }}
                 onPointerEnter={() => setHover(i)}
                 onPointerLeave={() => setHover(null)}
                 className="cursor-pointer"
@@ -176,7 +178,7 @@ export function BarList({ rows, title, color = SERIES.blue, unit = "", empty = "
                   style={{ background: color }}
                   initial={{ width: 0 }}
                   animate={{ width: `${(r.value / max) * 100}%` }}
-                  transition={{ type: "spring", stiffness: 80, damping: 18, delay: i * 0.05 }}
+                  transition={{ duration: 0.4, ease: "easeOut" as const, delay: i * 0.05 }}
                 />
               </div>
             </HoverPop>
@@ -241,7 +243,7 @@ export function SplitBars({
                   className="mt-1 flex h-2.5 gap-[2px]"
                   initial={{ width: 0 }}
                   animate={{ width: `${(total / max) * 100}%` }}
-                  transition={{ type: "spring", stiffness: 80, damping: 18, delay: i * 0.05 }}
+                  transition={{ duration: 0.4, ease: "easeOut" as const, delay: i * 0.05 }}
                 >
                   {r.values.map((v, j) =>
                     v > 0 ? <span key={j} className="h-full rounded-full" style={{ flexGrow: v, flexBasis: 0, background: series[j]!.color }} /> : null,
@@ -276,7 +278,7 @@ export function Meter({ value, max, color = SERIES.blue, label }: { value: numbe
           style={{ background: color }}
           initial={{ width: 0 }}
           animate={{ width: `${share * 100}%` }}
-          transition={{ type: "spring", stiffness: 70, damping: 18 }}
+          transition={{ duration: 0.4, ease: "easeOut" as const }}
         />
       </div>
     </div>
@@ -296,7 +298,7 @@ export function ThinSplit({ parts, label }: { parts: Part[]; label: string }) {
             style={{ background: p.color, flexBasis: 0 }}
             initial={{ flexGrow: 0 }}
             animate={{ flexGrow: p.value / total }}
-            transition={{ type: "spring", stiffness: 80, damping: 18, delay: i * 0.05 }}
+            transition={{ duration: 0.4, ease: "easeOut" as const, delay: i * 0.05 }}
           />
         ) : null,
       )}

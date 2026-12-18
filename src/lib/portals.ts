@@ -26,12 +26,14 @@ export interface PortalInfo {
   /** 3–4 capabilities for the landing page card. */
   can: string[];
   icon: string;
-  /** Static Tailwind classes for the portal's accent colour. */
+  /** Static Tailwind classes for the portal's accent. Every portal shares the one gold accent; portals differ by name and icon. */
   accent: { text: string; soft: string; ring: string; solid: string; gradient: string; dot: string };
   pages: PortalPage[];
 }
 
 const p = (slug: string, label: string, icon: string, nav = true, primary = false): PortalPage => ({ slug, label, icon, nav, primary });
+
+const ACCENT = { text: "text-accent", soft: "bg-slate-900/[0.06]", ring: "ring-slate-900/10", solid: "bg-accent", gradient: "", dot: "bg-indigo-500" };
 
 export const PORTALS: Record<Portal, PortalInfo> = {
   employee: {
@@ -40,7 +42,7 @@ export const PORTALS: Record<Portal, PortalInfo> = {
     line: "Leave, documents, pay and answers, mostly decided in seconds.",
     can: ["Apply for leave with an instant verdict", "One-click letters and certificates", "Payslip with “Why?” on every line", "Assistant by chat or voice"],
     icon: "user",
-    accent: { text: "text-indigo-700", soft: "bg-indigo-500/10", ring: "ring-indigo-500/25", solid: "bg-indigo-600 hover:bg-indigo-500", gradient: "from-indigo-500 to-violet-600", dot: "bg-indigo-500" },
+    accent: ACCENT,
     pages: [p("", "Home", "home", true, true), p("requests", "My requests", "inbox", true, true), p("leave", "Apply leave", "calendar", true, true), p("documents", "Documents", "doc", true), p("assistant", "Assistant", "chat", true, true), p("learning", "Learning", "book", true), p("attendance", "Attendance", "pin", true), p("pay", "Pay", "wallet", true)],
   },
   manager: {
@@ -49,7 +51,7 @@ export const PORTALS: Record<Portal, PortalInfo> = {
     line: "Only the decisions that need you, with the reasons attached.",
     can: ["Approvals inbox with recommendations and reasons", "Monday brief: who's off, what's waiting", "Team calendar", "Attendance corrections and expenses"],
     icon: "team",
-    accent: { text: "text-emerald-700", soft: "bg-emerald-500/10", ring: "ring-emerald-500/25", solid: "bg-emerald-600 hover:bg-emerald-500", gradient: "from-emerald-500 to-teal-600", dot: "bg-emerald-500" },
+    accent: ACCENT,
     pages: [p("", "Approvals", "check", true, true), p("brief", "Monday brief", "spark", true, true), p("requests", "Team requests", "inbox", true, true), p("performance", "Performance", "chart", true), p("attendance", "Attendance", "pin", true, true), p("expenses", "Expenses", "wallet", true)],
   },
   hr: {
@@ -58,7 +60,7 @@ export const PORTALS: Record<Portal, PortalInfo> = {
     line: "Today's tasks and the few cases agents escalated, with votes and reasons.",
     can: ["Tasks grouped overdue / today / later", "Review cards escalated by agents", "Hiring with rubric scores and sign-off", "Workforce, compliance and policy gaps"],
     icon: "briefcase",
-    accent: { text: "text-violet-700", soft: "bg-violet-500/10", ring: "ring-violet-500/25", solid: "bg-violet-600 hover:bg-violet-500", gradient: "from-violet-500 to-fuchsia-600", dot: "bg-violet-500" },
+    accent: ACCENT,
     pages: [
       p("", "Today", "home", true, true),
       p("reviews", "Reviews", "alert", true, true),
@@ -80,7 +82,7 @@ export const PORTALS: Record<Portal, PortalInfo> = {
     line: "Run the platform: metrics, policy, templates, settings and the Agent Office.",
     can: ["Overview metrics with “Why?”", "Policy versions, simulator and rollback", "Templates, Help bot and SLA settings", "The full Agent Office"],
     icon: "shield",
-    accent: { text: "text-amber-700", soft: "bg-amber-500/10", ring: "ring-amber-500/25", solid: "bg-amber-600 hover:bg-amber-500", gradient: "from-amber-500 to-orange-600", dot: "bg-amber-500" },
+    accent: ACCENT,
     pages: [
       p("", "Overview", "chart", true, true),
       p("office", "Agent Office", "spark", true, true),
@@ -100,7 +102,7 @@ export const PORTALS: Record<Portal, PortalInfo> = {
     line: "The engineering console: event board, red team, agent health and the API.",
     can: ["Event board with hash-chain check", "Red-team report card and agent health", "API docs, demo keys and load-test results", "Self-healing log and LLM provider"],
     icon: "terminal",
-    accent: { text: "text-cyan-700", soft: "bg-cyan-500/10", ring: "ring-cyan-500/25", solid: "bg-cyan-700 hover:bg-cyan-600", gradient: "from-cyan-500 to-sky-700", dot: "bg-cyan-500" },
+    accent: ACCENT,
     pages: [p("", "Console", "terminal", true, true), p("events", "Event board", "list", true, true), p("api", "API & keys", "code", true, true)],
   },
 };

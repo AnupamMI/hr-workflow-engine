@@ -88,7 +88,7 @@ export function DocumentForm() {
               <li key={t} className="glass-card lift flex flex-col p-4" data-testid={`doc-${t}`}>
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-medium text-slate-900">{DOCUMENT_LABELS[t]}</p>
-                  {blocked ? <Badge tone="red">Already requested</Badge> : instant ? <Badge tone="green">⚡ Instant</Badge> : <Badge tone="amber">HR approves</Badge>}
+                  {blocked ? <Badge tone="red">Already requested</Badge> : instant ? <Badge tone="green">Instant</Badge> : <Badge tone="amber">HR approves</Badge>}
                 </div>
                 <p className="mt-1 flex-1 text-sm text-slate-600">{info.short}</p>
                 <Button className="mt-3 w-full" variant={instant ? "primary" : "secondary"} disabled={!!busy || blocked} onClick={() => get(t)} data-testid={`get-${t}`}>

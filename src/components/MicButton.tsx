@@ -1,6 +1,7 @@
 "use client";
 // A mic button with a live transcript. Uses the browser's speech recognition when present; otherwise the
 // button is disabled and says to type instead (the text box next to it always works).
+import { Icon } from "./icons";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { VOICE_LABEL, VOICE_LANGS, listen, normalizeSpoken, speechSupport, type Dictation, type VoiceLang } from "@/lib/voice";
 import { cx } from "./ui";
@@ -69,12 +70,10 @@ export function MicButton({
         data-testid="mic"
         className={cx(
           "inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium ring-1 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50",
-          listening ? "bg-rose-600 text-white ring-rose-600" : "bg-white text-slate-800 ring-slate-300 hover:bg-slate-50",
+          listening ? "text-rose-600 ring-rose-500/60" : "text-slate-800 ring-slate-900/15 hover:bg-slate-900/5",
         )}
       >
-        <span aria-hidden className={cx(listening && "animate-pulse motion-reduce:animate-none")}>
-          🎙️
-        </span>
+        <Icon name="mic" className={cx("h-4 w-4", listening && "animate-pulse motion-reduce:animate-none")} />
         {listening ? "Listening… tap to stop" : label}
       </button>
       {listening && (

@@ -75,14 +75,14 @@ export function ConfirmHost() {
 
   if (!p) return null;
   return (
-    <div className="fixed inset-0 z-[60] grid place-items-end bg-slate-900/40 p-4 sm:place-items-center" onClick={() => settle(false)}>
+    <div className="fixed inset-0 z-[60] grid place-items-end bg-black/60 p-4 sm:place-items-center" onClick={() => settle(false)}>
       <div
         ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
         aria-describedby={p.body ? "confirm-body" : undefined}
-        className="w-full max-w-md rounded-2xl border border-white/60 bg-white/90 p-5 shadow-xl backdrop-blur-xl sm:p-6"
+        className="glass-panel w-full max-w-md p-5 sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id="confirm-title" className="text-lg font-semibold text-slate-900">

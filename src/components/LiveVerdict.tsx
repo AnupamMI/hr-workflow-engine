@@ -49,7 +49,7 @@ function Mark({ r, size = "sm" }: { r: RuleResult; size?: "sm" | "md" }) {
     <motion.span
       initial={{ scale: 0.3, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
-      transition={{ type: "spring", stiffness: 600, damping: 18 }}
+      transition={{ duration: 0.4, ease: "easeOut" as const }}
       className={cx(
         "grid shrink-0 place-items-center rounded-full text-white",
         size === "sm" ? "h-6 w-6" : "h-5 w-5",

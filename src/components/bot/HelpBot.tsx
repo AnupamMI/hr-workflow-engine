@@ -88,12 +88,12 @@ function HelpBotInner() {
           onClick={openChat}
           aria-expanded={false}
           aria-controls={panelId}
-          className="fixed right-4 bottom-24 z-40 inline-flex items-center gap-2 rounded-full bg-indigo-600 px-3.5 py-3 md:px-5 text-base font-semibold text-white shadow-lg hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:right-6 md:bottom-6"
+          className="glass-panel !rounded-full fixed right-4 bottom-24 z-40 inline-flex items-center gap-2 px-3.5 py-3 text-sm font-medium text-slate-900 transition-colors duration-300 hover:border-indigo-500/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 sm:right-6 md:bottom-6 md:px-5"
         >
-          <Icon name="chat" className="h-5 w-5" />
+          <Icon name="chat" className="h-5 w-5 text-accent" />
           <span className="sr-only md:not-sr-only">Assistant</span>
           {unread > 0 && (
-            <span className="rounded-full bg-white px-1.5 text-xs font-bold text-indigo-700" aria-label={`${unread} new repl${unread === 1 ? "y" : "ies"}`}>
+            <span className="bg-accent rounded-full px-1.5 text-xs font-semibold" aria-label={`${unread} new repl${unread === 1 ? "y" : "ies"}`}>
               {unread}
             </span>
           )}
@@ -210,10 +210,10 @@ function ChatPanel({ id, conv, onClose, onNewChat }: { id: string; conv: Convers
       id={id}
       role="dialog"
       aria-label="HR help chat"
-      className="fixed inset-0 z-50 flex flex-col bg-white/90 shadow-2xl backdrop-blur-xl sm:inset-auto sm:right-6 sm:bottom-6 sm:h-[min(640px,calc(100vh-3rem))] sm:w-[400px] sm:rounded-2xl sm:border sm:border-white/60"
+      className="glass-panel !rounded-none sm:!rounded-2xl fixed inset-0 z-50 flex flex-col sm:inset-auto sm:right-6 sm:bottom-6 sm:h-[min(640px,calc(100vh-3rem))] sm:w-[400px]"
     >
       <header className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
-        <span aria-hidden className="grid size-9 place-items-center rounded-full bg-indigo-100 text-lg">{withHuman ? "🧑‍💼" : "🤖"}</span>
+        <span aria-hidden className="grid size-9 place-items-center rounded-full text-accent ring-1 ring-inset ring-indigo-500/40"><Icon name={withHuman ? "user" : "chat"} className="h-4 w-4" /></span>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-sm font-semibold text-slate-900">{withHuman && handler ? handler.name : "HR help"}</h2>
           <p className="truncate text-xs text-slate-500">
@@ -282,7 +282,7 @@ function ChatPanel({ id, conv, onClose, onNewChat }: { id: string; conv: Convers
                 className="rounded-full px-2 py-1.5 text-xs text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"
                 data-testid="speak-replies"
               >
-                {muted ? "🔇 Replies muted" : "🔊 Replies spoken"}
+                {muted ? "Replies muted" : "Replies spoken"}
               </button>
             )}
             <p className="w-full text-[10px] leading-snug text-slate-500">{VOICE_LABEL}</p>
@@ -324,7 +324,7 @@ function Message({ m, busy, onDecide }: { m: ChatMessage; busy: boolean; onDecid
       <div
         className={cx(
           "max-w-[85%] rounded-2xl px-3.5 py-2 text-sm whitespace-pre-line",
-          mine ? "rounded-br-md bg-indigo-600 text-white" : m.from === "handler" ? "rounded-bl-md bg-emerald-50 text-slate-900 ring-1 ring-emerald-200" : "rounded-bl-md bg-white text-slate-900 ring-1 ring-slate-200",
+          mine ? "rounded-br-md bg-slate-900/[0.08] text-slate-900" : m.from === "handler" ? "rounded-bl-md bg-emerald-50 text-slate-900 ring-1 ring-emerald-200" : "rounded-bl-md bg-white text-slate-900 ring-1 ring-slate-200",
         )}
       >
         {m.text}
@@ -457,7 +457,7 @@ function CardView({ card, busy, onDecide }: { card: ChatCard; busy: boolean; onD
     case "policy":
       return (
         <p className="text-xs text-slate-600">
-          <Badge tone="blue">📖 {card.section}</Badge>
+          <Badge tone="neutral">{card.section}</Badge>
         </p>
       );
     case "emergency_call":
@@ -474,7 +474,7 @@ function CardView({ card, busy, onDecide }: { card: ChatCard; busy: boolean; onD
     case "handoff":
       return (
         <p className="text-xs text-slate-600">
-          <Badge tone={card.confidential ? "violet" : "amber"}>{card.confidential ? "🔒 Confidential" : "With a person"}</Badge> Ticket{" "}
+          <Badge tone={card.confidential ? "violet" : "amber"}>{card.confidential ? "Confidential" : "With a person"}</Badge> Ticket{" "}
           <Link className="text-indigo-700 underline" href={`/requests?id=${card.ticketId}`}>
             {card.ticketId}
           </Link>

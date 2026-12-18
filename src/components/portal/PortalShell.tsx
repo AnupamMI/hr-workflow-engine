@@ -13,12 +13,23 @@ import { Icon } from "../icons";
 import { NotificationBell } from "../NotificationBell";
 import { cx, inputClass } from "../ui";
 import { useDemoActions } from "./demo";
+import { setTheme, useTheme } from "@/lib/theme";
+
+/** The Pravah mark: a thin gold ring with a flowing line. Used in the portal bar and on public pages. */
+export function Mark({ className = "h-7 w-7" }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 28 28" className={className} fill="none">
+      <rect x="0.5" y="0.5" width="27" height="27" rx="8" stroke="var(--hairline-strong)" />
+      <path d="M7 17c3-6 5-6 7 0s4 6 7 0" stroke="var(--accent)" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 export const popIn = {
-  initial: { opacity: 0, scale: 0.96, y: -4 },
-  animate: { opacity: 1, scale: 1, y: 0 },
-  exit: { opacity: 0, scale: 0.96, y: -4 },
-  transition: { type: "spring" as const, stiffness: 500, damping: 32, mass: 0.6 },
+  initial: { opacity: 0, y: -4 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -4 },
+  transition: { duration: 0.3, ease: [0.22, 1, 0.36, 1] as const },
 };
 
 /** Close a popover on outside click or Escape. */
@@ -59,13 +70,12 @@ export function PortalHeader({ portal }: { portal: Portal }) {
   const info = PORTALS[portal];
   return (
     <>
-      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
-        <NextLink href={portalPath(portal, "")} className="flex min-w-0 shrink-0 items-center gap-2" aria-label={`${BRAND.name} ${info.label} portal — home`}>
-          <span aria-hidden className={cx("grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br text-sm font-bold text-white shadow-md", info.accent.gradient)}>
-            P
-          </span>
-          <span className="hidden text-sm font-semibold text-slate-900 sm:block">{BRAND.name}</span>
-          <span className={cx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset", info.accent.soft, info.accent.text, info.accent.ring)} data-testid="portal-chip">
+      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
+        <NextLink href={portalPath(portal, "")} className="flex min-w-0 shrink-0 items-center gap-2.5" aria-label={`${BRAND.name} ${info.label} portal — home`}>
+          <Mark />
+          <span className="hidden text-[15px] font-semibold tracking-[-0.02em] text-slate-900 sm:block">{BRAND.name}</span>
+          <span aria-hidden className="hidden h-4 w-px bg-slate-900/15 sm:block" />
+          <span className="inline-flex items-center gap-1.5 text-sm text-slate-600" data-testid="portal-chip">
             <Icon name={info.icon} className="h-3.5 w-3.5" />
             {info.label}
           </span>
@@ -83,10 +93,10 @@ export function PortalHeader({ portal }: { portal: Portal }) {
 /** Same height as the header, shown while it loads. */
 export function PortalHeaderSkeleton() {
   return (
-    <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 md:pb-[3.25rem]" aria-hidden>
-      <span className="h-8 w-8 animate-pulse rounded-xl bg-slate-200" />
-      <span className="h-4 w-28 animate-pulse rounded bg-slate-200" />
-      <span className="ml-auto h-9 w-24 animate-pulse rounded-full bg-slate-200" />
+    <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6 md:pb-[3.4rem]" aria-hidden>
+      <span className="skeleton h-7 w-7 !rounded-lg" />
+      <span className="skeleton h-4 w-28" />
+      <span className="skeleton ml-auto h-9 w-24 !rounded-full" />
     </div>
   );
 }
@@ -95,7 +105,7 @@ function DesktopNav({ portal }: { portal: Portal }) {
   const info = PORTALS[portal];
   const isActive = useActivePage(portal);
   return (
-    <nav aria-label={`${info.label} portal`} className="no-scrollbar mx-auto hidden max-w-6xl gap-1 overflow-x-auto px-4 pb-2 md:flex">
+    <nav aria-label={`${info.label} portal`} className="no-scrollbar mx-auto hidden max-w-6xl gap-1 overflow-x-auto px-4 sm:px-6 md:flex">
       {info.pages
         .filter((pg) => pg.nav)
         .map((pg) => {
@@ -105,10 +115,10 @@ function DesktopNav({ portal }: { portal: Portal }) {
               key={pg.slug}
               href={portalPath(portal, pg.slug)}
               aria-current={active ? "page" : undefined}
-              className={cx("relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-sm font-medium transition-colors", active ? info.accent.text : "text-slate-600 hover:bg-white/60 hover:text-slate-900")}
+              className={cx("relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 pb-3 pt-1.5 text-[13px] transition-colors duration-300", active ? "text-slate-900" : "text-slate-500 hover:text-slate-900")}
             >
-              {active && <motion.span layoutId={`nav-pill-${portal}`} className={cx("absolute inset-0 rounded-full ring-1 ring-inset", info.accent.soft, info.accent.ring)} transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
-              <Icon name={pg.icon} className="relative h-4 w-4" />
+              {active && <motion.span layoutId={`nav-line-${portal}`} className="absolute inset-x-2.5 bottom-0 h-px bg-indigo-500" transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }} />}
+              <Icon name={pg.icon} className="relative h-3.5 w-3.5" />
               <span className="relative">{pg.label}</span>
             </NextLink>
           );
@@ -136,7 +146,7 @@ export function MobileTabBar({ portal }: { portal: Portal }) {
         href={portalPath(portal, pg.slug)}
         onClick={onClick}
         aria-current={active ? "page" : undefined}
-        className={cx("flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium", active ? cx(info.accent.text, info.accent.soft) : "text-slate-600")}
+        className={cx("flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[11px] transition-colors duration-300", active ? "text-accent" : "text-slate-500")}
       >
         <Icon name={pg.icon} className="h-5 w-5" />
         <span className="max-w-full truncate">{shortLabel(pg.label)}</span>
@@ -145,7 +155,7 @@ export function MobileTabBar({ portal }: { portal: Portal }) {
   };
   return (
     <div ref={ref} className="md:hidden">
-      <nav aria-label={`${info.label} portal`} className="glass-bar fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-white/60 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5" data-testid="tab-bar">
+      <nav aria-label={`${info.label} portal`} className="glass-bar fixed inset-x-0 bottom-0 z-40 flex gap-1 !border-b-0 border-t border-[var(--hairline)] px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5" data-testid="tab-bar">
         {main.map((pg) => tab(pg))}
         {rest.length > 0 && (
           <button
@@ -153,7 +163,7 @@ export function MobileTabBar({ portal }: { portal: Portal }) {
             aria-expanded={open}
             aria-controls={sheetId}
             onClick={() => setOpen((o) => !o)}
-            className={cx("flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium", rest.some(isActive) || open ? info.accent.text : "text-slate-600")}
+            className={cx("flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[11px]", rest.some(isActive) || open ? "text-accent" : "text-slate-500")}
           >
             <Icon name="more" className="h-5 w-5" />
             More
@@ -192,7 +202,8 @@ function ProfileMenu({ portal }: { portal: Portal }) {
   const router = useRouter();
   const menuId = useId();
   const demo = useDemoActions();
-  const item = "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-800 hover:bg-white/80";
+  const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition-colors duration-200 hover:bg-slate-900/[0.06] hover:text-slate-900";
+  const theme = useTheme();
   return (
     <div ref={ref} className="relative">
       <button
@@ -203,9 +214,9 @@ function ProfileMenu({ portal }: { portal: Portal }) {
         aria-label="Profile, portals and demo"
         data-testid="profile-menu"
         onClick={() => setOpen((o) => !o)}
-        className="btn-press inline-flex h-9 items-center gap-2 rounded-full bg-white/70 py-1 pl-1 pr-2.5 ring-1 ring-inset ring-slate-900/10 hover:bg-white"
+        className="btn-press inline-flex h-9 items-center gap-2 rounded-full py-1 pl-1 pr-2.5 ring-1 ring-inset ring-slate-900/10 hover:bg-slate-900/5"
       >
-        <span aria-hidden className={cx("grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br text-[11px] font-bold text-white", info.accent.gradient)}>
+        <span aria-hidden className="grid h-7 w-7 place-items-center rounded-full bg-slate-900/[0.08] text-[11px] font-medium text-slate-800">
           {initials(actor.name)}
         </span>
         <span className="hidden max-w-[10rem] truncate text-sm font-medium text-slate-800 sm:block">{actor.name}</span>
@@ -221,7 +232,11 @@ function ProfileMenu({ portal }: { portal: Portal }) {
                 <ActingAs portal={portal} />
               </div>
             </div>
-            <p className="mt-1 border-t border-slate-900/10 px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Switch portal</p>
+            <button type="button" role="menuitemcheckbox" aria-checked={theme === "light"} onClick={() => setTheme(theme === "light" ? "dark" : "light")} className={item} data-testid="theme-toggle">
+              <Icon name={theme === "light" ? "moon" : "sun"} />
+              {theme === "light" ? "Dark mode" : "Light mode"}
+            </button>
+            <p className="eyebrow mt-1 border-t border-slate-900/10 px-3 pb-1 pt-3">Switch portal</p>
             {PORTAL_ORDER.map((pt) => (
               <button
                 key={pt}
@@ -232,20 +247,19 @@ function ProfileMenu({ portal }: { portal: Portal }) {
                   close();
                   if (pt !== portal) router.push(portalPath(pt, ""));
                 }}
-                className={cx(item, pt === portal && cx(PORTALS[pt].accent.soft, PORTALS[pt].accent.text))}
+                className={cx(item, pt === portal && "text-slate-900")}
                 data-testid={`switch-${pt}`}
               >
-                <span className={cx("h-2 w-2 rounded-full", PORTALS[pt].accent.dot)} aria-hidden />
                 <Icon name={PORTALS[pt].icon} />
                 {PORTALS[pt].label}
-                {pt === portal && <span className="ml-auto text-xs">current</span>}
+                {pt === portal && <span className="ml-auto text-xs text-accent">current</span>}
               </button>
             ))}
             <button type="button" role="menuitem" onClick={() => (close(), router.push("/"))} className={item} data-testid="back-home">
               <Icon name="exit" />
               Back to home
             </button>
-            <p className="mt-1 border-t border-slate-900/10 px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Demo</p>
+            <p className="eyebrow mt-1 border-t border-slate-900/10 px-3 pb-1 pt-3">Demo</p>
             {demo.map((d) => (
               <button
                 key={d.id}

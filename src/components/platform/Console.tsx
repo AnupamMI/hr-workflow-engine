@@ -1,4 +1,5 @@
 "use client";
+import { AgentMark } from "@/components/office/AgentCanvas";
 // Platform (engineering) console: is the system healthy? Event board + hash chain, agent health, red team,
 // self-healing log, API and load-test results, and which optional LLM is configured.
 import { useEffect, useState } from "react";
@@ -77,7 +78,7 @@ export function PlatformConsole() {
           <FadeIn key={t.label} i={i}>
             <NextLink href={t.href} className="glass-card lift group flex h-full flex-col gap-1 p-3.5 outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
               <span className="flex items-center justify-between">
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-cyan-500/10 text-cyan-700 transition-transform group-hover:scale-110">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-slate-900/[0.05] text-slate-700">
                   <Icon name={t.icon} className="h-4 w-4" />
                 </span>
                 <span className={cx("h-2.5 w-2.5 rounded-full", t.ok ? "bg-emerald-500" : "bg-rose-500")} aria-label={t.ok ? "healthy" : "needs attention"} />
@@ -108,7 +109,7 @@ export function PlatformConsole() {
                   {agents.map((a) => (
                     <tr key={a.id}>
                       <td className="whitespace-nowrap px-4 py-1.5 sm:pl-0">
-                        <span aria-hidden>{a.avatar}</span> {a.name}
+                        <span className="inline-flex items-center gap-2"><AgentMark name={a.name} /> {a.name}</span>
                         {!a.on && <Badge tone="amber" className="ml-1.5">off</Badge>}
                       </td>
                       <td className="px-2 py-1.5 text-right tabular-nums">{a.actions}</td>

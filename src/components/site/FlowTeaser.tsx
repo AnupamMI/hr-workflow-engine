@@ -31,17 +31,17 @@ export function FlowTeaser() {
           <motion.span
             className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-500"
             animate={{ width: reduce ? "100%" : `${(Math.min(active, STEPS.length - 1) / (STEPS.length - 1)) * 100}%` }}
-            transition={{ type: "spring", stiffness: 120, damping: 20 }}
+            transition={{ duration: 0.4, ease: "easeOut" as const }}
           />
         </span>
         {STEPS.map((s, i) => (
           <li key={s.title} className="relative flex gap-3 md:flex-col md:items-center md:text-center">
             <motion.span
               animate={{ scale: !reduce && i === active ? 1.12 : 1 }}
-              transition={{ type: "spring", stiffness: 400, damping: 18 }}
+              transition={{ duration: 0.4, ease: "easeOut" as const }}
               className={cx(
                 "relative z-10 grid h-14 w-14 shrink-0 place-items-center rounded-2xl ring-1 ring-inset transition-colors duration-500",
-                lit(i) ? (i === STEPS.length - 1 ? "bg-emerald-500 text-white ring-emerald-600/30 shadow-lg shadow-emerald-500/30" : "bg-indigo-600 text-white ring-indigo-700/30 shadow-lg shadow-indigo-600/30") : "bg-white/80 text-slate-500 ring-slate-900/10",
+                lit(i) ? (i === STEPS.length - 1 ? "bg-emerald-500 text-white ring-emerald-600/30 shadow-lg" : "bg-indigo-600 text-white ring-indigo-700/30 shadow-lg") : "bg-white/80 text-slate-500 ring-slate-900/10",
               )}
             >
               <Icon name={s.icon} className="h-6 w-6" />

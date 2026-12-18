@@ -39,7 +39,7 @@ function WhyDialog({ trace, onClose }: { trace: Trace | null; onClose: () => voi
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       aria-label={trace ? `Why: ${trace.title}` : "Why"}
-      className="m-auto w-[min(40rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-2rem)] overflow-auto rounded-2xl bg-white/95 p-0 text-left shadow-2xl backdrop:bg-slate-900/40 backdrop:backdrop-blur-sm"
+      className="m-auto w-[min(40rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-2rem)] overflow-auto glass-panel p-0 text-left backdrop:bg-black/60"
       data-testid="why-dialog"
     >
       {trace && (

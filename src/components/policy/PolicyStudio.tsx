@@ -356,7 +356,7 @@ function ExceptionLedger() {
     >
       {suggestions.map((s) => (
         <p key={s.ruleId} className="mb-3 rounded-lg bg-amber-50 p-2.5 text-sm text-amber-900 ring-1 ring-amber-200" data-testid="policy-suggestion">
-          💡 {s.text}
+          {s.text}
         </p>
       ))}
       <form onSubmit={grant} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_6rem_2fr_auto] lg:items-end">

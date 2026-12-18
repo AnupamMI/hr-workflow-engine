@@ -1,77 +1,476 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
 
-@theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+/* ------------------------------------------------------------------ design tokens
+   Matte black base, flat surfaces, hairline borders, ONE accent (muted gold), status green/red only.
+   Tailwind's colour scales are remapped onto these tokens so every existing class follows the theme:
+   slate/gray/amber → neutral (inverts in dark), indigo/violet/sky/cyan/teal → gold, emerald → ok, rose → bad. */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --color-white: var(--surface);
+  --color-slate-50: var(--n-50);
+  --color-slate-100: var(--n-100);
+  --color-slate-200: var(--n-200);
+  --color-slate-300: var(--n-300);
+  --color-slate-400: var(--n-400);
+  --color-slate-500: var(--n-500);
+  --color-slate-600: var(--n-600);
+  --color-slate-700: var(--n-700);
+  --color-slate-800: var(--n-800);
+  --color-slate-900: var(--n-900);
+  --color-slate-950: var(--n-950);
+  --color-gray-50: var(--n-50);
+  --color-gray-100: var(--n-100);
+  --color-gray-200: var(--n-200);
+  --color-gray-300: var(--n-300);
+  --color-gray-400: var(--n-400);
+  --color-gray-500: var(--n-500);
+  --color-gray-600: var(--n-600);
+  --color-gray-700: var(--n-700);
+  --color-gray-800: var(--n-800);
+  --color-gray-900: var(--n-900);
+  --color-gray-950: var(--n-950);
+  --color-zinc-50: var(--n-50);
+  --color-zinc-100: var(--n-100);
+  --color-zinc-200: var(--n-200);
+  --color-zinc-300: var(--n-300);
+  --color-zinc-400: var(--n-400);
+  --color-zinc-500: var(--n-500);
+  --color-zinc-600: var(--n-600);
+  --color-zinc-700: var(--n-700);
+  --color-zinc-800: var(--n-800);
+  --color-zinc-900: var(--n-900);
+  --color-zinc-950: var(--n-950);
+  --color-neutral-50: var(--n-50);
+  --color-neutral-100: var(--n-100);
+  --color-neutral-200: var(--n-200);
+  --color-neutral-300: var(--n-300);
+  --color-neutral-400: var(--n-400);
+  --color-neutral-500: var(--n-500);
+  --color-neutral-600: var(--n-600);
+  --color-neutral-700: var(--n-700);
+  --color-neutral-800: var(--n-800);
+  --color-neutral-900: var(--n-900);
+  --color-neutral-950: var(--n-950);
+  --color-stone-50: var(--n-50);
+  --color-stone-100: var(--n-100);
+  --color-stone-200: var(--n-200);
+  --color-stone-300: var(--n-300);
+  --color-stone-400: var(--n-400);
+  --color-stone-500: var(--n-500);
+  --color-stone-600: var(--n-600);
+  --color-stone-700: var(--n-700);
+  --color-stone-800: var(--n-800);
+  --color-stone-900: var(--n-900);
+  --color-stone-950: var(--n-950);
+  --color-amber-50: var(--n-50);
+  --color-amber-100: var(--n-100);
+  --color-amber-200: var(--n-200);
+  --color-amber-300: var(--n-300);
+  --color-amber-400: var(--n-400);
+  --color-amber-500: var(--n-500);
+  --color-amber-600: var(--n-600);
+  --color-amber-700: var(--n-700);
+  --color-amber-800: var(--n-800);
+  --color-amber-900: var(--n-900);
+  --color-amber-950: var(--n-950);
+  --color-yellow-50: var(--n-50);
+  --color-yellow-100: var(--n-100);
+  --color-yellow-200: var(--n-200);
+  --color-yellow-300: var(--n-300);
+  --color-yellow-400: var(--n-400);
+  --color-yellow-500: var(--n-500);
+  --color-yellow-600: var(--n-600);
+  --color-yellow-700: var(--n-700);
+  --color-yellow-800: var(--n-800);
+  --color-yellow-900: var(--n-900);
+  --color-yellow-950: var(--n-950);
+  --color-orange-50: var(--n-50);
+  --color-orange-100: var(--n-100);
+  --color-orange-200: var(--n-200);
+  --color-orange-300: var(--n-300);
+  --color-orange-400: var(--n-400);
+  --color-orange-500: var(--n-500);
+  --color-orange-600: var(--n-600);
+  --color-orange-700: var(--n-700);
+  --color-orange-800: var(--n-800);
+  --color-orange-900: var(--n-900);
+  --color-orange-950: var(--n-950);
+  --color-indigo-50: var(--g-50);
+  --color-indigo-100: var(--g-100);
+  --color-indigo-200: var(--g-200);
+  --color-indigo-300: var(--g-300);
+  --color-indigo-400: var(--g-400);
+  --color-indigo-500: var(--g-500);
+  --color-indigo-600: var(--g-600);
+  --color-indigo-700: var(--g-700);
+  --color-indigo-800: var(--g-800);
+  --color-indigo-900: var(--g-900);
+  --color-indigo-950: var(--g-950);
+  --color-violet-50: var(--g-50);
+  --color-violet-100: var(--g-100);
+  --color-violet-200: var(--g-200);
+  --color-violet-300: var(--g-300);
+  --color-violet-400: var(--g-400);
+  --color-violet-500: var(--g-500);
+  --color-violet-600: var(--g-600);
+  --color-violet-700: var(--g-700);
+  --color-violet-800: var(--g-800);
+  --color-violet-900: var(--g-900);
+  --color-violet-950: var(--g-950);
+  --color-purple-50: var(--g-50);
+  --color-purple-100: var(--g-100);
+  --color-purple-200: var(--g-200);
+  --color-purple-300: var(--g-300);
+  --color-purple-400: var(--g-400);
+  --color-purple-500: var(--g-500);
+  --color-purple-600: var(--g-600);
+  --color-purple-700: var(--g-700);
+  --color-purple-800: var(--g-800);
+  --color-purple-900: var(--g-900);
+  --color-purple-950: var(--g-950);
+  --color-sky-50: var(--g-50);
+  --color-sky-100: var(--g-100);
+  --color-sky-200: var(--g-200);
+  --color-sky-300: var(--g-300);
+  --color-sky-400: var(--g-400);
+  --color-sky-500: var(--g-500);
+  --color-sky-600: var(--g-600);
+  --color-sky-700: var(--g-700);
+  --color-sky-800: var(--g-800);
+  --color-sky-900: var(--g-900);
+  --color-sky-950: var(--g-950);
+  --color-cyan-50: var(--g-50);
+  --color-cyan-100: var(--g-100);
+  --color-cyan-200: var(--g-200);
+  --color-cyan-300: var(--g-300);
+  --color-cyan-400: var(--g-400);
+  --color-cyan-500: var(--g-500);
+  --color-cyan-600: var(--g-600);
+  --color-cyan-700: var(--g-700);
+  --color-cyan-800: var(--g-800);
+  --color-cyan-900: var(--g-900);
+  --color-cyan-950: var(--g-950);
+  --color-teal-50: var(--g-50);
+  --color-teal-100: var(--g-100);
+  --color-teal-200: var(--g-200);
+  --color-teal-300: var(--g-300);
+  --color-teal-400: var(--g-400);
+  --color-teal-500: var(--g-500);
+  --color-teal-600: var(--g-600);
+  --color-teal-700: var(--g-700);
+  --color-teal-800: var(--g-800);
+  --color-teal-900: var(--g-900);
+  --color-teal-950: var(--g-950);
+  --color-blue-50: var(--g-50);
+  --color-blue-100: var(--g-100);
+  --color-blue-200: var(--g-200);
+  --color-blue-300: var(--g-300);
+  --color-blue-400: var(--g-400);
+  --color-blue-500: var(--g-500);
+  --color-blue-600: var(--g-600);
+  --color-blue-700: var(--g-700);
+  --color-blue-800: var(--g-800);
+  --color-blue-900: var(--g-900);
+  --color-blue-950: var(--g-950);
+  --color-fuchsia-50: var(--g-50);
+  --color-fuchsia-100: var(--g-100);
+  --color-fuchsia-200: var(--g-200);
+  --color-fuchsia-300: var(--g-300);
+  --color-fuchsia-400: var(--g-400);
+  --color-fuchsia-500: var(--g-500);
+  --color-fuchsia-600: var(--g-600);
+  --color-fuchsia-700: var(--g-700);
+  --color-fuchsia-800: var(--g-800);
+  --color-fuchsia-900: var(--g-900);
+  --color-fuchsia-950: var(--g-950);
+  --color-emerald-50: var(--ok-50);
+  --color-emerald-100: var(--ok-100);
+  --color-emerald-200: var(--ok-200);
+  --color-emerald-300: var(--ok-300);
+  --color-emerald-400: var(--ok-400);
+  --color-emerald-500: var(--ok-500);
+  --color-emerald-600: var(--ok-600);
+  --color-emerald-700: var(--ok-700);
+  --color-emerald-800: var(--ok-800);
+  --color-emerald-900: var(--ok-900);
+  --color-emerald-950: var(--ok-950);
+  --color-green-50: var(--ok-50);
+  --color-green-100: var(--ok-100);
+  --color-green-200: var(--ok-200);
+  --color-green-300: var(--ok-300);
+  --color-green-400: var(--ok-400);
+  --color-green-500: var(--ok-500);
+  --color-green-600: var(--ok-600);
+  --color-green-700: var(--ok-700);
+  --color-green-800: var(--ok-800);
+  --color-green-900: var(--ok-900);
+  --color-green-950: var(--ok-950);
+  --color-lime-50: var(--ok-50);
+  --color-lime-100: var(--ok-100);
+  --color-lime-200: var(--ok-200);
+  --color-lime-300: var(--ok-300);
+  --color-lime-400: var(--ok-400);
+  --color-lime-500: var(--ok-500);
+  --color-lime-600: var(--ok-600);
+  --color-lime-700: var(--ok-700);
+  --color-lime-800: var(--ok-800);
+  --color-lime-900: var(--ok-900);
+  --color-lime-950: var(--ok-950);
+  --color-rose-50: var(--bad-50);
+  --color-rose-100: var(--bad-100);
+  --color-rose-200: var(--bad-200);
+  --color-rose-300: var(--bad-300);
+  --color-rose-400: var(--bad-400);
+  --color-rose-500: var(--bad-500);
+  --color-rose-600: var(--bad-600);
+  --color-rose-700: var(--bad-700);
+  --color-rose-800: var(--bad-800);
+  --color-rose-900: var(--bad-900);
+  --color-rose-950: var(--bad-950);
+  --color-red-50: var(--bad-50);
+  --color-red-100: var(--bad-100);
+  --color-red-200: var(--bad-200);
+  --color-red-300: var(--bad-300);
+  --color-red-400: var(--bad-400);
+  --color-red-500: var(--bad-500);
+  --color-red-600: var(--bad-600);
+  --color-red-700: var(--bad-700);
+  --color-red-800: var(--bad-800);
+  --color-red-900: var(--bad-900);
+  --color-red-950: var(--bad-950);
+  --color-pink-50: var(--bad-50);
+  --color-pink-100: var(--bad-100);
+  --color-pink-200: var(--bad-200);
+  --color-pink-300: var(--bad-300);
+  --color-pink-400: var(--bad-400);
+  --color-pink-500: var(--bad-500);
+  --color-pink-600: var(--bad-600);
+  --color-pink-700: var(--bad-700);
+  --color-pink-800: var(--bad-800);
+  --color-pink-900: var(--bad-900);
+  --color-pink-950: var(--bad-950);
 }
 
-:root {
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0A0A0B;
+  --surface: #111113;
+  --surface-2: #17171A;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --hairline-strong: rgba(255, 255, 255, 0.14);
+  --fg: #F5F5F4;
+  --fg-2: #A1A1AA;
+  --fg-3: #7A7A83;
+  --accent: #C8A96A;
+  --accent-fg: #0A0A0B;
+  --accent-text: #D6BC85;
+  --glass: rgba(255, 255, 255, 0.05);
+  --glass-strong: rgba(22, 22, 25, 0.72);
+  --glass-edge: rgba(255, 255, 255, 0.10);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 24px 48px -24px rgba(0, 0, 0, 0.6);
+  --n-50: #17171A;
+  --n-100: #1C1C1F;
+  --n-200: #27272A;
+  --n-300: #3A3A40;
+  --n-400: #7A7A83;
+  --n-500: #8E8E96;
+  --n-600: #A1A1AA;
+  --n-700: #C4C4C9;
+  --n-800: #E4E4E7;
+  --n-900: #F5F5F4;
+  --n-950: #FAFAF9;
+  --g-50: #1A1712;
+  --g-100: #221E16;
+  --g-200: #3A3222;
+  --g-300: #5C4E33;
+  --g-400: #A88E58;
+  --g-500: #C8A96A;
+  --g-600: #C8A96A;
+  --g-700: #D6BC85;
+  --g-800: #E2CC9C;
+  --g-900: #EDDDB8;
+  --g-950: #F5EBD3;
+  --ok-50: #101A14;
+  --ok-100: #14221A;
+  --ok-200: #1F3A2A;
+  --ok-300: #2F5A40;
+  --ok-400: #5FA67C;
+  --ok-500: #76B892;
+  --ok-600: #6FB38B;
+  --ok-700: #8CC6A3;
+  --ok-800: #A8D5BA;
+  --ok-900: #C8E6D3;
+  --ok-950: #E3F2E9;
+  --bad-50: #1E1213;
+  --bad-100: #2A1617;
+  --bad-200: #452224;
+  --bad-300: #6B3436;
+  --bad-400: #C97A7A;
+  --bad-500: #D48C8C;
+  --bad-600: #C97070;
+  --bad-700: #E0A0A0;
+  --bad-800: #EBBBBB;
+  --bad-900: #F3D5D5;
+  --bad-950: #F9EAEA;
+}
+
+[data-theme="light"] {
   color-scheme: light;
+  --bg: #FAFAFA;
+  --surface: #FFFFFF;
+  --surface-2: #F4F4F5;
+  --hairline: rgba(10, 10, 11, 0.08);
+  --hairline-strong: rgba(10, 10, 11, 0.14);
+  --fg: #0A0A0B;
+  --fg-2: #52525B;
+  --fg-3: #71717A;
+  --accent: #C8A96A;
+  --accent-fg: #0A0A0B;
+  --accent-text: #7A5F27;
+  --glass: rgba(255, 255, 255, 0.62);
+  --glass-strong: rgba(255, 255, 255, 0.82);
+  --glass-edge: rgba(255, 255, 255, 0.9);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 24px 48px -24px rgba(10, 10, 11, 0.18);
+  --n-50: #F4F4F5;
+  --n-100: #EDEDEF;
+  --n-200: #E4E4E7;
+  --n-300: #D4D4D8;
+  --n-400: #8E8E96;
+  --n-500: #71717A;
+  --n-600: #52525B;
+  --n-700: #3F3F46;
+  --n-800: #27272A;
+  --n-900: #0A0A0B;
+  --n-950: #000000;
+  --g-50: #F8F4EC;
+  --g-100: #F1E9D8;
+  --g-200: #E4D4B0;
+  --g-300: #D5BC88;
+  --g-400: #B8975A;
+  --g-500: #9A7B3F;
+  --g-600: #8A6D30;
+  --g-700: #7A5F27;
+  --g-800: #634C1E;
+  --g-900: #4A3916;
+  --g-950: #30250E;
+  --ok-50: #EEF6F0;
+  --ok-100: #DDEEE2;
+  --ok-200: #BFDDC8;
+  --ok-300: #93C4A3;
+  --ok-400: #5E9E73;
+  --ok-500: #3F7F55;
+  --ok-600: #3B7650;
+  --ok-700: #2F6A44;
+  --ok-800: #255536;
+  --ok-900: #1B3F28;
+  --ok-950: #0F2617;
+  --bad-50: #FAF0F0;
+  --bad-100: #F4E0E0;
+  --bad-200: #E9C3C3;
+  --bad-300: #D99C9C;
+  --bad-400: #C46B6B;
+  --bad-500: #AE5050;
+  --bad-600: #A04545;
+  --bad-700: #8C3A3A;
+  --bad-800: #722F2F;
+  --bad-900: #5A2525;
+  --bad-950: #3A1717;
 }
 
-/* Frosted surfaces (refined in the glass pass). */
+html {
+  background: var(--bg);
+  color: var(--fg);
+  font-feature-settings: "cv11", "ss01";
+}
+body {
+  background: var(--bg);
+}
+::selection {
+  background: color-mix(in oklab, var(--accent) 35%, transparent);
+}
+h1, h2, h3 {
+  letter-spacing: -0.02em;
+}
+:focus-visible {
+  outline-color: var(--accent);
+}
+
+/* ------------------------------------------------------------------ surfaces
+   Cards are flat matte surfaces. Liquid glass is reserved for the nav bar, modals, dropdowns,
+   the floating Assistant and the call widget. */
+.glass-card {
+  border-radius: 1rem;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+}
+.surface-2 {
+  background: var(--surface-2);
+}
+.hairline {
+  border-color: var(--hairline);
+}
 .glass-bar {
-  @apply border-b border-white/50 bg-white/70 backdrop-blur-xl;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  backdrop-filter: blur(24px) saturate(140%);
+  box-shadow: 0 1px 0 var(--glass-edge) inset;
 }
 .glass-panel {
-  @apply rounded-2xl border border-white/70 bg-white/95 shadow-xl shadow-slate-900/10 backdrop-blur-xl;
+  border-radius: 1rem;
+  border: 1px solid var(--hairline-strong);
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+  backdrop-filter: blur(28px) saturate(140%);
+  box-shadow: var(--shadow);
 }
 .btn-press {
-  @apply transition-[transform,background-color,filter] duration-150 active:scale-[0.97];
+  @apply transition-[transform,background-color,opacity] duration-150 active:scale-[0.98];
 }
-.glass-card {
-  @apply rounded-2xl border border-white/60 bg-white/75 shadow-lg shadow-slate-900/5 backdrop-blur-xl;
+.text-accent {
+  color: var(--accent-text);
 }
-
-/* Soft gradient with three large blurred blobs that drift very slowly. */
-.bg-aurora {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  background: linear-gradient(135deg, #eef2ff 0%, #f8fafc 45%, #ecfeff 100%);
+.bg-accent {
+  background: var(--accent);
+  color: var(--accent-fg);
 }
-.bg-aurora span {
-  position: absolute;
-  border-radius: 9999px;
-  filter: blur(80px);
-  opacity: 0.55;
-  will-change: transform;
+.eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--fg-3);
 }
-.bg-aurora span:nth-child(1) { width: 42rem; height: 42rem; left: -10rem; top: -12rem; background: #a5b4fc; animation: drift-a 28s ease-in-out infinite alternate; }
-.bg-aurora span:nth-child(2) { width: 36rem; height: 36rem; right: -12rem; top: 10rem; background: #c4b5fd; animation: drift-b 34s ease-in-out infinite alternate; }
-.bg-aurora span:nth-child(3) { width: 34rem; height: 34rem; left: 25%; bottom: -16rem; background: #99f6e4; animation: drift-c 40s ease-in-out infinite alternate; }
-@keyframes drift-a { to { transform: translate(8rem, 6rem) scale(1.1); } }
-@keyframes drift-b { to { transform: translate(-10rem, 4rem) scale(0.95); } }
-@keyframes drift-c { to { transform: translate(6rem, -8rem) scale(1.08); } }
 
 @keyframes bell-shake {
   0%, 100% { transform: rotate(0); }
-  20% { transform: rotate(-14deg); }
-  40% { transform: rotate(12deg); }
-  60% { transform: rotate(-8deg); }
-  80% { transform: rotate(4deg); }
+  30% { transform: rotate(-10deg); }
+  60% { transform: rotate(6deg); }
 }
-.bell-shake { animation: bell-shake 0.6s ease-in-out; transform-origin: top center; }
+.bell-shake { animation: bell-shake 0.45s ease-out; transform-origin: top center; }
 
+/* Skeletons: a slow, quiet shimmer (no spinners anywhere). */
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
 .skeleton {
-  @apply animate-pulse rounded-xl bg-slate-900/[0.06];
+  border-radius: 0.75rem;
+  background: linear-gradient(90deg, var(--surface-2) 0%, color-mix(in oklab, var(--fg) 6%, var(--surface-2)) 50%, var(--surface-2) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s ease-out infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-  }
-  .bg-aurora span { animation: none; }
-}
-
-/* Cards lift on hover (spring-like ease, ~200 ms). Reduced motion turns it off via the rule above. */
+/* Cards respond to hover with a firmer border only: no lift, no glow. */
 .lift {
-  @apply transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:scale-[1.02] hover:shadow-xl hover:shadow-indigo-900/10;
+  transition: border-color 300ms ease-out, background-color 300ms ease-out;
 }
-/* A lifted card (and its popover) sits above its neighbours. */
+.lift:hover {
+  border-color: var(--hairline-strong);
+}
 .lift:hover,
 .lift:focus-within,
 .lift:focus-visible,
@@ -79,14 +478,12 @@
   z-index: 30;
 }
 
-/* Never let a stray absolutely-positioned element (an invisible tooltip, a blob) widen the mobile layout.
-   `clip` (unlike `hidden`) keeps sticky headers working. */
+/* Never let a stray absolutely-positioned element widen the mobile layout. `clip` keeps sticky headers working. */
 html,
 body {
   overflow-x: clip;
 }
 
-/* Horizontal strips that scroll without showing a bar (portal nav on narrow desktops). */
 .no-scrollbar {
   scrollbar-width: none;
 }
@@ -94,31 +491,19 @@ body {
   display: none;
 }
 
-/* Landing page: the hero rises in, then the example rows follow one by one. */
 @keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
 }
-.hero-in {
-  animation: rise-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-.hero-row {
-  animation: rise-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-/* Page transition inside portals and docs pages (see template.tsx). */
-.page-in {
-  animation: rise-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
+.hero-in { animation: rise-in 0.5s ease-out both; }
+.hero-row { animation: rise-in 0.4s ease-out both; }
+.page-in { animation: rise-in 0.35s ease-out both; }
+
 @media (prefers-reduced-motion: reduce) {
-  .hero-in,
-  .hero-row,
-  .page-in {
-    animation: none;
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 }

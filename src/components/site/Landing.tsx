@@ -68,7 +68,7 @@ function Hero() {
             Leave, documents, attendance, pay, hiring, policy and compliance, decided by rules you can read and agents that explain themselves. People step in only when it matters.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <NextLink href="#portals" className="btn-press inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-base font-semibold text-white shadow-lg shadow-indigo-600/30 hover:bg-indigo-500" data-testid="enter-demo">
+            <NextLink href="#portals" className="btn-press inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-base font-semibold text-white shadow-lg hover:bg-indigo-500" data-testid="enter-demo">
               Enter the demo <Icon name="arrow" className="h-5 w-5" />
             </NextLink>
             <NextLink href="#services" className="btn-press inline-flex items-center gap-2 rounded-xl bg-white/80 px-5 py-3 text-base font-medium text-slate-800 ring-1 ring-inset ring-slate-900/10 hover:bg-white">
@@ -89,7 +89,7 @@ function HeroVisual() {
     { icon: "doc", what: "Employment letter", outcome: "Issued", why: "Generated from your record, with a verify link.", tone: "emerald" },
     { icon: "user", what: "Annual leave · 6 days", outcome: "Sent to your manager", why: "Longer than the auto-approve limit.", tone: "amber" },
   ] as const;
-  const tones = { indigo: "bg-indigo-500/10 text-indigo-700", emerald: "bg-emerald-500/10 text-emerald-700", amber: "bg-amber-500/15 text-amber-800" };
+  const tones = { indigo: "bg-slate-900/[0.05] text-slate-700", emerald: "bg-emerald-500/10 text-emerald-700", amber: "bg-amber-500/15 text-amber-800" };
   return (
     <div className="relative" aria-label="Example of what employees see" role="img">
       <div aria-hidden className="absolute -inset-6 -z-10 rounded-[2rem] bg-gradient-to-br from-indigo-400/25 via-violet-400/20 to-emerald-300/25 blur-2xl" />
@@ -152,7 +152,7 @@ function ServiceCard({ s }: { s: Service }) {
     <li>
       <NextLink href={href} className="glass-card lift group flex h-full flex-col p-4 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" data-testid={`service-${s.name}`}>
         <span className="flex items-start justify-between gap-2">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-indigo-500/10 text-indigo-700 transition-transform group-hover:-rotate-6 group-hover:scale-110">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-slate-900/[0.05] text-slate-700 transition-transform group-hover:-rotate-6">
             <Icon name={s.icon} className="h-4 w-4" />
           </span>
           <span className="translate-x-1 text-xs font-medium text-slate-500 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:opacity-100">
