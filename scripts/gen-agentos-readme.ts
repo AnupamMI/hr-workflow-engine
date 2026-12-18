@@ -18,6 +18,10 @@ ${D.VOTING.map((v) => `- ${v}`).join("\n")}
 
 ${D.RAILS.map((v) => `- ${v}`).join("\n")}
 
+### Self-running extras: how they work
+
+${D.EXTRAS.map((x) => `- **${x.name}** (\`${x.where}\`). ${x.how}`).join("\n")}
+
 ### Data model
 
 \`\`\`mermaid

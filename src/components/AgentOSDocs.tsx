@@ -1,7 +1,7 @@
 // AgentOS documentation blocks for /how-it-works and /about. Content lives in data/agentosDocs.ts.
 import { MermaidDiagram } from "@/components/MermaidDiagram";
 import { Badge, Card } from "@/components/ui";
-import { ARCH_MERMAID, DESIGNED, ER_AGENTS_MERMAID, ER_CORE_MERMAID, FEATURES, LAYERS, PROD_TABLE, RAILS, SCALE, SCHEMAS, VOTING, scaleAverage, type Status } from "@/data/agentosDocs";
+import { ARCH_MERMAID, DESIGNED, ER_AGENTS_MERMAID, EXTRAS, ER_CORE_MERMAID, FEATURES, LAYERS, PROD_TABLE, RAILS, SCALE, SCHEMAS, VOTING, scaleAverage, type Status } from "@/data/agentosDocs";
 
 const List = ({ items }: { items: string[] }) => (
   <ul className="list-disc space-y-1.5 pl-5 text-sm text-slate-700">
@@ -37,6 +37,17 @@ export function AgentOSHowItWorks() {
           <List items={RAILS} />
         </Card>
       </div>
+      <Card title="Self-running extras: how they work">
+        <ul className="space-y-2 text-sm text-slate-700" data-testid="extras">
+          {EXTRAS.map((x) => (
+            <li key={x.name}>
+              <span className="font-medium text-slate-900">{x.name}</span> <span className="font-mono text-xs text-slate-500">{x.where}</span>
+              <br />
+              {x.how}
+            </li>
+          ))}
+        </ul>
+      </Card>
       <Card title="Data model">
         <div className="grid gap-4 lg:grid-cols-2">
           <MermaidDiagram source={ER_CORE_MERMAID} label="Requests and policy: companies have departments and policy overrides; departments employ employees, who have managers; employees submit requests and may have policy exceptions; each request has tasks, is checked under a policy version, and is logged in the audit log." />

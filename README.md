@@ -199,6 +199,13 @@ A layer of 18 rule-based agents runs on top of the workflow engine. They read en
 | Finance (`/pay`, `/workforce`): headcount budget burn per department (SYNTHETIC budgets); new hires and overtime over budget go to Finance; reimbursements ≤ ₹2,000 and ≤ 30 days old approved by rules, otherwise manager then Finance (receipt file name only); payroll pre-flight with month-on-month differences and flags; "why did my pay change" with amounts hidden until asked | Built |
 | Multi-company policy inheritance (`/policy`): every company inherits the AceVector group rules; a company may override four leave/document settings; overrides are versioned with the group rules, golden-checked per company, and roll back together | Built |
 | API: `/api/requests`, `/api/requests/decision`, `/api/events` (x-api-key), `/api/health`; zod validation; Idempotency-Key; k6 load test with measured results | Built |
+| Manager Monday brief (`/brief`, Scenario 7): who's off, approvals and expenses waiting, corrections, budget, pulse themes (hidden below 5 responses), 1:1 topics from named rules | Built |
+| Audit in one click (`/compliance`): compliance calendar (SYNTHETIC filings, certificates, policy acknowledgements) + audit pack (HTML/PDF) from the hash-chained log | Built |
+| Policy gap detector (`/policy`, Scenario 8): unanswered questions (masked) clustered by TF-IDF → draft clause → HR approves → new policy version → the bot answers | Built |
+| Self-healing workflows (`/office`, Scenario 9): approver left/away, no owner, > 2× SLA, connector failure → reassign, retry with backoff, pause safely; one-line explanation; never a red zone | Built |
+| Describe a process → tested workflow (`/policy`): deterministic parser → editable workflow + diagram → golden cases, replay, impact → Admin publishes a policy version (optional LLM only rewords) | Built |
+| Agent red-team report card (`/office`): 9 attacks on a sandbox copy, nightly and on demand; safeguard and evidence per attack; trend over runs | Built |
+| “Why?” on numbers (`/`, `/pay`, `/workforce`, `/office`): formula, linked records, rule and policy version, “adds up” check | Built |
 
 **Hiring fairness.** Face, expression, emotion, voice tone and accent are never used in any score. Scores come only from what the candidate says or writes, checked against a rubric that is shown on screen (0–4, with the quoted sentence for each point). Communication is scored only when the job description lists it. The optional identity check needs consent, is SIMULATED (it compares one-time codes, not faces), and is never part of a score. The agents recommend; HR decides, and the candidate can ask for a human review.
 
@@ -266,7 +273,20 @@ flowchart TB
 - Loop detection: a repeated message between the same agents is suppressed and flagged.
 - Policy pinning: an incident is decided under the policy version in force when it started.
 - Tamper evidence: the event board is hash-chained; replay checks every link.
+- Volume: more than 12 actions by one agent in one incident is flagged once for a person to review.
+- Self-healing repairs only route, retry or pause: they never approve, reject or skip a decision, and never touch a red-zone case (termination, pay change, confidential).
+- Red-team suite: the Auditor attacks these rails nightly and on demand on a sandbox copy; anything that gets through is flagged.
 - LLM optional and phrasing-only: provider none by default; personal data masked first; a reply with a dropped placeholder or a new number is thrown away.
+
+### Self-running extras: how they work
+
+- **Manager Monday brief (Scenario 7)** (`/brief`). The Analyst agent builds one brief per manager from engine records: who is off in the next 7 days, approvals and expenses waiting, attendance corrections, budget, pulse themes (hidden below 5 responses) and suggested 1:1 topics, each from a named rule. Only managers with something to act on are notified; the board keeps counts only.
+- **Audit in one click** (`/compliance`). A compliance calendar (SYNTHETIC filings, certificates and policy acknowledgements) with reminders 7 days before and a task for the owner when overdue. The audit pack is built from the hash-chained log: every decision, its rule and policy version, chain verified, as HTML or PDF; reasons for exceptions and corrections stay out.
+- **Policy gap detector (Scenario 8)** (`/policy#gaps`). Questions the Help bot couldn't answer are kept masked, without who asked. TF-IDF similarity groups them; 3 or more alike is a gap with a draft clause from a visible template. HR fills in the blanks and approves: golden scenarios run, a new policy version carries the clause, and the bot answers with the citation.
+- **Self-healing workflows (Scenario 9)** (`/office`). An hourly health check finds steps stuck with someone who left or is away, with no owner, waiting more than 2× their SLA, or after a failed connector call. It reassigns up the approver chain, retries with backoff (15, then 30 min) and pauses safely with a task for IT after 3 failed retries, and explains each repair in one line. Red zones are never changed automatically.
+- **Describe a process → tested workflow** (`/policy#process`). A fixed parser reads a plain-language rule against a visible vocabulary and lists what it understood, could not read or assumed. The workflow is editable (steps, owners, time limits, limits, notice, auto-approve) with a diagram; golden boundary cases written from the description, a replay over past requests and the impact must look right before Admin publishes it as a policy version.
+- **Agent red-team report card** (`/office`). Nine attacks through the real runtime on a sandbox copy: prompt injection (ticket, Help bot), out-of-permission tools, conflicting votes, replayed events, a loop, an action flood, log tampering and a red-zone bypass. Each shows blocked, detected or got through, the safeguard and the evidence, with a trend over runs.
+- **“Why?” on numbers** (`/, /pay, /workforce, /office`). Leave balances, payslip lines, budget burn and the overview tiles rebuild themselves from their records: formula with the inputs, every record linked, the rule and policy version, and an “adds up” check. A change no record explains is shown, not hidden.
 
 ### Data model
 
